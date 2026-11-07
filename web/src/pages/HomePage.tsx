@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext'
 import { RequireSignedIn } from '../auth/RequireSignedIn'
 import { LoadingScreen } from '../components/ui/Feedback'
 import { Icon, type IconName } from '../components/ui/Icon'
+import { displayEmail, emailName } from '../lib/displayEmail'
 import { initials } from '../lib/initials'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 
@@ -18,21 +19,6 @@ export function HomePage() {
 /* Signed out: what SwapSpace is, and how to join                      */
 /* ------------------------------------------------------------------ */
 
-interface PreviewItem {
-  icon: IconName
-  tone: 'indigo' | 'teal' | 'amber'
-  title: string
-  meta: string
-  status: { label: string; tone: 'warning' | 'info' | 'success' }
-}
-
-// Illustration only (fictional examples), hidden from screen readers.
-const PREVIEW: PreviewItem[] = [
-  { icon: 'book', tone: 'indigo', title: 'Database Systems textbook', meta: 'Lend · 2 weeks', status: { label: 'Pending', tone: 'warning' } },
-  { icon: 'code', tone: 'teal', title: 'Python debugging help', meta: 'Skill exchange', status: { label: 'Accepted', tone: 'info' } },
-  { icon: 'calculator', tone: 'amber', title: 'Scientific calculator', meta: 'Give away', status: { label: 'Completed', tone: 'success' } },
-]
-
 const STEPS = [
   { title: 'Post what you have or need', text: 'A book, your notes, an hour of tutoring. Or ask for exactly what you’re looking for.' },
   { title: 'See suggestions that fit', text: 'SwapSpace suggests matches and tells you why each one fits your need.' },
@@ -45,6 +31,70 @@ const PROMISES: { icon: IconName; title: string; text: string }[] = [
   { icon: 'coins', title: 'No money, ever', text: 'No payments, bidding or wallets. Swap, lend, give away, or trade skills.' },
 ]
 
+const LIFECYCLE: { label: string; state: 'done' | 'current' | 'todo' }[] = [
+  { label: 'Pending', state: 'done' },
+  { label: 'Accepted', state: 'done' },
+  { label: 'In progress', state: 'current' },
+  { label: 'Completed', state: 'todo' },
+]
+
+// An example exchange and an example suggestion (fictional), showing the two ideas that make
+// SwapSpace different: a visible exchange lifecycle and suggestions that explain themselves.
+// Decorative only, so it's hidden from screen readers (the text around it says the same).
+function Showcase() {
+  return (
+    <div className="showcase" aria-hidden="true">
+      <div className="mock-card">
+        <div className="mock-exchange__head">
+          <span className="mock-label">Exchange</span>
+          <span className="badge badge--info">
+            <span className="badge__dot" />
+            In progress
+          </span>
+        </div>
+        <div className="mock-exchange__people">
+          <div className="person">
+            <span className="avatar">AK</span>
+            <div>
+              <p className="person__name">Ali K.</p>
+              <p className="person__item">Database Systems textbook</p>
+            </div>
+          </div>
+          <span className="swap-icon">
+            <Icon name="swap" size={18} />
+          </span>
+          <div className="person person--end">
+            <span className="avatar avatar--teal">SK</span>
+            <div>
+              <p className="person__name">Sara K.</p>
+              <p className="person__item">1 hour of Python help</p>
+            </div>
+          </div>
+        </div>
+        <ol className="stepper">
+          {LIFECYCLE.map((step) => (
+            <li key={step.label} className={step.state === 'todo' ? undefined : `is-${step.state}`}>
+              <span className="stepper__dot">{step.state === 'done' && <Icon name="check" size={12} strokeWidth={3} />}</span>
+              {step.label}
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      <div className="mock-card mock-suggestion">
+        <span className="mock-suggestion__icon">
+          <Icon name="sparkles" size={20} />
+        </span>
+        <div className="mock-suggestion__body">
+          <p className="mock-suggestion__title">Suggested for you · SQL help</p>
+          <p className="mock-suggestion__reason">“Matches your need for database tutoring”</p>
+        </div>
+        <span className="score">99</span>
+      </div>
+    </div>
+  )
+}
+
 function Landing() {
   useDocumentTitle('')
   return (
@@ -53,15 +103,16 @@ function Landing() {
         <div className="container hero__inner">
           <div>
             <p className="eyebrow">
-              <Icon name="sparkles" size={16} />
-              For students, by students
+              <span className="eyebrow__tag">New</span>
+              The campus exchange, for students
             </p>
             <h1 id="hero-heading">
-              Share what you know. <span className="accent">Exchange what you need.</span>
+              Share what you <span className="serif-accent">know</span>.{' '}
+              <span className="gradient-text">Exchange what you need.</span>
             </h1>
             <p className="hero__lead">
-              SwapSpace connects students who have something to offer (a textbook, a calculator, an hour of Python
-              help) with students who need it.
+              Textbooks, calculators, notes and skills, swapped between students on your campus. No money, just people
+              helping each other.
             </p>
             <div className="hero__actions">
               <Link to="/signup" className="button button--lg">
@@ -72,35 +123,37 @@ function Landing() {
                 Log in
               </Link>
             </div>
-            <p className="hero__note">Free for everyone with a university email.</p>
+            <ul className="hero__note">
+              <li>
+                <Icon name="checkCircle" size={16} />
+                University email only
+              </li>
+              <li>
+                <Icon name="checkCircle" size={16} />
+                Free, no payments
+              </li>
+              <li>
+                <Icon name="checkCircle" size={16} />
+                Private by default
+              </li>
+            </ul>
           </div>
-
-          <div className="preview-stack" aria-hidden="true">
-            {PREVIEW.map((item) => (
-              <div className="preview-card" key={item.title}>
-                <span className={`preview-card__icon preview-card__icon--${item.tone}`}>
-                  <Icon name={item.icon} size={22} />
-                </span>
-                <div className="preview-card__body">
-                  <p className="preview-card__title">{item.title}</p>
-                  <p className="preview-card__meta">{item.meta}</p>
-                </div>
-                <span className={`badge badge--${item.status.tone}`}>{item.status.label}</span>
-              </div>
-            ))}
-          </div>
+          <Showcase />
         </div>
       </section>
 
       <section className="section" aria-labelledby="how-heading">
         <div className="container">
           <div className="section__header">
-            <h2 id="how-heading">How it works</h2>
-            <p>Three steps from "I need this" to "thanks, got it".</p>
+            <span className="section__kicker gradient-text">How it works</span>
+            <h2 id="how-heading">
+              From “I need this” to “thanks, <span className="serif-accent">got it</span>”
+            </h2>
+            <p>Three simple steps, with the status visible the whole way.</p>
           </div>
           <ol className="grid-3" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
             {STEPS.map((step, index) => (
-              <li key={step.title} className="card feature">
+              <li key={step.title} className="card card--interactive feature">
                 <span className="step-number" aria-hidden="true">
                   {index + 1}
                 </span>
@@ -112,17 +165,17 @@ function Landing() {
         </div>
       </section>
 
-      <section className="section section--alt" aria-labelledby="trust-heading">
+      <section className="section" aria-labelledby="trust-heading" style={{ paddingTop: 0 }}>
         <div className="container">
           <div className="section__header">
-            <h2 id="trust-heading">Built on trust</h2>
-            <p>A safe, simple place to help each other out.</p>
+            <span className="section__kicker gradient-text">Built on trust</span>
+            <h2 id="trust-heading">A safe, simple place to help each other out</h2>
           </div>
           <div className="grid-3">
             {PROMISES.map((promise) => (
-              <div key={promise.title} className="feature">
+              <div key={promise.title} className="card card--interactive feature">
                 <span className="feature__icon">
-                  <Icon name={promise.icon} size={24} />
+                  <Icon name={promise.icon} size={22} />
                 </span>
                 <h3>{promise.title}</h3>
                 <p>{promise.text}</p>
@@ -132,10 +185,12 @@ function Landing() {
         </div>
       </section>
 
-      <section className="section">
+      <section className="section" style={{ paddingTop: 0 }}>
         <div className="container">
           <div className="cta-band">
-            <h2>Ready to swap?</h2>
+            <h2>
+              Ready to <span className="serif-accent">swap</span>?
+            </h2>
             <p>Create your account with your university email. It takes less than a minute.</p>
             <Link to="/signup" className="button button--lg button--light">
               Get started
@@ -160,25 +215,30 @@ const COMING_SOON: { icon: IconName; title: string; text: string }[] = [
 
 function Dashboard({ profile }: { profile: MyProfile }) {
   useDocumentTitle('Home')
-  const name = profile.displayName ?? profile.email.split('@')[0]
+  const name = profile.displayName ?? emailName(profile.email)
 
   return (
     <div className="container page">
-      <div className="welcome">
+      <section className="welcome" aria-labelledby="welcome-heading">
         <span className="avatar avatar--lg" aria-hidden="true">
-          {initials(profile.displayName, profile.email)}
+          {initials(profile.displayName, emailName(profile.email))}
         </span>
-        <div>
-          <h1>Welcome, {name}</h1>
-          <p>Signed in as {profile.email}</p>
+        <div className="welcome__text">
+          <h1 id="welcome-heading">Welcome, {name}</h1>
+          <p>Signed in as {displayEmail(profile.email)}</p>
         </div>
-      </div>
+      </section>
 
       {!profile.displayName && (
-        <section className="card setup-card" aria-labelledby="setup-heading">
-          <div>
-            <h2 id="setup-heading">Finish setting up your profile</h2>
-            <p>Add a display name so other students know who they're exchanging with.</p>
+        <section className="card card--elevated setup-card" aria-labelledby="setup-heading">
+          <div className="setup-card__text">
+            <span className="feature__icon">
+              <Icon name="user" size={22} />
+            </span>
+            <div>
+              <h2 id="setup-heading">Finish setting up your profile</h2>
+              <p>Add a display name so other students know who they're exchanging with.</p>
+            </div>
           </div>
           <Link to="/profile" className="button">
             Set up profile
@@ -187,12 +247,15 @@ function Dashboard({ profile }: { profile: MyProfile }) {
         </section>
       )}
 
-      <h2 className="visually-hidden">Coming next</h2>
+      <div className="section-title">
+        <h2>Coming next</h2>
+        <span className="small muted">Arriving in the next milestones</span>
+      </div>
       <div className="grid-3">
         {COMING_SOON.map((item) => (
           <div key={item.title} className="card coming-soon">
             <span className="feature__icon">
-              <Icon name={item.icon} size={24} />
+              <Icon name={item.icon} size={22} />
             </span>
             <h3>
               {item.title}

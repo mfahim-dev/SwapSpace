@@ -622,3 +622,36 @@ Vitest treats a function *returned* from `beforeEach` as a **cleanup function** 
 4. *How does the profile page protect privacy?* Email is labelled "Only you can see this", the public preview never includes it, and the bio hint warns against sharing contact details.
 
 **Try it:** open `/profile`, type a one-letter name and save (the API's message appears under the field). Then stop the API (`Ctrl+C`) and save again: the error appears and your text stays.
+
+### Design refresh: themes, fonts and responsive checks
+**Why:** after trying the site, the first design felt too plain. The staggered cards on the landing page also looked like a mistake rather than a choice, and emails showed in lowercase even though COMSATS writes registration numbers in capitals.
+
+**Built:**
+- **Light and dark themes** with a toggle in the header. The site starts in your operating system's setting, and your choice is remembered.
+- **New type:** Bricolage Grotesque for headings, Geist for text, and Instrument Serif italic for a few accent words. All served from our own site.
+- **A sleeker look:** gradient buttons, soft background glows, dot-grid textures, a frosted-glass header, and a gradient welcome banner on the dashboard.
+- **A new hero illustration:** a cleanly aligned example **exchange** (Ali ⇄ Sara, with the Pending → Accepted → In progress → Completed steps) and an example **suggestion** ("Matches your need for database tutoring", 99). It shows exactly what makes SwapSpace different.
+- **Email display:** registration numbers appear as `SP24-BCS-084@cuiatd.edu.pk`.
+- **Responsive checks:** every page was checked at 390, 768, 1366 and 1920px in both themes. Two problems found and fixed (below).
+
+#### New concepts
+
+**Theming with CSS variables.** Components never contain a colour, only names like `var(--color-surface)`. `tokens.css` gives every name two values, one under `[data-theme='light']` and one under `[data-theme='dark']`. Switching the theme changes one attribute on `<html>`, and the whole site follows. Every pair was measured in **both** themes against WCAG AA (37 pairs, all pass).
+
+**No "flash of the wrong theme".** If React picked the theme, dark-mode users would see a white page for a split second while JavaScript loads. A 10-line script in `index.html` runs **before** the first paint, reads the saved choice (or the OS setting), and sets `data-theme`. It's wrapped in `try/catch` because storage can be blocked in private browsing.
+
+**Stored vs displayed.** The API keeps emails lowercase on purpose, because email addresses aren't case-sensitive. If both `SP24-BCS-084@…` and `sp24-bcs-084@…` were stored, they'd become two accounts for one student. *Displaying* is a separate concern: `displayEmail()` uppercases only the registration-number pattern (`FA/SP` + year + programme + number), so a name-style address like `ali.khan@…` stays as it is. Same data, presented the way people expect.
+
+**CSS specificity (a real bug).** On phones, the header's "Log in" was supposed to hide but didn't. The hiding rule (`.nav-optional`) and the button rule (`.button { display: inline-flex }`) have equal weight, one class each, so the one **later** in the file wins. Writing `.site-nav .nav-optional` (two classes) fixed it. The rule: when two selectors have equal specificity, source order decides.
+
+**Responsive layout choices:**
+- **Phone:** one column, full-width buttons in the hero, and only one header button (Sign up). The profile preview moves right under the form it previews.
+- **Tablet:** the login form floats on a card so it doesn't look lost on a wide screen.
+- **Laptop and up:** split layouts and side-by-side hero.
+- **Large monitors:** content is capped at about 1200px and centred, so lines stay readable.
+
+#### Questions I should be able to answer
+1. *How does dark mode work?* Every colour is a CSS variable with a light and a dark value. A script sets `data-theme` on `<html>` before the page draws, and the toggle changes it and saves the choice.
+2. *Is the dark theme accessible?* Yes. Every text/background pair was measured in both themes (body text 16.9:1 in dark, the lowest pair is 5.1:1), plus 3:1 for input borders and focus rings.
+3. *Why store emails in lowercase but show capitals?* Storage needs one canonical form to prevent duplicate accounts. Display should match how students recognise their own ID.
+4. *How did you test responsiveness?* Screenshots of every page at 390, 768, 1366 and 1920px in both themes. Two bugs were found and fixed that way: a header that overflowed on phones, and a CSS specificity issue.

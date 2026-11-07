@@ -51,7 +51,7 @@ Until step 1 is done, every page shows a "Sign-in isn't configured yet" notice.
 
 ```
 src/
-  main.tsx                mounts React (and the self-hosted font)
+  main.tsx                mounts React and the self-hosted fonts (Geist, Bricolage Grotesque, Instrument Serif)
   App.tsx                 router: all URLs in one place
   config.ts               API + Supabase settings (public values only)
   lib/supabase.ts         the one Supabase client (session storage + token refresh)
@@ -69,7 +69,9 @@ src/
   layout/                 header, footer, page shell, split auth layout
   pages/                  one file per page (+ tests next to them)
   components/ui/          Icon, form fields, alerts, spinner
-  styles/tokens.css       design tokens (WCAG AA-checked colours, spacing, type)
+  styles/tokens.css       design tokens: light + dark themes (WCAG AA-checked), fonts, spacing
+  lib/theme.ts            theme switch (+ components/ThemeToggle); index.html sets it before first paint
+  lib/displayEmail.ts     shows SP24-BCS-084@… in uppercase (stored lowercase by the API)
   index.css               global styles and components
   test/                   test setup and renderWithAuth() helper
 ```

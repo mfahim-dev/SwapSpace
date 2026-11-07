@@ -1,6 +1,8 @@
 import { Link, useLocation } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
+import { ThemeToggle } from '../components/ThemeToggle'
 import { Icon, LogoMark } from '../components/ui/Icon'
+import { emailName } from '../lib/displayEmail'
 import { initials } from '../lib/initials'
 
 export function SiteHeader() {
@@ -17,29 +19,40 @@ export function SiteHeader() {
         </Link>
 
         <nav className="site-nav" aria-label="Account">
+          <ThemeToggle />
           {session.status === 'signedIn' && (
             <>
               <Link to="/profile" className="user-chip" aria-label="Your profile">
                 <span className="avatar" aria-hidden="true">
-                  {initials(profile?.displayName, session.email)}
+                  {initials(profile?.displayName, emailName(session.email))}
                 </span>
-                <span className="user-chip__name">{profile?.displayName ?? session.email}</span>
+                <span className="user-chip__name">{profile?.displayName ?? emailName(session.email)}</span>
               </Link>
-              <button type="button" className="button button--ghost" onClick={() => void signOut()}>
+              <button
+                type="button"
+                className="button button--ghost button--sm"
+                onClick={() => void signOut()}
+                aria-label="Log out"
+              >
                 <Icon name="logout" size={18} />
-                Log out
+                <span className="nav-label-wide">Log out</span>
               </button>
             </>
           )}
           {session.status === 'signedOut' && (
             <>
               {pathname !== '/login' && (
-                <Link to="/login" className="button button--ghost">
+                // On narrow phones there's only room for one button; "Sign up" wins and
+                // every page that hides this one offers "Log in" in its own content.
+                <Link
+                  to="/login"
+                  className={`button button--ghost button--sm${pathname !== '/signup' ? ' nav-optional' : ''}`}
+                >
                   Log in
                 </Link>
               )}
               {pathname !== '/signup' && (
-                <Link to="/signup" className="button">
+                <Link to="/signup" className="button button--sm">
                   Sign up
                 </Link>
               )}

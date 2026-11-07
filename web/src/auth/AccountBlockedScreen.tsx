@@ -1,10 +1,11 @@
 import { Icon } from '../components/ui/Icon'
+import { displayEmail } from '../lib/displayEmail'
 import { useAuth } from './AuthContext'
 
 // Shown when our API says "signed in, but not allowed" (403).
 export function AccountBlockedScreen({ code, message }: { code: string; message: string }) {
   const { session, signOut } = useAuth()
-  const email = session.status === 'signedIn' ? session.email : ''
+  const email = session.status === 'signedIn' ? displayEmail(session.email) : ''
   const suspended = code === 'ACCOUNT_SUSPENDED'
 
   return (
