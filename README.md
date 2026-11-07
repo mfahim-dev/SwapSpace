@@ -2,22 +2,55 @@
 
 *Share what you know. Exchange what you need.*
 
-A campus platform where students offer and request resources (books, notes, calculators) and skills (tutoring, programming help), then exchange them through a tracked lifecycle. Coursework project (HCI + App Development).
+A campus platform where students offer and request **resources** (books, notes, calculators) and **skills** (tutoring, programming help), then exchange them through a tracked lifecycle. No money involved. Coursework project (HCI + App Development), piloted on one campus (`@cuiatd.edu.pk` emails only).
 
 | Folder | What |
 |---|---|
 | [`api/`](api/) | Express + TypeScript REST API, Prisma, PostgreSQL (Supabase) |
 | [`web/`](web/) | React + Vite + TypeScript website |
-| [`docs/`](docs/) | Documentation, learning notes, HCI evidence |
+| [`docs/`](docs/) | API contract ([`openapi.yaml`](docs/openapi.yaml)), [learning notes](docs/learning-notes.md), HCI evidence |
+
+## Progress
+
+| Milestone | Status |
+|---|---|
+| M1 Skeleton (API `/health`, database, website) | ✅ Done |
+| M2 Auth, profile, roles | ✅ Done |
+| M3 Listings and needs, search/filter | ⏭ Next |
+| M4 Exchange workflow | Planned |
+| M5 Matching with reasons | Planned |
+| M6 Reports and moderation | Planned |
+| M7 HCI refinement | Planned |
+| M8 Release | Planned |
+
+**Working today:** sign up with a campus email + email confirmation, log in/out, profile (display name, bio, live preview), roles (member/moderator/admin) and account suspension, light/dark themes, responsive from phone to large monitor.
 
 ## Run locally
 
+**One-time setup**
+1. `api/.env`: copy `api/.env.example` and fill in the Supabase database URLs and `SUPABASE_URL` (see [`api/README.md`](api/README.md)). Then `cd api && npx prisma migrate dev`.
+2. `web/.env.local`: copy `web/.env.example` and fill in `VITE_SUPABASE_URL` (same as `SUPABASE_URL`) and the **publishable** key (see [`web/README.md`](web/README.md)).
+3. Supabase → Authentication → URL Configuration: Site URL `http://localhost:5173`, Redirect URLs `http://localhost:5173/**`.
+4. For development, add a user in Supabase → Authentication → Users (campus email, tick *Auto Confirm User*).
+
+**Start**
 ```bash
-# Terminal 1: API (needs api/.env, see api/README.md)
+# Terminal 1: API
 cd api && npm install && npm run dev     # http://localhost:4000
 
 # Terminal 2: website
 cd web && npm install && npm run dev     # http://localhost:5173
 ```
 
-Open http://localhost:5173. The "System status" card should show **API: Online** and **Database: Connected**.
+Open http://localhost:5173 and log in. To make yourself admin (after logging in once):
+```bash
+cd api && npm run account:set -- --email <you>@cuiatd.edu.pk --role admin
+```
+
+## Checks
+
+```bash
+cd api && npm test && npm run typecheck                    # API tests (Vitest + Supertest)
+cd web && npm test && npm run lint && npm run typecheck    # website tests (Vitest + Testing Library)
+```
+GitHub Actions runs the same checks on every pull request.
