@@ -10,5 +10,5 @@ export interface HealthReport {
 
 // 503 still carries a useful report ("API up, database down"), so accept it as data.
 export function getHealth(): Promise<HealthReport> {
-  return apiFetch<HealthReport>('/health', {}, [503])
+  return apiFetch<HealthReport>('/health', { acceptStatuses: [503] })
 }

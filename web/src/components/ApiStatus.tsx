@@ -45,7 +45,7 @@ export function ApiStatus() {
 
   return (
     <section className="card" aria-labelledby="api-status-heading">
-      <h2 id="api-status-heading">System status</h2>
+      <h2 id="api-status-heading">Server</h2>
 
       {/* role="status" makes screen readers announce changes politely */}
       <div role="status" aria-live="polite">

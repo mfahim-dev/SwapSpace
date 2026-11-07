@@ -1,4 +1,5 @@
 import { API_ORIGIN } from '../config'
+import { getAccessToken, refreshAccessToken } from '../auth/session'
 
 // Every failed call becomes an ApiError, so screens handle errors in one way.
 // It mirrors the API's error format: { "error": { "code", "message", "details" } }
@@ -20,38 +21,65 @@ interface ErrorBody {
   error?: { code?: string; message?: string; details?: unknown }
 }
 
-/**
- * Calls the API and returns the parsed JSON.
- * `path` is relative to the API origin, e.g. "/health" or "/api/v1/listings".
- * Statuses listed in `acceptStatuses` are returned as data instead of thrown.
- */
-export async function apiFetch<T>(
-  path: string,
-  init: RequestInit = {},
-  acceptStatuses: number[] = [],
-): Promise<T> {
-  let response: Response
+export interface ApiRequestOptions {
+  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
+  body?: unknown // sent as JSON
+  // Send the signed-in user's token as "Authorization: Bearer <jwt>".
+  auth?: boolean
+  // Statuses returned as data instead of thrown (e.g. 503 from /health still has a report).
+  acceptStatuses?: number[]
+}
+
+async function send(path: string, options: ApiRequestOptions, token: string | null) {
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+  if (token) headers.Authorization = `Bearer ${token}`
+
   try {
-    response = await fetch(`${API_ORIGIN}${path}`, {
-      ...init,
-      headers: { Accept: 'application/json', ...init.headers },
+    return await fetch(`${API_ORIGIN}${path}`, {
+      method: options.method ?? 'GET',
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
     })
   } catch {
     // fetch only throws when the server can't be reached at all.
     throw new ApiError(0, 'NETWORK_ERROR', "Can't reach the SwapSpace server. Check your connection and try again.")
   }
+}
 
-  const body: unknown = await response.json().catch(() => null)
+async function readError(response: Response): Promise<ApiError> {
+  const body = (await response.json().catch(() => null)) as ErrorBody | null
+  return new ApiError(
+    response.status,
+    body?.error?.code ?? 'UNKNOWN_ERROR',
+    body?.error?.message ?? `Request failed with status ${response.status}`,
+    body?.error?.details,
+  )
+}
 
-  if (response.ok || acceptStatuses.includes(response.status)) {
-    return body as T
+/**
+ * Calls the API and returns the parsed JSON.
+ * `path` is relative to the API origin, e.g. "/health" or "/api/v1/me".
+ */
+export async function apiFetch<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+  const token = options.auth ? await getAccessToken() : null
+  if (options.auth && !token) {
+    throw new ApiError(401, 'UNAUTHENTICATED', 'Please log in to continue.')
   }
 
-  const error = (body as ErrorBody | null)?.error
-  throw new ApiError(
-    response.status,
-    error?.code ?? 'UNKNOWN_ERROR',
-    error?.message ?? `Request failed with status ${response.status}`,
-    error?.details,
-  )
+  let response = await send(path, options, token)
+
+  // The token expired between Supabase's automatic refreshes: refresh once and retry.
+  if (options.auth && response.status === 401) {
+    const error = await readError(response.clone())
+    if (error.code === 'TOKEN_EXPIRED') {
+      const fresh = await refreshAccessToken()
+      if (fresh) response = await send(path, options, fresh)
+    }
+  }
+
+  if (response.ok || options.acceptStatuses?.includes(response.status)) {
+    return (await response.json().catch(() => null)) as T
+  }
+  throw await readError(response)
 }

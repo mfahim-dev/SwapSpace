@@ -1,0 +1,32 @@
+import { Icon } from '../components/ui/Icon'
+import { useAuth } from './AuthContext'
+
+// Shown when our API says "signed in, but not allowed" (403).
+export function AccountBlockedScreen({ code, message }: { code: string; message: string }) {
+  const { session, signOut } = useAuth()
+  const email = session.status === 'signedIn' ? session.email : ''
+  const suspended = code === 'ACCOUNT_SUSPENDED'
+
+  return (
+    <div className="state-screen">
+      <div className="state-screen__inner">
+        <span className={`icon-circle icon-circle--${suspended ? 'danger' : 'warning'}`}>
+          <Icon name={suspended ? 'ban' : 'mail'} size={28} />
+        </span>
+        <h1>{suspended ? 'Your account is suspended' : 'Campus email required'}</h1>
+        <p>{message}</p>
+        {!suspended && email && (
+          <p>
+            You're signed in as <strong>{email}</strong>. Log out and sign up again with your university email.
+          </p>
+        )}
+        <div className="state-screen__actions">
+          <button type="button" className="button" onClick={() => void signOut()}>
+            <Icon name="logout" size={18} />
+            Log out
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

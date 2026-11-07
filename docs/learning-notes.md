@@ -494,3 +494,82 @@ The cost is one fast primary-key lookup per request, which is fine for one campu
 1. Sign in once with your test user (M2a "Try it"), then run `npm run account:set -- --email <that email> --role admin` and call `GET /me`: `"role": "admin"`.
 2. Run it with `--status suspended` and call `GET /me` again *with the same token* → 403. Then `--status active` → 200.
 3. Run `npm run account:set -- --email x --role king` and read the error messages.
+
+### M2d: Website sign-up, log-in and email confirmation
+**Built:** the first real website screens, with a full visual design:
+- **Pages:** a landing page, sign-up, "check your email", log-in, the page the confirmation link lands on, a signed-in dashboard, screens for blocked accounts, system status, and a 404 page.
+- **`AuthProvider`:** tracks who is signed in (Supabase) and what our API says about them (`GET /me`).
+- **`RequireSignedIn`:** guards private pages.
+- **`apiFetch`:** now adds the login token automatically.
+- **API:** a small public endpoint, `GET /api/v1/auth/config`, so the sign-up form knows the allowed email domain.
+- **Tests:** 45 new website tests (48 total) and 1 new API test.
+
+New website dependencies:
+- `@supabase/supabase-js` handles sign-up, log-in and token refresh.
+- `react-router` (v7) gives each page its own URL.
+- `@fontsource-variable/plus-jakarta-sans` is the font, served by our own site so the demo also works offline.
+
+**Example flow (Sara, fictional):**
+```
+/signup  sara@gmail.com            → "SwapSpace is only for campus members. Use your university email, ending in @cuiatd.edu.pk."
+                                      (stopped in the browser, nothing sent to Supabase)
+/signup  sara.test@cuiatd.edu.pk   → /signup/check-email "We sent a confirmation link to sara.test@…"
+click link in email                 → /auth/confirmed "Email confirmed" → Get started
+/                                   → "Welcome, sara.test"  (GET /api/v1/me with Authorization: Bearer <token>)
+if suspended                        → "Your account is suspended" + Log out
+/profile while logged out           → /login?next=%2Fprofile → after login, back to /profile
+```
+
+#### New concepts
+
+**Who talks to whom.** Passwords only ever go **browser → Supabase**. Our API never sees them. Supabase returns an access token, and the website sends it to **our API** on every call. Two separate questions get answered in two places:
+- "Who are you?" Supabase answers.
+- "Are you allowed in, and what's your profile?" Our API answers, and the website shows that answer.
+
+**React Context (`AuthProvider` + `useAuth()`).** Many components need to know who's signed in: the header, the guards, the pages. Passing that down through every component would be messy. Context makes it available anywhere below the provider. (C# comparison: a service registered once and injected where needed.)
+
+**Two state machines, not one.** `session` is `loading | signedOut | signedIn` (from Supabase). `account` is `idle | loading | ready | blocked | error` (from our API). Keeping them separate lets the site show exactly the right screen: "checking your session…", the login redirect, "your account is suspended", "couldn't load, try again", or the page itself. That's the HCI principle **visibility of system status** in practice.
+
+**Derive, don't store.** The linter warned that the first version called `setState` inside an effect (an extra render every time). The fix: store only the API's answer *together with which request it answers*, and **calculate** "idle" or "loading" from that during rendering. Less state means fewer ways to get out of sync.
+
+**Route guards are for experience, not security.** `RequireSignedIn` sends signed-out visitors to the login page, but anyone can edit browser code. The real protection is the API checking the token on every request (M2a–c). The guard just makes the website behave sensibly.
+
+**Open redirects.** `/login?next=/profile` returns you to where you were going. If we accepted any `next`, an attacker could send `/login?next=https://evil.example`: a real SwapSpace login page that then forwards students to a fake site. `safeNextPath` only allows paths on our own site, and the tests include `//evil.example` and `javascript:` tricks.
+
+**Automatic token refresh.** Supabase tokens last about an hour. `supabase-js` refreshes them in the background. If the API still says `TOKEN_EXPIRED` (for example a laptop that woke from sleep), `apiFetch` refreshes once and retries, so the student never notices.
+
+**Where is the session stored?** `supabase-js` keeps it in `localStorage`. The trade-off: any script running on our page could read it. That's why preventing XSS matters (React escapes text, and we add no third-party scripts). Cookies marked `httpOnly` would hide the token from scripts, but they need a server-side setup and don't suit a future Flutter app. For a campus pilot, `localStorage` plus no XSS is the usual choice.
+
+**Accessibility, built in:**
+| Feature | Where | Why |
+|---|---|---|
+| Every input has a real `<label>` | `FormFields.tsx` | Screen readers say what the field is; clicking the label focuses it |
+| Errors linked with `aria-describedby` and `aria-invalid` | Form fields | The error is read out when the field is focused, not only shown in red |
+| Focus moves to the first invalid field | Log in, sign up | Keyboard users don't have to hunt for the problem |
+| Error alerts use `role="alert"`, loading uses `role="status"` | `Alert`, `LoadingScreen` | Announced automatically |
+| Focus moves to the new page on navigation | `AppLayout` | Screen-reader users know the page changed |
+| Unique page titles | `useDocumentTitle` | Tabs and screen readers say which page this is |
+| Show/hide password with `aria-pressed` | `PasswordField` | Fewer typing errors, state announced |
+| All colour pairs checked against WCAG AA | `tokens.css` | Readable for low-vision users (text 4.5:1, borders 3:1) |
+| `prefers-reduced-motion` respected | `index.css` | No spinning animations for people who turn motion off |
+| Checked at 390px wide (phone) | screenshots | No sideways scrolling; buttons at least 44px tall |
+
+**HCI principles you can point at:**
+- **Error prevention:** campus-email check before sign-up, password confirmation, resend button with a 60-second cooldown.
+- **Visibility of status:** a loading state for every wait.
+- **User control:** log out anywhere, show/hide password.
+- **Trust:** "your email stays private" next to the email field.
+
+#### Questions I should be able to answer
+1. *Does our API ever see passwords?* No. They go straight from the browser to Supabase. Our API only checks the token Supabase issues.
+2. *If someone edits the website's JavaScript to skip `RequireSignedIn`, what can they see?* Nothing private: the page loads, but every API call without a valid token returns 401.
+3. *What is an open redirect and how did you prevent it?* Accepting any URL in `?next=` would let attackers use our login page to forward people to a phishing site. `safeNextPath` only allows paths on our own site.
+4. *Why check the email domain in the browser if the API checks it too?* For the user: they learn straight away instead of after confirming an email that won't work (error prevention). The API check is the one that actually protects us.
+5. *How does the site know a student is suspended?* `GET /me` returns 403 `ACCOUNT_SUSPENDED`. `AuthProvider` switches `account` to `blocked`, and every private page shows the suspended screen with a log-out button.
+6. *Where do your colours come from, and are they accessible?* Design tokens in `tokens.css`. Every text/background pair was measured: body text is 17.6:1, and the lowest pair (placeholder text) is 4.8:1, above the 4.5:1 AA minimum.
+
+**Try it:**
+1. Follow "Sign-in setup" in `web/README.md` (`.env.local` plus Supabase URL Configuration).
+2. Go to `/signup`, type a `@gmail.com` address and watch the early warning. Then sign up with a campus address.
+3. Log in, then run `npm run account:set -- --email <you> --status suspended` in `api/` and reload the website. Then reinstate yourself with `--status active`.
+4. Press Tab repeatedly on the login page: every element shows a visible focus ring, and the first Tab reveals "Skip to main content".

@@ -39,7 +39,7 @@ export function createApp({
     allowedEmailDomains,
     lookupAccount,
   });
-  app.use("/api/v1", createApiV1Router({ requireAuth }));
+  app.use("/api/v1", createApiV1Router({ requireAuth, allowedEmailDomains }));
 
   app.use(notFound);
   app.use(errorHandler);

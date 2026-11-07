@@ -1,3 +1,10 @@
 // Where the API lives. Set VITE_API_ORIGIN in .env.local to override.
 export const API_ORIGIN: string = import.meta.env.VITE_API_ORIGIN ?? 'http://localhost:4000'
 export const API_BASE_URL = `${API_ORIGIN}/api/v1`
+
+// Supabase Auth (sign up, log in, email confirmation). Both values are PUBLIC by design:
+// the publishable key can only do what Supabase allows anonymous visitors to do, and every
+// table has RLS on, so it can't read our data. Secrets never go in VITE_ variables.
+export const SUPABASE_URL: string | undefined = import.meta.env.VITE_SUPABASE_URL || undefined
+export const SUPABASE_PUBLISHABLE_KEY: string | undefined =
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || undefined
