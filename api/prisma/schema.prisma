@@ -1,0 +1,11 @@
+// SwapSpace database schema.
+// Models (profiles, categories, listings, ...) are added in M2/M3.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
