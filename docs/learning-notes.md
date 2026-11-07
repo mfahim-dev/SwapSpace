@@ -341,6 +341,13 @@ This meets the M2 goal: **a protected route rejects anonymous access.**
 
 **Database naming:** Postgres uses `snake_case` (`display_name`), TypeScript uses `camelCase` (`displayName`). `@map` / `@@map` in `schema.prisma` translate between them.
 
+**Campus-only access (`@cuiatd.edu.pk`).** After the token is verified, `requireAuth` checks the email's domain against `ALLOWED_EMAIL_DOMAINS`. Outsiders get **403** `EMAIL_DOMAIN_NOT_ALLOWED` and never get a profile row.
+- *Why 403 and not 401?* 401 = "I don't know who you are". 403 = "I know who you are, but you're not allowed". An outsider with a genuine Supabase token is the second case.
+- *Exact match, not "ends with".* `email.endsWith("cuiatd.edu.pk")` would let in `ali@evilcuiatd.edu.pk`, a domain anyone could register. The tests include that case. I broke the check on purpose to an `endsWith` version and watched 3 tests fail.
+- *Fail closed.* If the env variable is missing, the default is still `cuiatd.edu.pk`, not "allow everyone". A forgotten setting must never open the doors.
+- *Why it depends on email confirmation.* The domain check only means something if the person really owns the address. Supabase's **Confirm email** setting sends a link to the inbox, and no session is given until it's clicked. Without it, anyone could type `fake@cuiatd.edu.pk` and get in.
+- *Where outsiders are stopped:* someone can still create a Supabase login with a Gmail address, but every SwapSpace endpoint refuses them. The website will also check the domain on the sign-up form (M2d) for a friendlier message, but the API's check is the one that counts.
+
 #### Lesson learned (a real bug)
 The mocked tests passed, but a manual check against the real database fired two first requests at the same time, and the second one failed with `409 EMAIL_IN_USE`. Two problems:
 1. Both requests saw "no row" and both tried to INSERT. The second hit the primary-key unique constraint. This is a **race condition**.
@@ -355,15 +362,17 @@ The mocked tests passed, but a manual check against the real database fired two 
 4. *Why does the API return 401 for a bad token and not explain why?* Detailed reasons help attackers. The one exception is `TOKEN_EXPIRED`, which tells an honest client to refresh its session.
 5. *What is RLS and why did you enable it?* Postgres row-level permissions. Supabase's auto-API would otherwise expose the table to anyone with the public key. RLS with no policies closes that door; all access goes through our API.
 6. *What is a race condition? Give an example from your project.* Two first `GET /me` calls inserting the same profile at once (see "Lesson learned").
+7. *How do you make sure only students from your campus join?* Supabase confirms the person owns the email; the API then allows only the exact domain `cuiatd.edu.pk` (403 otherwise). Both are needed: either one alone can be bypassed.
 
 **Try it:**
 1. `curl -i http://localhost:4000/api/v1/me` → 401.
-2. Get a real token: in Supabase go to **Authentication → Users → Add user** (fictional email, tick auto-confirm). Then run the following (publishable/anon key from **Project Settings → API Keys**):
+2. Get a real token: in Supabase go to **Authentication → Users → Add user** (fictional `@cuiatd.edu.pk` email such as `swapspace.tester1@cuiatd.edu.pk`, tick auto-confirm). Then run the following (publishable/anon key from **Project Settings → API Keys**):
    ```bash
    curl -s -X POST "https://<ref>.supabase.co/auth/v1/token?grant_type=password" \
      -H "apikey: <publishable key>" -H "Content-Type: application/json" \
-     -d '{"email":"tester@example.edu","password":"<password>"}'
+     -d '{"email":"swapspace.tester1@cuiatd.edu.pk","password":"<password>"}'
    ```
    Copy `access_token`, paste it into [jwt.io](https://jwt.io) to read the payload, then call
    `curl -H "Authorization: Bearer <token>" http://localhost:4000/api/v1/me`. Check the new row in Supabase's Table Editor.
 3. Change one character in the token and call again → 401.
+4. Add a second user with a `@gmail.com` email, get its token, call `/me` → 403 `EMAIL_DOMAIN_NOT_ALLOWED`.

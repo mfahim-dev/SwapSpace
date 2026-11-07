@@ -11,7 +11,8 @@ vi.mock("../src/services/profile.service.js", () => ({ getOrCreateMyProfile: vi.
 const getOrCreateMyProfileMock = vi.mocked(getOrCreateMyProfile);
 
 const ISSUER = "https://test-project.supabase.co/auth/v1";
-const SARA_ID = "0b6f3a52-6a4e-4c8e-9d1e-2f6c1b9a7e11"; // fictional test user
+// Fictional test user. Emails in these tests are made up, never real students.
+const SARA_ID = "0b6f3a52-6a4e-4c8e-9d1e-2f6c1b9a7e11";
 
 let privateKey: CryptoKey; // plays the role of Supabase (signs tokens)
 let otherPrivateKey: CryptoKey; // plays an attacker with their own key
@@ -28,7 +29,7 @@ beforeAll(async () => {
     keys: createLocalJWKSet({ keys: [jwk] }),
     issuer: ISSUER,
   });
-  app = createApp({ tokenVerifier: verifier });
+  app = createApp({ tokenVerifier: verifier, allowedEmailDomains: ["cuiatd.edu.pk"] });
 });
 
 beforeEach(() => {
@@ -49,7 +50,7 @@ function makeToken({
   issuer = ISSUER,
   audience = "authenticated",
   expiresIn = "1h",
-  claims = { email: "Sara@student.example.edu" },
+  claims = { email: "Sara.Test@CUIATD.edu.pk" },
 }: TokenOverrides = {}) {
   return new SignJWT(claims)
     .setProtectedHeader({ alg: "ES256", kid: "test-key" })
@@ -63,7 +64,7 @@ function makeToken({
 
 const saraProfile: MyProfile = {
   id: SARA_ID,
-  email: "sara@student.example.edu",
+  email: "sara.test@cuiatd.edu.pk",
   displayName: null,
   bio: null,
   role: "member",
@@ -102,7 +103,7 @@ describe("GET /api/v1/me", () => {
     // The id comes from the token's "sub"; the email is normalised to lowercase.
     expect(getOrCreateMyProfileMock).toHaveBeenCalledWith({
       userId: SARA_ID,
-      email: "sara@student.example.edu",
+      email: "sara.test@cuiatd.edu.pk",
     });
   });
 
@@ -166,7 +167,7 @@ describe("token verification", () => {
 
   it("rejects anonymous Supabase sessions", async () => {
     const res = await getMeWith(
-      await makeToken({ claims: { email: "a@b.c", is_anonymous: true } }),
+      await makeToken({ claims: { email: "anon.test@cuiatd.edu.pk", is_anonymous: true } }),
     );
     expect(res.status).toBe(401);
   });
@@ -176,6 +177,28 @@ describe("token verification", () => {
     expect(res.status).toBe(401);
     expect(res.body.error.code).toBe("INVALID_TOKEN");
   });
+});
+
+describe("campus email rule", () => {
+  it.each(["outsider@gmail.com", "ali@evilcuiatd.edu.pk", "ali@cuiatd.edu.pk.evil.com"])(
+    "returns 403 EMAIL_DOMAIN_NOT_ALLOWED for %s",
+    async (email) => {
+      const res = await request(app)
+        .get("/api/v1/me")
+        .set("Authorization", `Bearer ${await makeToken({ claims: { email } })}`);
+
+      expect(res.status).toBe(403);
+      expect(res.body).toEqual({
+        error: {
+          code: "EMAIL_DOMAIN_NOT_ALLOWED",
+          message: "SwapSpace is only open to university email addresses",
+          details: { allowedDomains: ["cuiatd.edu.pk"] },
+        },
+      });
+      // Outsiders never get a profile row.
+      expect(getOrCreateMyProfileMock).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("when sign-in is not configured", () => {

@@ -32,6 +32,8 @@ Authorization: Bearer <access_token>
 
 The API checks the token's signature (ES256, keys from `<SUPABASE_URL>/auth/v1/.well-known/jwks.json`), issuer, audience and expiry. The user id always comes from the token, never from the request.
 
+**Campus only:** the token's email domain must match exactly one of `ALLOWED_EMAIL_DOMAINS` (default `cuiatd.edu.pk`), otherwise `403 EMAIL_DOMAIN_NOT_ALLOWED`. Supabase's **Confirm email** setting must stay on, so nobody can sign up with a campus address they don't own.
+
 ## Scripts
 
 | Command | What it does |
@@ -64,7 +66,7 @@ tests/             API tests
 | Route | Response |
 |---|---|
 | `GET /health` | `200 { status: "ok", database, uptimeSeconds, timestamp }`, or `503` with `status: "degraded"` if the DB is unreachable |
-| `GET /api/v1/me` | Signed in. `200` own profile (created on first call). `401 UNAUTHENTICATED` / `INVALID_TOKEN` / `TOKEN_EXPIRED` |
+| `GET /api/v1/me` | Signed in. `200` own profile (created on first call). `401 UNAUTHENTICATED` / `INVALID_TOKEN` / `TOKEN_EXPIRED`, `403 EMAIL_DOMAIN_NOT_ALLOWED` |
 
 Full contract: [`docs/openapi.yaml`](../docs/openapi.yaml).
 

@@ -7,7 +7,7 @@ const { profileTable } = vi.hoisted(() => ({
 }));
 vi.mock("../src/lib/prisma.js", () => ({ prisma: { profile: profileTable } }));
 
-const auth = { userId: "0b6f3a52-6a4e-4c8e-9d1e-2f6c1b9a7e11", email: "sara@student.example.edu" };
+const auth = { userId: "0b6f3a52-6a4e-4c8e-9d1e-2f6c1b9a7e11", email: "sara.test@cuiatd.edu.pk" };
 const row = {
   id: auth.userId,
   email: auth.email,

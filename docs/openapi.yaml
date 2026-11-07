@@ -7,6 +7,7 @@ info:
   description: |
     Campus exchange of resources and skills. JSON only.
     Protected endpoints need `Authorization: Bearer <Supabase access token>`.
+    Only university emails (currently `@cuiatd.edu.pk`) are allowed; others get 403 on every protected endpoint.
 servers:
   - url: http://localhost:4000
     description: Local development (Android emulator uses http://10.0.2.2:4000)
@@ -74,6 +75,18 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
+    EmailDomainNotAllowed:
+      description: |
+        `EMAIL_DOMAIN_NOT_ALLOWED`: signed in, but not with a university email.
+        `details.allowedDomains` lists the accepted domains, so clients can show them.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            error:
+              code: EMAIL_DOMAIN_NOT_ALLOWED
+              message: SwapSpace is only open to university email addresses
+              details: { allowedDomains: [cuiatd.edu.pk] }
 
 paths:
   /health:
@@ -103,6 +116,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/MyProfile" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/EmailDomainNotAllowed" }
         "409":
           description: "`EMAIL_IN_USE`: the email is linked to a different account."
           content:
