@@ -3,11 +3,13 @@
 openapi: 3.1.0
 info:
   title: SwapSpace API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Campus exchange of resources and skills. JSON only.
     Protected endpoints need `Authorization: Bearer <Supabase access token>`.
     Only university emails (currently `@cuiatd.edu.pk`) are allowed; others get 403 on every protected endpoint.
+    Suspended accounts get 403 `ACCOUNT_SUSPENDED` on every protected endpoint.
+    Staff-only endpoints (from M6) return 403 `FORBIDDEN` to users without the required role.
 servers:
   - url: http://localhost:4000
     description: Local development (Android emulator uses http://10.0.2.2:4000)
@@ -125,6 +127,7 @@ components:
     EmailDomainNotAllowed:
       description: |
         `EMAIL_DOMAIN_NOT_ALLOWED`: signed in, but not with a university email.
+        `ACCOUNT_SUSPENDED`: the account is suspended (show the message and offer sign-out).
         `details.allowedDomains` lists the accepted domains, so clients can show them.
       content:
         application/json:
