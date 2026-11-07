@@ -5,10 +5,22 @@ import { env } from "./config/env.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { notFound } from "./middleware/notFound.js";
 import { healthRouter } from "./routes/health.routes.js";
-import { apiV1Router } from "./routes/index.js";
+import { supabaseTokenVerifier, type TokenVerifier } from "./lib/auth/tokenVerifier.js";
+import { createRequireAuth } from "./middleware/requireAuth.js";
+import { createApiV1Router } from "./routes/index.js";
+
+interface AppOptions {
+  // Checks login tokens. Defaults to Supabase; tests pass one that trusts a local key.
+  tokenVerifier?: TokenVerifier | null;
+  // Campus email domains allowed in. Defaults to ALLOWED_EMAIL_DOMAINS from .env.
+  allowedEmailDomains?: readonly string[];
+}
 
 // Builds the Express app without starting a server, so tests can use it directly.
-export function createApp() {
+export function createApp({
+  tokenVerifier = supabaseTokenVerifier,
+  allowedEmailDomains = env.ALLOWED_EMAIL_DOMAINS,
+}: AppOptions = {}) {
   const app = express();
 
   app.use(helmet());
@@ -17,7 +29,8 @@ export function createApp() {
   app.use(express.json({ limit: "100kb" }));
 
   app.use("/health", healthRouter);
-  app.use("/api/v1", apiV1Router);
+  const requireAuth = createRequireAuth(tokenVerifier, allowedEmailDomains);
+  app.use("/api/v1", createApiV1Router({ requireAuth }));
 
   app.use(notFound);
   app.use(errorHandler);

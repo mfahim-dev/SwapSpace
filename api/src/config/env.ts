@@ -9,6 +9,21 @@ const envSchema = z.object({
   WEB_ORIGIN: z.string().url().default("http://localhost:5173"),
   // Optional during M1 so the API can start before Supabase is set up.
   DATABASE_URL: z.string().min(1).optional(),
+  // Public project URL, e.g. https://abcd.supabase.co. Used to fetch the public keys
+  // that check login tokens. Optional so tests and CI run without Supabase.
+  SUPABASE_URL: z.string().url().optional(),
+  // Only emails from these domains may use SwapSpace (comma-separated, exact match).
+  // Defaults to our campus so forgetting the variable never opens the doors to everyone.
+  ALLOWED_EMAIL_DOMAINS: z
+    .string()
+    .default("cuiatd.edu.pk")
+    .transform((value) =>
+      value
+        .split(",")
+        .map((domain) => domain.trim().toLowerCase())
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.string()).min(1, "List at least one allowed email domain")),
 });
 
 const parsed = envSchema.safeParse(process.env);

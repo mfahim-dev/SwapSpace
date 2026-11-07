@@ -1,5 +1,5 @@
 // SwapSpace database schema.
-// Models (profiles, categories, listings, ...) are added in M2/M3.
+// Tables use snake_case names in Postgres (@@map / @map) and camelCase in TypeScript.
 
 generator client {
   provider = "prisma-client"
@@ -8,4 +8,33 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+enum Role {
+  member
+  moderator
+  admin
+}
+
+enum AccountStatus {
+  active
+  suspended
+}
+
+// One row per signed-up user. Supabase Auth stores the credentials;
+// this table stores everything SwapSpace itself needs to know.
+model Profile {
+  // Same UUID as the Supabase Auth user (the token's "sub" claim), so no extra lookup table.
+  id            String        @id @db.Uuid
+  // Private: only ever returned to the owner (GET /me), never on public listings.
+  email         String        @unique
+  // Null until the user picks one, so we never guess a public name from their email.
+  displayName   String?       @map("display_name") @db.VarChar(50)
+  bio           String?       @db.VarChar(300)
+  role          Role          @default(member)
+  accountStatus AccountStatus @default(active) @map("account_status")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("profiles")
 }

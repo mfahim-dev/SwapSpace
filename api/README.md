@@ -18,7 +18,21 @@ The API starts without a database. `/health` then reports `"database": "not_conf
 1. Create a free project at supabase.com.
 2. Open **Connect** (or Project Settings -> Database) and copy the connection strings.
 3. In `.env`, set `DATABASE_URL` to the pooled one (port 6543) and `DIRECT_URL` to the direct/session one (port 5432).
-4. Restart `npm run dev`. `GET /health` should now show `"database": "connected"`.
+4. Set `SUPABASE_URL` to `https://<project-ref>.supabase.co` (Project Settings -> API). It is public, not a secret. The API uses it to download Supabase's **public** signing keys and check login tokens.
+5. Run `npx prisma migrate dev` to create the tables.
+6. Restart `npm run dev`. `GET /health` should now show `"database": "connected"`.
+
+### Authentication
+
+Clients sign in with Supabase Auth and send the access token on every protected request:
+
+```
+Authorization: Bearer <access_token>
+```
+
+The API checks the token's signature (ES256, keys from `<SUPABASE_URL>/auth/v1/.well-known/jwks.json`), issuer, audience and expiry. The user id always comes from the token, never from the request.
+
+**Campus only:** the token's email domain must match exactly one of `ALLOWED_EMAIL_DOMAINS` (default `cuiatd.edu.pk`), otherwise `403 EMAIL_DOMAIN_NOT_ALLOWED`. Supabase's **Confirm email** setting must stay on, so nobody can sign up with a campus address they don't own.
 
 ## Scripts
 
@@ -38,10 +52,11 @@ src/
   app.ts           builds the Express app (middleware, routes, errors)
   config/env.ts    validates environment variables with Zod
   lib/prisma.ts    shared Prisma client
+  lib/auth/        checks Supabase login tokens (JWT)
   routes/          URL -> controller
   controllers/     read request, call service, send response
   services/        business rules (the only place they live)
-  middleware/      404 + central error handler
+  middleware/      requireAuth, 404, central error handler
   utils/AppError.ts
 tests/             API tests
 ```
@@ -51,5 +66,8 @@ tests/             API tests
 | Route | Response |
 |---|---|
 | `GET /health` | `200 { status: "ok", database, uptimeSeconds, timestamp }`, or `503` with `status: "degraded"` if the DB is unreachable |
+| `GET /api/v1/me` | Signed in. `200` own profile (created on first call). `401 UNAUTHENTICATED` / `INVALID_TOKEN` / `TOKEN_EXPIRED`, `403 EMAIL_DOMAIN_NOT_ALLOWED` |
+
+Full contract: [`docs/openapi.yaml`](../docs/openapi.yaml).
 
 All errors use `{ "error": { "code", "message", "details" } }`.
