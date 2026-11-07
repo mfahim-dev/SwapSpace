@@ -10,7 +10,9 @@ Coursework project for **HCI** and **App Development**. **Solo developer** (M.Fa
 
 ## Project status (read first)
 
-- Phase: **M1 (skeleton) done**: API `/health` + Supabase connection (PR #1), website skeleton with status card (PR #3). Next: M2 (auth, profile, roles).
+- Phase: **M1 (skeleton) done**: API `/health` + Supabase connection (PR #1), website skeleton with status card (PR #3).
+- **M2 in progress** (auth, profile, roles). M2a: `profiles` table + Supabase JWT check (ES256 via JWKS, `jose`) + `GET /api/v1/me`. Next: M2b `PATCH /me`, M2c roles + suspended accounts, M2d web login, M2e web profile page.
+- Every new table gets `ENABLE ROW LEVEL SECURITY` (no policies) in its migration, so Supabase's auto Data API can't expose it.
 - **DECIDED (2026-11-07): Website only** (React + Vite + TS in `web/`). Do **not** create `mobile/` for now.
 - **Keep it app-ready:** a Flutter app may be added later against the same API. So:
   - Bearer-token auth (`Authorization: Bearer <jwt>`), not cookie-only sessions.

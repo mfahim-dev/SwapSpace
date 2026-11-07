@@ -303,3 +303,67 @@ The tests found two real problems while this slice was being built: components l
 5. *What does CORS protect against?* A malicious website using a visitor's browser to call our API. The browser only allows origins the API lists.
 
 **Try it:** stop the API (Ctrl+C in its terminal), click **Check again** on the website, and watch the Offline state. Start it again and click once more.
+
+### M2a: Profiles table + login-token check + `GET /api/v1/me`
+**Built:** the first real table (`profiles`) via a Prisma migration, `requireAuth` middleware that checks Supabase login tokens, and `GET /api/v1/me`, which returns your profile and creates it on your first call. 17 new tests. First version of the API contract in `docs/openapi.yaml`.
+
+**Example:**
+```
+GET /api/v1/me   (no header)                       → 401 {"error":{"code":"UNAUTHENTICATED",...}}
+GET /api/v1/me   Authorization: Bearer <forged>    → 401 {"error":{"code":"INVALID_TOKEN",...}}
+GET /api/v1/me   Authorization: Bearer <expired>   → 401 {"error":{"code":"TOKEN_EXPIRED",...}}
+GET /api/v1/me   Authorization: Bearer <valid>     → 200 {"id":"0b6f…","email":"sara@…","displayName":null,
+                                                          "role":"member","accountStatus":"active",...}
+```
+This meets the M2 goal: **a protected route rejects anonymous access.**
+
+#### New concepts
+
+**Who does what in login.** Supabase Auth handles sign-up, passwords (hashed, never stored by us), and email confirmation. After login it gives the client an **access token**. Our API never sees passwords. It only checks tokens. (PHP comparison: instead of `$_SESSION['user_id']` stored on the server, the client carries a signed note on every request.)
+
+**JWT (JSON Web Token)** = three base64 parts separated by dots: `header.payload.signature`.
+- *Payload* example: `{ "sub": "0b6f…", "email": "sara@…", "aud": "authenticated", "iss": "https://<ref>.supabase.co/auth/v1", "exp": 1762540800 }`
+- Anyone can **read** the payload (it isn't encrypted). Nobody can **change** it without breaking the signature. A test proves this: it edits the payload to add `"role":"admin"` and gets 401.
+
+**Public/private keys (ES256).** Supabase signs tokens with a **private** key that never leaves Supabase. It publishes the matching **public** key at `/auth/v1/.well-known/jwks.json` (a JWKS, "JSON Web Key Set"). The public key can only *check* signatures, not create them. So our `.env` needs only the public `SUPABASE_URL`, with no secret. `jose` downloads the keys once and caches them, so there is no network call per request.
+
+**What the API checks on every token:** signature (made by Supabase's key?), `iss` (our Supabase project, not someone else's?), `aud` = `authenticated` (a signed-in user?), `exp` (not expired?), plus a `sub` and `email` present. Only asymmetric algorithms are accepted. That blocks the classic `"alg": "none"` attack.
+
+**Why bearer tokens, not cookies:** a Flutter app has no browser cookies, but it can send a header. The same API works for both clients (see "Keep it app-ready" in CLAUDE.md).
+
+**`req.auth` is the only source of identity.** The middleware puts `{ userId, email }` on the request. Controllers use that and ignore any `userId` in the URL or body (tested). This is architecture rule 3.
+
+**Lazy profile creation (upsert).** Supabase stores the login; we need our own row for display name, role and status. Instead of a database trigger, `GET /me` does `upsert` (insert if missing, else leave alone). That keeps the logic in the API, where it can be tested. Defaults (`role = member`, `status = active`) come from the database, never from the client.
+
+**Row Level Security (RLS).** Supabase automatically exposes every table in the `public` schema through its own REST API, which anyone holding the public "anon" key can call. Without protection, a stranger could read every email in `profiles`. The migration runs `ENABLE ROW LEVEL SECURITY` with **no policies**, which means "nobody gets in that way". Our API connects as the table owner, so it isn't affected. Every table we add gets the same line.
+
+**Dependency injection in tests.** `createApp({ tokenVerifier })` lets a test pass its own token checker. The tests generate a real key pair, sign real tokens, and give the API only the public key, just like Supabase. So the real verification code is tested, not a fake. (C# comparison: constructor injection.)
+
+**Database naming:** Postgres uses `snake_case` (`display_name`), TypeScript uses `camelCase` (`displayName`). `@map` / `@@map` in `schema.prisma` translate between them.
+
+#### Lesson learned (a real bug)
+The mocked tests passed, but a manual check against the real database fired two first requests at the same time, and the second one failed with `409 EMAIL_IN_USE`. Two problems:
+1. Both requests saw "no row" and both tried to INSERT. The second hit the primary-key unique constraint. This is a **race condition**.
+2. My code assumed *every* unique-constraint error meant "email taken", but this one was the primary key.
+
+**Fix:** on a unique-constraint error, look the row up by id. If it exists, return it (we just lost a harmless race). Only if it doesn't exist is it really an email clash → 409. A unit test now covers both branches. **Takeaway:** mocks only test what you think the database does. Always try the real thing once.
+
+#### Questions I should be able to answer
+1. *How does the API know who is calling?* It checks the JWT signature with Supabase's public key, then reads `sub` (user id) from the verified payload. Nothing the client sends in the body or URL is trusted for identity.
+2. *If anyone can read a JWT, can't someone make themselves admin?* They can read it but not change it: any edit breaks the signature, and they don't have Supabase's private key. Also, `role` comes from **our** `profiles` table, not from the token.
+3. *Where are passwords stored?* In Supabase Auth, hashed. Our database has no password column at all.
+4. *Why does the API return 401 for a bad token and not explain why?* Detailed reasons help attackers. The one exception is `TOKEN_EXPIRED`, which tells an honest client to refresh its session.
+5. *What is RLS and why did you enable it?* Postgres row-level permissions. Supabase's auto-API would otherwise expose the table to anyone with the public key. RLS with no policies closes that door; all access goes through our API.
+6. *What is a race condition? Give an example from your project.* Two first `GET /me` calls inserting the same profile at once (see "Lesson learned").
+
+**Try it:**
+1. `curl -i http://localhost:4000/api/v1/me` → 401.
+2. Get a real token: in Supabase go to **Authentication → Users → Add user** (fictional email, tick auto-confirm). Then run the following (publishable/anon key from **Project Settings → API Keys**):
+   ```bash
+   curl -s -X POST "https://<ref>.supabase.co/auth/v1/token?grant_type=password" \
+     -H "apikey: <publishable key>" -H "Content-Type: application/json" \
+     -d '{"email":"tester@example.edu","password":"<password>"}'
+   ```
+   Copy `access_token`, paste it into [jwt.io](https://jwt.io) to read the payload, then call
+   `curl -H "Authorization: Bearer <token>" http://localhost:4000/api/v1/me`. Check the new row in Supabase's Table Editor.
+3. Change one character in the token and call again → 401.
