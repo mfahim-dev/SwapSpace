@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { UpdateMyProfileInput } from "../src/schemas/profile.schema.js";
-import { getOrCreateMyProfile, updateMyProfile } from "../src/services/profile.service.js";
+import { setAccountByEmail } from "../src/services/account.service.js";
+import {
+  getAccountForAuth,
+  getOrCreateMyProfile,
+  updateMyProfile,
+} from "../src/services/profile.service.js";
 
 // Fake Prisma client: only the methods the service uses.
 const { profileTable } = vi.hoisted(() => ({
@@ -91,5 +96,47 @@ describe("updateMyProfile", () => {
 
     const { data } = profileTable.update.mock.calls[0]![0];
     expect(Object.keys(data).sort()).toEqual(["bio", "displayName"]);
+  });
+});
+
+describe("getAccountForAuth", () => {
+  it("returns role and status, creating the profile on first visit", async () => {
+    profileTable.upsert.mockResolvedValue({ ...row, role: "moderator" });
+
+    await expect(getAccountForAuth(auth)).resolves.toEqual({
+      role: "moderator",
+      accountStatus: "active",
+    });
+    expect(profileTable.upsert).toHaveBeenCalled();
+  });
+});
+
+describe("setAccountByEmail (used by the account:set command)", () => {
+  it("returns 404 PROFILE_NOT_FOUND if the user never signed in", async () => {
+    profileTable.findUnique.mockResolvedValue(null);
+
+    await expect(setAccountByEmail({ email: "nobody@cuiatd.edu.pk", role: "admin" })).rejects.toMatchObject({
+      statusCode: 404,
+      code: "PROFILE_NOT_FOUND",
+    });
+    expect(profileTable.update).not.toHaveBeenCalled();
+  });
+
+  it("finds the user by normalised email and changes only what was asked", async () => {
+    profileTable.findUnique.mockResolvedValue(row);
+    profileTable.update.mockResolvedValue({ ...row, role: "admin" });
+
+    const result = await setAccountByEmail({ email: "  SARA.TEST@cuiatd.edu.pk ", role: "admin" });
+
+    expect(profileTable.findUnique).toHaveBeenCalledWith({ where: { email: auth.email } });
+    expect(profileTable.update).toHaveBeenCalledWith({
+      where: { id: auth.userId },
+      data: { role: "admin", accountStatus: undefined },
+    });
+    expect(result).toEqual({
+      email: auth.email,
+      before: { role: "member", accountStatus: "active" },
+      after: { role: "admin", accountStatus: "active" },
+    });
   });
 });

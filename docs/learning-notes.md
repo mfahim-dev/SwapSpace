@@ -435,3 +435,62 @@ PATCH /api/v1/me  { "bio": "" }   → 200, bio is now null (cleared)
    Then refresh the `profiles` table in Supabase's Table Editor.
 2. Send `{"role":"admin"}` and read the 400 response.
 3. In `profile.schema.ts`, change `z.strictObject(` to `z.object(` and run `npm test`. The "protected fields" tests fail, because unknown fields are now silently dropped instead of rejected. Revert afterwards.
+
+### M2c: Roles and suspended accounts
+**Built:**
+- `requireAuth` now reads each signed-in user's **role** and **account status** from our `profiles` table on every request. Suspended users are blocked everywhere.
+- New `requireRole(...)` middleware for staff-only routes. The real admin routes arrive in M6.
+- `npm run account:set` command to create the first admin, or to suspend and reinstate users.
+- 17 new tests (82 total).
+
+**Example:**
+```
+# Sara is suspended
+npm run account:set -- --email sara.test@cuiatd.edu.pk --status suspended
+GET /api/v1/me (Sara's token)  → 403 { "error": { "code": "ACCOUNT_SUSPENDED", "message": "Your account is suspended. ..." } }
+
+# Reinstated: works again on the next request, same token, no new login needed
+npm run account:set -- --email sara.test@cuiatd.edu.pk --status active
+GET /api/v1/me (same token)    → 200
+
+# A route protected with requireRole("admin")
+member / moderator → 403 { "error": { "code": "FORBIDDEN", ... } }
+admin              → 200
+```
+M2 is now complete on the API side: **authentication** (who are you?), **authorisation** (what may you do?) and **account status** (are you allowed in at all?).
+
+#### New concepts
+
+**Authentication vs authorisation.**
+- **Authentication** = proving who you are. The token check gives a 401 when it fails.
+- **Authorisation** = deciding what you may do. Role checks and ownership checks give a 403 when they fail.
+
+They are separate steps in separate middleware: `requireAuth` then `requireRole`. (C#/ASP.NET comparison: `[Authorize]` vs `[Authorize(Roles = "Admin")]`.)
+
+**Why the role comes from our database and not from the token.** Supabase *can* put custom claims like `role: admin` into the token. That has two problems:
+1. A token lives for about an hour. If you remove someone's admin role, they keep admin powers until it expires. Reading the database on every request makes the change take effect **immediately**. A test proves this: the same token is refused, then accepted again after reinstatement.
+2. It would split the source of truth between Supabase and our database. Rule: *one authoritative API, one authoritative table.*
+
+The cost is one fast primary-key lookup per request, which is fine for one campus. A test also checks that a `role: "admin"` claim inside a token is **ignored**.
+
+**Middleware order is a security decision.** The checks in `requireAuth` run cheapest and most basic first: token → campus email → account status. Then `requireRole`, then the controller. If `requireRole` ever runs without `requireAuth` before it (a wiring bug), it **fails closed** with a 401 instead of letting the request through. There's a test for that too.
+
+**Explicit role lists instead of a hierarchy.** `requireRole("moderator", "admin")` lists every allowed role. We could have coded "admin is above moderator, so admin passes automatically", but explicit lists are easier to read and review: you see on the route exactly who may use it.
+
+**The bootstrap problem (who makes the first admin?).** If only admins can create admins, the first one can't come from the app, and letting users promote themselves would be a disaster. The answer is a **developer command** that needs the database credentials in `api/.env`. Having those credentials already *is* the proof you're allowed. Many real systems do this (Django's `createsuperuser`, for example). The command reuses the same service function the admin API will use in M6, so the logic exists only once.
+
+**Suspend, don't delete.** CLAUDE.md says to archive anything that has history. Suspending keeps the user's listings and exchange records intact, and it can be undone (`--status active`). Deleting would break other students' exchange history.
+
+**Dependency injection again.** `createApp({ lookupAccount })` lets tests use a pretend account table (`setAccount(SARA_ID, { accountStatus: "suspended" })`) without a database. The real lookup was checked separately against Supabase with a fictional user, then deleted.
+
+#### Questions I should be able to answer
+1. *What's the difference between 401 and 403?* 401: we don't know who you are (no token, or a bad or expired one). 403: we know who you are, but you're not allowed (wrong campus, suspended, or wrong role).
+2. *If you remove someone's admin role, when does it take effect?* On their next request, because the role is read from the database every time and not stored in their token.
+3. *How was the first admin created, and why not through the API?* With `npm run account:set`, which needs the database credentials. An API route for it would either need an admin already (impossible at first) or let anyone promote themselves.
+4. *Why suspend users instead of deleting them?* It keeps the exchange history that other students depend on, and it can be undone.
+5. *Can a moderator use an admin-only route?* No. `requireRole("admin")` lists only admin. Tests check member, moderator and admin against each kind of route.
+
+**Try it:**
+1. Sign in once with your test user (M2a "Try it"), then run `npm run account:set -- --email <that email> --role admin` and call `GET /me`: `"role": "admin"`.
+2. Run it with `--status suspended` and call `GET /me` again *with the same token* → 403. Then `--status active` → 200.
+3. Run `npm run account:set -- --email x --role king` and read the error messages.

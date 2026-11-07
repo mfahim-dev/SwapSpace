@@ -1,10 +1,10 @@
-import type { AuthUser } from "../lib/auth/tokenVerifier.js";
+import type { SignedInUser } from "../lib/auth/types.js";
 
-// Teaches TypeScript that requests may carry the verified user set by requireAuth.
+// Teaches TypeScript that requests may carry the signed-in user set by requireAuth.
 declare global {
   namespace Express {
     interface Request {
-      auth?: AuthUser;
+      auth?: SignedInUser;
     }
   }
 }

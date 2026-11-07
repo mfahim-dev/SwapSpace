@@ -1,5 +1,6 @@
 import type { Profile } from "../generated/prisma/client.js";
 import type { AuthUser } from "../lib/auth/tokenVerifier.js";
+import type { AccountInfo } from "../lib/auth/types.js";
 import { prisma } from "../lib/prisma.js";
 import type { UpdateMyProfileInput } from "../schemas/profile.schema.js";
 import { AppError } from "../utils/AppError.js";
@@ -35,7 +36,7 @@ function isUniqueViolation(err: unknown): boolean {
   return typeof err === "object" && err !== null && "code" in err && err.code === "P2002";
 }
 
-function requireDatabase() {
+export function requireDatabase() {
   if (!prisma) {
     throw new AppError(503, "DATABASE_NOT_CONFIGURED", "Database is not configured");
   }
@@ -65,6 +66,13 @@ async function findOrCreateProfileRow(auth: AuthUser): Promise<Profile> {
     // Supabase and re-created). An admin has to sort that out.
     throw new AppError(409, "EMAIL_IN_USE", "This email is linked to another profile");
   }
+}
+
+// Used by requireAuth on every signed-in request: role and status from our database.
+// Creates the profile on the first visit, so a brand-new user is a normal active member.
+export async function getAccountForAuth(auth: AuthUser): Promise<AccountInfo> {
+  const { role, accountStatus } = await findOrCreateProfileRow(auth);
+  return { role, accountStatus };
 }
 
 // GET /me

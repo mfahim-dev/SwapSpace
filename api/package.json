@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test:watch": "vitest",
     "db:generate": "prisma generate",
+    "account:set": "tsx scripts/set-account.ts",
     "postinstall": "prisma generate"
   },
   "keywords": [],

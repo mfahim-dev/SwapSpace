@@ -6,6 +6,8 @@ import { errorHandler } from "./middleware/errorHandler.js";
 import { notFound } from "./middleware/notFound.js";
 import { healthRouter } from "./routes/health.routes.js";
 import { supabaseTokenVerifier, type TokenVerifier } from "./lib/auth/tokenVerifier.js";
+import type { AccountLookup } from "./lib/auth/types.js";
+import { getAccountForAuth } from "./services/profile.service.js";
 import { createRequireAuth } from "./middleware/requireAuth.js";
 import { createApiV1Router } from "./routes/index.js";
 
@@ -14,12 +16,15 @@ interface AppOptions {
   tokenVerifier?: TokenVerifier | null;
   // Campus email domains allowed in. Defaults to ALLOWED_EMAIL_DOMAINS from .env.
   allowedEmailDomains?: readonly string[];
+  // Reads role/status for a signed-in user. Defaults to the database; tests pass a fake.
+  lookupAccount?: AccountLookup;
 }
 
 // Builds the Express app without starting a server, so tests can use it directly.
 export function createApp({
   tokenVerifier = supabaseTokenVerifier,
   allowedEmailDomains = env.ALLOWED_EMAIL_DOMAINS,
+  lookupAccount = getAccountForAuth,
 }: AppOptions = {}) {
   const app = express();
 
@@ -29,7 +34,11 @@ export function createApp({
   app.use(express.json({ limit: "100kb" }));
 
   app.use("/health", healthRouter);
-  const requireAuth = createRequireAuth(tokenVerifier, allowedEmailDomains);
+  const requireAuth = createRequireAuth({
+    verifier: tokenVerifier,
+    allowedEmailDomains,
+    lookupAccount,
+  });
   app.use("/api/v1", createApiV1Router({ requireAuth }));
 
   app.use(notFound);

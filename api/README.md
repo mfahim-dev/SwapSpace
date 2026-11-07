@@ -34,6 +34,10 @@ The API checks the token's signature (ES256, keys from `<SUPABASE_URL>/auth/v1/.
 
 **Campus only:** the token's email domain must match exactly one of `ALLOWED_EMAIL_DOMAINS` (default `cuiatd.edu.pk`), otherwise `403 EMAIL_DOMAIN_NOT_ALLOWED`. Supabase's **Confirm email** setting must stay on, so nobody can sign up with a campus address they don't own.
 
+**Roles and suspension:** on every signed-in request the API reads the user's `role` and `account_status` from `profiles` (never from the token). Suspended users get `403 ACCOUNT_SUSPENDED` everywhere. Routes for staff use `requireRole("moderator", "admin")`, others get `403 FORBIDDEN`. Changes take effect on the next request.
+
+**First admin:** sign in to SwapSpace once (so your profile exists), then run `npm run account:set -- --email <you>@cuiatd.edu.pk --role admin`. Only someone with the database credentials in `.env` can do this.
+
 ## Scripts
 
 | Command | What it does |
@@ -43,6 +47,8 @@ The API checks the token's signature (ES256, keys from `<SUPABASE_URL>/auth/v1/.
 | `npm run typecheck` | Type-check without building |
 | `npm run build` / `npm start` | Compile to `dist/` and run it |
 | `npx prisma migrate dev --name <name>` | Create and apply a migration |
+| `npm run account:set -- --email <email> --role admin` | Change a user's role (`member`/`moderator`/`admin`) |
+| `npm run account:set -- --email <email> --status suspended` | Suspend (or `active` to reinstate) a user |
 
 ## Structure
 
@@ -57,8 +63,9 @@ src/
   controllers/     read request, call service, send response
   services/        business rules (the only place they live)
   schemas/         Zod schemas: what each endpoint accepts
-  middleware/      requireAuth, 404, central error handler
+  middleware/      requireAuth, requireRole, 404, central error handler
   utils/           AppError, parseInput (Zod -> 400 VALIDATION_ERROR)
+scripts/           developer commands (account:set)
 tests/             API tests
 ```
 

@@ -1,6 +1,7 @@
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type CryptoKey } from "jose";
 import { createApp } from "../../src/app.js";
 import { createTokenVerifier } from "../../src/lib/auth/tokenVerifier.js";
+import type { AccountInfo } from "../../src/lib/auth/types.js";
 
 // Shared test setup: plays the role of Supabase by signing real ES256 tokens with a
 // locally generated key. The app under test only ever sees the PUBLIC key.
@@ -28,7 +29,19 @@ export async function createTestAuth() {
     keys: createLocalJWKSet({ keys: [jwk] }),
     issuer: TEST_ISSUER,
   });
-  const app = createApp({ tokenVerifier: verifier, allowedEmailDomains: ["cuiatd.edu.pk"] });
+  // Pretend "profiles" table for role/status. Anyone not listed is an active member,
+  // which is exactly what the real lookup gives a brand-new user.
+  const accounts = new Map<string, AccountInfo>();
+  const app = createApp({
+    tokenVerifier: verifier,
+    allowedEmailDomains: ["cuiatd.edu.pk"],
+    lookupAccount: async ({ userId }) =>
+      accounts.get(userId) ?? { role: "member", accountStatus: "active" },
+  });
+
+  function setAccount(userId: string, account: Partial<AccountInfo>) {
+    accounts.set(userId, { role: "member", accountStatus: "active", ...account });
+  }
 
   // Builds a token shaped like a Supabase access token (Sara by default).
   function makeToken({
@@ -53,5 +66,5 @@ export async function createTestAuth() {
     return `Bearer ${await makeToken(overrides)}`;
   }
 
-  return { app, makeToken, bearer, otherPrivateKey };
+  return { app, makeToken, bearer, otherPrivateKey, setAccount, resetAccounts: () => accounts.clear() };
 }

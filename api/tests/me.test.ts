@@ -64,6 +64,7 @@ describe("GET /api/v1/me", () => {
     expect(getOrCreateMyProfileMock).toHaveBeenCalledWith({
       userId: SARA_ID,
       email: SARA_EMAIL,
+      role: "member",
     });
   });
 
@@ -163,11 +164,13 @@ describe("campus email rule", () => {
 
 describe("when sign-in is not configured", () => {
   it("returns 503 AUTH_NOT_CONFIGURED instead of letting requests through", async () => {
-    const res = await request(createApp({ tokenVerifier: null }))
+    const lookupAccount = vi.fn();
+    const res = await request(createApp({ tokenVerifier: null, lookupAccount }))
       .get("/api/v1/me")
       .set("Authorization", "Bearer whatever");
 
     expect(res.status).toBe(503);
     expect(res.body.error.code).toBe("AUTH_NOT_CONFIGURED");
+    expect(lookupAccount).not.toHaveBeenCalled();
   });
 });

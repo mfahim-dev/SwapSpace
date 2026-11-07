@@ -57,7 +57,7 @@ describe("PATCH /api/v1/me: happy path", () => {
       bio: "3rd sem CS, happy to help with Python",
     });
     expect(updateMyProfileMock).toHaveBeenCalledWith(
-      { userId: SARA_ID, email: SARA_EMAIL },
+      { userId: SARA_ID, email: SARA_EMAIL, role: "member" },
       { displayName: "Sara K.", bio: "3rd sem CS, happy to help with Python" },
     );
   });
