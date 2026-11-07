@@ -56,8 +56,9 @@ src/
   routes/          URL -> controller
   controllers/     read request, call service, send response
   services/        business rules (the only place they live)
+  schemas/         Zod schemas: what each endpoint accepts
   middleware/      requireAuth, 404, central error handler
-  utils/AppError.ts
+  utils/           AppError, parseInput (Zod -> 400 VALIDATION_ERROR)
 tests/             API tests
 ```
 
@@ -67,6 +68,7 @@ tests/             API tests
 |---|---|
 | `GET /health` | `200 { status: "ok", database, uptimeSeconds, timestamp }`, or `503` with `status: "degraded"` if the DB is unreachable |
 | `GET /api/v1/me` | Signed in. `200` own profile (created on first call). `401 UNAUTHENTICATED` / `INVALID_TOKEN` / `TOKEN_EXPIRED`, `403 EMAIL_DOMAIN_NOT_ALLOWED` |
+| `PATCH /api/v1/me` | Signed in. Body `{ displayName?, bio? }` (at least one). `200` updated profile. `400 VALIDATION_ERROR` with `details.issues[]` for invalid or unknown fields (e.g. `role`) |
 
 Full contract: [`docs/openapi.yaml`](../docs/openapi.yaml).
 

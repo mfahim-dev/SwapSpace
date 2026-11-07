@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getOrCreateMyProfile } from "../src/services/profile.service.js";
+import type { UpdateMyProfileInput } from "../src/schemas/profile.schema.js";
+import { getOrCreateMyProfile, updateMyProfile } from "../src/services/profile.service.js";
 
-// Fake Prisma client: only the two methods the service uses.
+// Fake Prisma client: only the methods the service uses.
 const { profileTable } = vi.hoisted(() => ({
-  profileTable: { upsert: vi.fn(), findUnique: vi.fn() },
+  profileTable: { upsert: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
 }));
 vi.mock("../src/lib/prisma.js", () => ({ prisma: { profile: profileTable } }));
 
@@ -23,6 +24,7 @@ const uniqueViolation = Object.assign(new Error("Unique constraint failed"), { c
 beforeEach(() => {
   profileTable.upsert.mockReset();
   profileTable.findUnique.mockReset();
+  profileTable.update.mockReset();
 });
 
 describe("getOrCreateMyProfile", () => {
@@ -61,5 +63,33 @@ describe("getOrCreateMyProfile", () => {
     profileTable.upsert.mockRejectedValue(new Error("connection lost"));
 
     await expect(getOrCreateMyProfile(auth)).rejects.toThrow("connection lost");
+  });
+});
+
+describe("updateMyProfile", () => {
+  it("makes sure the profile exists, then updates only the caller's row", async () => {
+    profileTable.upsert.mockResolvedValue(row);
+    profileTable.update.mockResolvedValue({ ...row, displayName: "Sara K." });
+
+    const profile = await updateMyProfile(auth, { displayName: "Sara K." });
+
+    expect(profileTable.upsert).toHaveBeenCalled(); // PATCH before any GET still works
+    expect(profileTable.update).toHaveBeenCalledWith({
+      where: { id: auth.userId },
+      data: { displayName: "Sara K.", bio: undefined }, // undefined = Prisma leaves bio alone
+    });
+    expect(profile.displayName).toBe("Sara K.");
+  });
+
+  it("never writes protected fields, even if bad input got past validation", async () => {
+    profileTable.upsert.mockResolvedValue(row);
+    profileTable.update.mockResolvedValue(row);
+    // Simulates a future bug where the schema let extra fields through.
+    const sneaky = { displayName: "Sara", role: "admin", accountStatus: "active" } as UpdateMyProfileInput;
+
+    await updateMyProfile(auth, sneaky);
+
+    const { data } = profileTable.update.mock.calls[0]![0];
+    expect(Object.keys(data).sort()).toEqual(["bio", "displayName"]);
   });
 });

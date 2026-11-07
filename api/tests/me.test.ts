@@ -1,70 +1,30 @@
-import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type CryptoKey } from "jose";
+import type { CryptoKey } from "jose";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
-import { createTokenVerifier } from "../src/lib/auth/tokenVerifier.js";
 import { getOrCreateMyProfile, type MyProfile } from "../src/services/profile.service.js";
+import { createTestAuth, SARA_EMAIL, SARA_ID, type TokenOverrides } from "./helpers/testAuth.js";
 
 // The database part is replaced with a fake; everything else (token checks, routing,
 // error format) is the real code.
 vi.mock("../src/services/profile.service.js", () => ({ getOrCreateMyProfile: vi.fn() }));
 const getOrCreateMyProfileMock = vi.mocked(getOrCreateMyProfile);
 
-const ISSUER = "https://test-project.supabase.co/auth/v1";
-// Fictional test user. Emails in these tests are made up, never real students.
-const SARA_ID = "0b6f3a52-6a4e-4c8e-9d1e-2f6c1b9a7e11";
-
-let privateKey: CryptoKey; // plays the role of Supabase (signs tokens)
-let otherPrivateKey: CryptoKey; // plays an attacker with their own key
 let app: ReturnType<typeof createApp>;
+let makeToken: (overrides?: TokenOverrides) => Promise<string>;
+let otherPrivateKey: CryptoKey; // an attacker's own key
 
 beforeAll(async () => {
-  const pair = await generateKeyPair("ES256");
-  privateKey = pair.privateKey;
-  otherPrivateKey = (await generateKeyPair("ES256")).privateKey;
-
-  // The API only ever sees the PUBLIC key, exactly like Supabase's JWKS.
-  const jwk = { ...(await exportJWK(pair.publicKey)), kid: "test-key", alg: "ES256" };
-  const verifier = createTokenVerifier({
-    keys: createLocalJWKSet({ keys: [jwk] }),
-    issuer: ISSUER,
-  });
-  app = createApp({ tokenVerifier: verifier, allowedEmailDomains: ["cuiatd.edu.pk"] });
+  ({ app, makeToken, otherPrivateKey } = await createTestAuth());
 });
 
 beforeEach(() => {
   getOrCreateMyProfileMock.mockReset();
 });
 
-interface TokenOverrides {
-  key?: CryptoKey;
-  issuer?: string;
-  audience?: string;
-  expiresIn?: string | number;
-  claims?: Record<string, unknown>;
-}
-
-// Builds a token shaped like a Supabase access token.
-function makeToken({
-  key = privateKey,
-  issuer = ISSUER,
-  audience = "authenticated",
-  expiresIn = "1h",
-  claims = { email: "Sara.Test@CUIATD.edu.pk" },
-}: TokenOverrides = {}) {
-  return new SignJWT(claims)
-    .setProtectedHeader({ alg: "ES256", kid: "test-key" })
-    .setSubject(SARA_ID)
-    .setIssuer(issuer)
-    .setAudience(audience)
-    .setIssuedAt()
-    .setExpirationTime(expiresIn)
-    .sign(key);
-}
-
 const saraProfile: MyProfile = {
   id: SARA_ID,
-  email: "sara.test@cuiatd.edu.pk",
+  email: SARA_EMAIL,
   displayName: null,
   bio: null,
   role: "member",
@@ -103,7 +63,7 @@ describe("GET /api/v1/me", () => {
     // The id comes from the token's "sub"; the email is normalised to lowercase.
     expect(getOrCreateMyProfileMock).toHaveBeenCalledWith({
       userId: SARA_ID,
-      email: "sara.test@cuiatd.edu.pk",
+      email: SARA_EMAIL,
     });
   });
 
