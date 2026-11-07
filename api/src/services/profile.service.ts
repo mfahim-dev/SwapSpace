@@ -1,6 +1,7 @@
 import type { Profile } from "../generated/prisma/client.js";
 import type { AuthUser } from "../lib/auth/tokenVerifier.js";
 import { prisma } from "../lib/prisma.js";
+import type { UpdateMyProfileInput } from "../schemas/profile.schema.js";
 import { AppError } from "../utils/AppError.js";
 
 // What GET /me returns. Fields are listed explicitly so a column added to the
@@ -34,30 +35,58 @@ function isUniqueViolation(err: unknown): boolean {
   return typeof err === "object" && err !== null && "code" in err && err.code === "P2002";
 }
 
-// Returns the caller's profile, creating it on their first request after sign-up.
-// "upsert" = insert if missing, otherwise leave as is.
-export async function getOrCreateMyProfile(auth: AuthUser): Promise<MyProfile> {
+function requireDatabase() {
   if (!prisma) {
     throw new AppError(503, "DATABASE_NOT_CONFIGURED", "Database is not configured");
   }
+  return prisma;
+}
+
+// Finds the caller's row, creating it on their first request after sign-up.
+// "upsert" = insert if missing, otherwise leave as is.
+async function findOrCreateProfileRow(auth: AuthUser): Promise<Profile> {
+  const db = requireDatabase();
 
   try {
-    const profile = await prisma.profile.upsert({
+    return await db.profile.upsert({
       where: { id: auth.userId },
       create: { id: auth.userId, email: auth.email }, // role and status use safe defaults
       update: {},
     });
-    return toMyProfile(profile);
   } catch (err) {
     if (!isUniqueViolation(err)) throw err;
 
     // Two first requests at the same moment (e.g. the website loading two things at once):
     // both saw "no row" and tried to insert; the other one won. The row exists now, so use it.
-    const existing = await prisma.profile.findUnique({ where: { id: auth.userId } });
-    if (existing) return toMyProfile(existing);
+    const existing = await db.profile.findUnique({ where: { id: auth.userId } });
+    if (existing) return existing;
 
     // Otherwise the email belongs to a different user id (e.g. an account deleted in
     // Supabase and re-created). An admin has to sort that out.
     throw new AppError(409, "EMAIL_IN_USE", "This email is linked to another profile");
   }
+}
+
+// GET /me
+export async function getOrCreateMyProfile(auth: AuthUser): Promise<MyProfile> {
+  return toMyProfile(await findOrCreateProfileRow(auth));
+}
+
+// PATCH /me: changes only the fields the user sent, and only on their OWN row.
+// The row id comes from the verified token, so there is no way to target someone else.
+export async function updateMyProfile(
+  auth: AuthUser,
+  input: UpdateMyProfileInput,
+): Promise<MyProfile> {
+  const db = requireDatabase();
+  await findOrCreateProfileRow(auth); // PATCH may arrive before the first GET
+
+  const profile = await db.profile.update({
+    where: { id: auth.userId },
+    // Listed one by one on purpose: even if the schema changed by mistake, nothing
+    // else (role, status, email) could be written from user input here.
+    // Prisma skips fields that are undefined, so unsent fields stay as they were.
+    data: { displayName: input.displayName, bio: input.bio },
+  });
+  return toMyProfile(profile);
 }

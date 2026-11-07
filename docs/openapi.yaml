@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: SwapSpace API
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Campus exchange of resources and skills. JSON only.
     Protected endpoints need `Authorization: Bearer <Supabase access token>`.
@@ -32,6 +32,53 @@ components:
             code: { type: string, example: UNAUTHENTICATED }
             message: { type: string, example: Sign in to use this endpoint }
             details: {}
+
+    ValidationError:
+      description: Error with `code` = `VALIDATION_ERROR`; `details.issues` lists one message per problem.
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, details]
+          properties:
+            code: { type: string, const: VALIDATION_ERROR }
+            message: { type: string, example: Some fields are invalid }
+            details:
+              type: object
+              required: [issues]
+              properties:
+                issues:
+                  type: array
+                  items:
+                    type: object
+                    required: [field, message]
+                    properties:
+                      field:
+                        type: [string, "null"]
+                        description: Field name, or null if the problem is about the whole body.
+                        example: displayName
+                      message: { type: string, example: Display name must be at least 2 characters }
+
+    UpdateMyProfile:
+      type: object
+      description: |
+        Send at least one field. Any other field (role, accountStatus, email, id...) is rejected with 400.
+        Strings are trimmed; repeated spaces in displayName are collapsed.
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        displayName:
+          type: string
+          minLength: 2
+          maxLength: 50
+          description: Letters (any language), numbers, spaces and . ' - _ only.
+          example: Sara K.
+        bio:
+          type: [string, "null"]
+          maxLength: 300
+          description: Line breaks allowed. Empty string or null clears the bio.
+          example: 3rd sem CS, happy to help with Python
 
     Role:
       type: string
@@ -115,6 +162,45 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/MyProfile" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/EmailDomainNotAllowed" }
+        "409":
+          description: "`EMAIL_IN_USE`: the email is linked to a different account."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "503":
+          description: "`AUTH_NOT_CONFIGURED` or `DATABASE_NOT_CONFIGURED` on the server."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    patch:
+      summary: Update my profile
+      description: Changes only the fields sent, on the caller's own profile (creating it first if needed).
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateMyProfile" }
+      responses:
+        "200":
+          description: The updated profile.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyProfile" }
+        "400":
+          description: Invalid or unknown fields, empty body, or malformed JSON (`MALFORMED_JSON`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationError" }
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Some fields are invalid
+                  details:
+                    issues:
+                      - { field: role, message: "This field can't be set here" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/EmailDomainNotAllowed" }
         "409":

@@ -376,3 +376,62 @@ The mocked tests passed, but a manual check against the real database fired two 
    `curl -H "Authorization: Bearer <token>" http://localhost:4000/api/v1/me`. Check the new row in Supabase's Table Editor.
 3. Change one character in the token and call again → 401.
 4. Add a second user with a `@gmail.com` email, get its token, call `/me` → 403 `EMAIL_DOMAIN_NOT_ALLOWED`.
+
+### M2b: Edit your profile (`PATCH /api/v1/me`)
+**Built:** `PATCH /api/v1/me` lets a signed-in student set their display name and bio. A Zod schema in `src/schemas/profile.schema.ts` decides exactly what is accepted. A shared helper (`parseInput` in `src/utils/validation.ts`) turns any Zod failure into our standard 400 error. 31 new tests (65 total). Test token setup moved to `tests/helpers/testAuth.ts` so every test file can sign in.
+
+**Example:**
+```
+PATCH /api/v1/me  { "displayName": "  Sara   K. ", "bio": "3rd sem CS" }
+  → 200 { ..., "displayName": "Sara K.", "bio": "3rd sem CS" }        (spaces cleaned up)
+
+PATCH /api/v1/me  { "role": "admin" }
+  → 400 { "error": { "code": "VALIDATION_ERROR", "message": "Some fields are invalid",
+          "details": { "issues": [ { "field": "role", "message": "This field can't be set here" } ] } } }
+
+PATCH /api/v1/me  { "displayName": "S" }
+  → 400 ... { "field": "displayName", "message": "Display name must be at least 2 characters" }
+
+PATCH /api/v1/me  { "bio": "" }   → 200, bio is now null (cleared)
+```
+
+#### New concepts
+
+**PATCH vs PUT.** `PUT` replaces the whole resource, so leaving out `bio` would wipe it. `PATCH` changes only what you send. Prisma helps: a field set to `undefined` is skipped in the `UPDATE`, so unsent fields keep their values.
+
+**Zod schema = the server's rulebook for one endpoint.** (PHP comparison: all the `if (strlen($_POST['name']) < 2) $errors[] = ...` checks, but written once as a description.) It does three jobs at once:
+1. **Validates:** 2–50 characters, allowed characters only, bio ≤ 300.
+2. **Cleans:** trims spaces, collapses `"Sara    K."` to `"Sara K."`, turns Windows `\r\n` into `\n`, turns `""` into `null`.
+3. **Types:** `z.output<typeof schema>` gives TypeScript the exact shape of the cleaned data, so the service can't be called with unchecked input.
+
+**`strictObject`: reject unknown fields, don't ignore them.** This blocks **mass assignment**, a classic vulnerability: the attacker adds `"role": "admin"` to a normal form submission and hopes the server saves the whole body. (In PHP terms, `UPDATE profiles SET ` built from every key in `$_POST`.) We reject the whole request with a clear message. Silently ignoring it would also be safe, but it would hide bugs in the client.
+
+**Defence in depth.** Even after validation, the service writes `{ displayName, bio }` field by field instead of passing the whole input object to Prisma. A test passes a fake input containing `role: "admin"` straight to the service and checks that only `displayName` and `bio` reach the database. Two independent locks: if one has a bug, the other still holds.
+
+**Validate on the server even though the website will validate too.** Website validation is for **user experience** (instant feedback). Server validation is for **security and correctness**, because anyone can skip the website and send requests with curl or Postman. The website form in M2e will show the same messages by reading `details.issues`.
+
+**One message per field (`abort: true`).** The first version reported two errors for an empty name: "too short" *and* "invalid characters", which is confusing because there are no characters. A test caught it. `abort: true` stops at the first failed rule, so the user sees one clear, fixable message. This supports the HCI principle of **meaningful error messages**.
+
+**Unicode-aware rules.** The display-name pattern uses `\p{L}` ("any letter in any language") instead of `[a-zA-Z]`, so `سارہ خان` is accepted. A rule written only with English letters would block many students at a Pakistani university. This was checked against the real database too (Postgres `VARCHAR(50)` counts characters, not bytes).
+
+**What about `<script>` in a bio (XSS)?** The display name rejects `<` and `>` anyway. The bio allows any normal text, because "I can help with <html> & CSS" is a reasonable bio. Protection against XSS happens when the text is **displayed**: React escapes text automatically, so `<script>` shows up as plain characters and never runs. The rule is: validate what comes in, escape what goes out.
+
+**Boundary testing.** Tests check 50 characters (allowed) and 51 (rejected), not just "short" and "very long". Off-by-one mistakes (`<` vs `<=`) live exactly at the boundary.
+
+#### Questions I should be able to answer
+1. *What stops a user from making themselves admin through `PATCH /me`?* Three things: the schema rejects unknown fields like `role` (400); the service only writes `displayName` and `bio`; and the row id comes from the verified token, so they can only touch their own row. Each one has a test.
+2. *What is mass assignment?* Saving every field the client sent straight into the database, which lets attackers set fields they shouldn't (`role`, `is_admin`, `owner_id`). Prevented with an allow-list (our strict schema).
+3. *Why validate on the server if the website already validates?* The website can be bypassed with curl/Postman. Client validation is for convenience; server validation is the actual protection.
+4. *PATCH or PUT, and why?* PATCH, because users usually change one field. With PUT, leaving `bio` out would erase it.
+5. *How do you prevent XSS in user-written text?* Escape on output (React does this by default). Also keep inputs tight where it makes sense (display names don't need `<` or `>`).
+
+**Try it:**
+1. Using the token from M2a's "Try it":
+   ```bash
+   curl -X PATCH http://localhost:4000/api/v1/me \
+     -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+     -d '{"displayName":"Test Student","bio":"Testing SwapSpace"}'
+   ```
+   Then refresh the `profiles` table in Supabase's Table Editor.
+2. Send `{"role":"admin"}` and read the 400 response.
+3. In `profile.schema.ts`, change `z.strictObject(` to `z.object(` and run `npm test`. The "protected fields" tests fail, because unknown fields are now silently dropped instead of rejected. Revert afterwards.
