@@ -44,6 +44,7 @@ Until step 1 is done, every page shows a "Sign-in isn't configured yet" notice.
 | `/signup/check-email` | "Check your email", resend with cooldown | signed out |
 | `/login` | Log in, resend confirmation, `?next=` return path | signed out |
 | `/auth/confirmed` | Where the confirmation email link lands | everyone |
+| `/profile` | Edit display name and bio, live preview, account details | signed in |
 | `/status` | System status (API + database) | everyone |
 
 ## Structure
@@ -63,7 +64,8 @@ src/
     redirect.ts           safe ?next= handling (no open redirects)
     session.ts            current/refreshed access token for API calls
   api/client.ts           apiFetch(): adds the Bearer token, refreshes once on TOKEN_EXPIRED
-  api/*.ts                typed calls (health, me, authConfig)
+  api/*.ts                typed calls (health, me + updateMe, authConfig)
+  lib/format.ts           readable labels for API values (role, status, dates)
   layout/                 header, footer, page shell, split auth layout
   pages/                  one file per page (+ tests next to them)
   components/ui/          Icon, form fields, alerts, spinner

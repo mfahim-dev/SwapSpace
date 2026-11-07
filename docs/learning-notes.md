@@ -573,3 +573,52 @@ if suspended                        → "Your account is suspended" + Log out
 2. Go to `/signup`, type a `@gmail.com` address and watch the early warning. Then sign up with a campus address.
 3. Log in, then run `npm run account:set -- --email <you> --status suspended` in `api/` and reload the website. Then reinstate yourself with `--status active`.
 4. Press Tab repeatedly on the login page: every element shows a visible focus ring, and the first Tab reveals "Skip to main content".
+
+### M2e: Profile page (`/profile`)
+**Built:**
+- **`/profile`:** students edit their display name and bio. A live "how others see you" preview shows the result as they type. Account details (email marked private, role, status, member since) are shown below.
+- **Dashboard prompt:** new users see "Finish setting up your profile" until they pick a name.
+- **Navigation:** the header avatar links to the profile, and the "Email confirmed" page now leads straight to it.
+- **Tests:** 13 new tests (61 total).
+
+**Example:**
+```
+type "  Sara    K. " → Save changes
+  → PATCH /api/v1/me { "displayName": "  Sara    K. " }     (only the changed field)
+  → 200 { "displayName": "Sara K.", ... }                    (the API cleaned it up)
+  → "Profile saved" message, header now shows "SK  Sara K."
+
+type "S" → Save changes
+  → 400 VALIDATION_ERROR issues: [{ field: "displayName", message: "Display name must be at least 2 characters" }]
+  → message shown under Display name, field outlined red, focus moved there, "S" still in the box
+
+Wi-Fi drops → Save changes
+  → "Couldn't save your profile. Can't reach the SwapSpace server…" and nothing typed is lost
+```
+M2 is now complete: **register/login, profile, roles**, end to end (website → API → database), with tests at every layer.
+
+#### New concepts
+
+**The server's messages, shown in the right place.** The website doesn't repeat the display-name rules. It sends the data, and if the API says `400 VALIDATION_ERROR`, it places each `{ field, message }` under the matching input. One set of rules (Zod in `api/`) produces both the protection and the wording users see. When the rules change, the website follows automatically. That's architecture rule 1 in action. The counters (`7/50`) are only guidance; the API decides.
+
+**"Dirty" tracking and PATCH.** The form remembers the last saved version and compares it with what's typed. From that comes: Save is disabled until something changes, "You have unsaved changes", Discard changes, a browser warning if you close the tab with unsaved edits, and a request that contains **only** the changed fields. (A test bug showed why the form must keep its *own* "last saved" copy instead of relying on its parent to pass the new profile down.)
+
+**Optimistic vs confirmed updates.** We wait for the API's `200` before showing "Profile saved", then display the values the API returned, not what was typed. So "Sara    K." visibly becomes "Sara K.": what you see is what was actually stored.
+
+**Privacy by design in the UI.** "Only you can see this" next to the email, a preview that leaves out the email, and a hint not to put phone numbers in the bio. Each of these is a small screen element that supports the **trust** and **privacy by default** requirements.
+
+#### Lesson learned: a test gotcha
+Two tests kept failing with the very error they were supposed to test, even though the page caught it correctly. After several small experiments, the cause turned out to be **this line**:
+```ts
+beforeEach(() => updateMeMock.mockReset())      // ❌ returns the mock
+beforeEach(() => { updateMeMock.mockReset() })  // ✅ returns nothing
+```
+Vitest treats a function *returned* from `beforeEach` as a **cleanup function** and calls it after the test. `mockReset()` returns the mock, so Vitest called `updateMe()` once more after each test, and that extra call failed. **Takeaways:** arrow functions without braces return their value, which can matter; and when something makes no sense, cut it down to the smallest experiment that still fails.
+
+#### Questions I should be able to answer
+1. *Where do the error messages on the profile form come from?* From the API's Zod schema. The website shows `details.issues` next to the matching fields, so the rules exist in one place only.
+2. *Why does the form send only the changed fields?* `PATCH` means "change these". Sending everything could overwrite a change made in another tab, and it makes the request clearer.
+3. *How does the UI show "visibility of system status" on this page?* Disabled Save until there are changes, "Saving…" with a spinner, "Profile saved" announced to screen readers, an error alert that keeps your input, and an unsaved-changes notice.
+4. *How does the profile page protect privacy?* Email is labelled "Only you can see this", the public preview never includes it, and the bio hint warns against sharing contact details.
+
+**Try it:** open `/profile`, type a one-letter name and save (the API's message appears under the field). Then stop the API (`Ctrl+C`) and save again: the error appears and your text stays.

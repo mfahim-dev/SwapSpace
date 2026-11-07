@@ -16,3 +16,29 @@ export interface MyProfile {
 export function getMe(): Promise<MyProfile> {
   return apiFetch<MyProfile>('/api/v1/me', { auth: true })
 }
+
+// Fields a user may change about themselves (see UpdateMyProfile in docs/openapi.yaml).
+export interface UpdateMyProfileInput {
+  displayName?: string
+  bio?: string | null
+}
+
+// One problem from a 400 VALIDATION_ERROR: { field: "displayName", message: "..." }
+export interface ValidationIssue {
+  field: string | null
+  message: string
+}
+
+export function updateMe(input: UpdateMyProfileInput): Promise<MyProfile> {
+  return apiFetch<MyProfile>('/api/v1/me', { method: 'PATCH', body: input, auth: true })
+}
+
+// Reads details.issues from a VALIDATION_ERROR, ignoring anything malformed.
+export function validationIssues(details: unknown): ValidationIssue[] {
+  const issues = (details as { issues?: unknown } | null)?.issues
+  if (!Array.isArray(issues)) return []
+  return issues.filter(
+    (i): i is ValidationIssue =>
+      typeof i === 'object' && i !== null && typeof (i as ValidationIssue).message === 'string',
+  )
+}

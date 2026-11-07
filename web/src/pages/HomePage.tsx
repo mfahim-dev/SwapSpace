@@ -174,6 +174,19 @@ function Dashboard({ profile }: { profile: MyProfile }) {
         </div>
       </div>
 
+      {!profile.displayName && (
+        <section className="card setup-card" aria-labelledby="setup-heading">
+          <div>
+            <h2 id="setup-heading">Finish setting up your profile</h2>
+            <p>Add a display name so other students know who they're exchanging with.</p>
+          </div>
+          <Link to="/profile" className="button">
+            Set up profile
+            <Icon name="arrowRight" size={18} />
+          </Link>
+        </section>
+      )}
+
       <h2 className="visually-hidden">Coming next</h2>
       <div className="grid-3">
         {COMING_SOON.map((item) => (
