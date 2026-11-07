@@ -10,7 +10,7 @@ Coursework project for **HCI** and **App Development**. **Solo developer** (M.Fa
 
 ## Project status (read first)
 
-- Phase: **planning done, development not started.**
+- Phase: **M1 (skeleton) done**: API `/health` + Supabase connection (PR #1), website skeleton with status card (PR #3). Next: M2 (auth, profile, roles).
 - **DECIDED (2026-11-07): Website only** (React + Vite + TS in `web/`). Do **not** create `mobile/` for now.
 - **Keep it app-ready:** a Flutter app may be added later against the same API. So:
   - Bearer-token auth (`Authorization: Bearer <jwt>`), not cookie-only sessions.

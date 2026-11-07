@@ -230,3 +230,76 @@ POST with broken JSON      → 400 {"error":{"code":"MALFORMED_JSON",...}}
 7. *Why Postgres over MySQL?* UUIDs, stricter constraints, transactions; Supabase adds auth and storage.
 
 **Try it:** change `"ok"` to `"healthy"` in `services/health.service.ts`, run `npm test`, watch it fail, then revert.
+
+### M1b: Website skeleton (React + Vite + TypeScript)
+**Built:** `web/` with a home page whose **System status** card calls `GET /health` and shows the API and database status. It covers the loading, success, partial-failure and offline states, with a retry button. 3 component tests, lint, CI.
+
+**Example:**
+```
+API running, DB connected → card shows   API: Online   Database: Connected
+API stopped               → card shows   Offline  "Can't reach the SwapSpace server…"  [Check again]
+```
+
+#### New concepts
+
+**Vite** is the dev server and build tool. In development it serves files instantly and reloads on save. `npm run build` bundles everything into small optimised files in `dist/` that any static host can serve. (Like a compiler step for the website.)
+
+**React** builds the UI out of **components**: functions that return what the screen should look like.
+```tsx
+function ApiStatus() {
+  const [state, setState] = useState<State>({ kind: 'loading' })   // memory of this component
+  ...
+  return <section>...</section>                                     // JSX: HTML-like syntax in TS
+}
+```
+| Concept | Meaning | PHP/C# comparison |
+|---|---|---|
+| Component | A reusable UI function (`<ApiStatus />`) | Like a PHP include/partial, but with its own logic |
+| JSX | HTML-like syntax inside TypeScript (`className` instead of `class`) | Like echoing HTML, but type-checked |
+| State (`useState`) | Data that, when changed, makes React redraw the component | No PHP equivalent: PHP reloads the whole page; React updates just what changed |
+| Effect (`useEffect`) | Code that runs after the component appears, for talking to the outside world (API calls) | Like code in `window.onload` |
+| Props | Inputs passed into a component, like function parameters | Method parameters |
+
+**Why the state is modelled as one union type:**
+```ts
+type State =
+  | { kind: 'loading' }
+  | { kind: 'loaded'; report: HealthReport }
+  | { kind: 'error'; message: string }
+```
+The screen can only ever be in one of these states, never "loading **and** error" at once. TypeScript forces every state to be handled. The same idea (a **state machine**) is used later for exchange requests: `pending → accepted → in_progress → completed`.
+
+**One place for API calls (`api/client.ts`):** every request goes through `apiFetch()`. It turns the API's standard error format into one `ApiError` type and turns "server unreachable" into a friendly message. Screens never parse errors themselves, which keeps them consistent. When login arrives (M2), the auth token is added in this one function.
+
+**Design tokens (`styles/tokens.css`):** colours, spacing and font sizes are defined once as CSS variables (`--color-primary`) and used everywhere. Change one value and the whole site follows. This supports the HCI principle of **consistency**, and Figma has the same concept, so the design and the code can share names.
+
+**Accessibility built in from the start:**
+| Feature | Where | Why |
+|---|---|---|
+| `role="status"` + `aria-live="polite"` | Status card | Screen readers announce "Online" or "Offline" when it changes |
+| Skip link | Top of page | Keyboard users can jump straight to the content |
+| `:focus-visible` outline | Global CSS | You can always see where keyboard focus is |
+| `rem` font sizes | Tokens | Text scales with the user's browser font setting |
+| 44px minimum button height | `.button` | Touch target size guideline |
+| Colour pairs with AA contrast | Badges, text | Readable for low-vision users |
+
+**CORS in practice:** the website (port 5173) and API (port 4000) are different **origins**, so the browser asks the API for permission. The API replies `Access-Control-Allow-Origin: http://localhost:5173` because `WEB_ORIGIN` in `api/.env` says so. Any other website gets blocked.
+
+**Environment variables in the browser:** `VITE_API_ORIGIN` is **bundled into the JavaScript**, so anyone can read it in DevTools. Only public settings (like the API address) go there. Never put secrets in it. This is why the database password lives only in `api/.env`.
+
+#### Tests
+`ApiStatus.test.tsx` replaces the real `fetch` with a fake one (**mocking**), then checks that the card shows:
+1. loading → Online + Connected (200)
+2. Degraded + Unreachable (503: API up, DB down)
+3. the offline message → after clicking "Check again" → Online
+
+The tests found two real problems while this slice was being built: components leaking between tests, and an effect that caused an extra render. Both were fixed before the PR.
+
+#### Questions I should be able to answer
+1. *What is the difference between state and props?* State is data a component owns and changes; props are inputs given to it by its parent.
+2. *Why use `useEffect` for the API call instead of calling it directly in the component?* The component function runs on every redraw. Calling the API there would fire a request on every render. An effect runs after the component appears, and its cleanup ignores late answers if the component is gone.
+3. *How does the UI show the HCI principle "visibility of system status"?* Every state is visible: "Checking…", coloured badges, a clear offline message with a retry button, all announced to screen readers.
+4. *Why is there no business logic in the website?* Rule 1 of the architecture: the API is authoritative, so a future mobile app gets the same behaviour, and users can't bypass rules by editing browser code.
+5. *What does CORS protect against?* A malicious website using a visitor's browser to call our API. The browser only allows origins the API lists.
+
+**Try it:** stop the API (Ctrl+C in its terminal), click **Check again** on the website, and watch the Offline state. Start it again and click once more.
