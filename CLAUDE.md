@@ -10,8 +10,12 @@ Coursework project for **HCI** and **App Development**. **Solo developer** (M.Fa
 
 ## Project status (read first)
 
-- Phase: **M1 (skeleton) done**: API `/health` + Supabase connection (PR #1), website skeleton with status card (PR #3).
-- **M2 in progress** (auth, profile, roles). M2a done (PR #4): `profiles` table + Supabase JWT check (ES256 via JWKS, `jose`) + campus-only + `GET /api/v1/me`. M2b done (PR #5): `PATCH /me` with Zod (`schemas/`, `utils/validation.ts` `parseInput`). M2c done (PR #6): role/status loaded from DB on every request in `requireAuth` (suspended -> 403), `requireRole(...)` middleware, `npm run account:set` for first admin. M2d: web sign-up/log-in/confirm pages (`@supabase/supabase-js`, `react-router` v7), `AuthProvider` + `RequireSignedIn`, public `GET /api/v1/auth/config` (PR #7). M2e: `/profile` page (PATCH /me, API validation messages per field, live public preview) (PR #8, stacked on #7). Design refresh: light/dark themes, Geist + Bricolage Grotesque + Instrument Serif, product showcase hero, registration-number email display (PR #9, stacked on #8). Next: M3 listings and needs.
+- **M1 done** (skeleton): API `/health` + Supabase connection (PR #1), website skeleton (PR #3).
+- **M2 done (2026-11-08)** (auth, profile, roles), PRs #4–#9:
+  - API: `profiles` table (RLS on), Supabase JWT check (ES256 via JWKS, `jose`), campus-only emails, `GET/PATCH /api/v1/me` with Zod (`schemas/`, `utils/validation.ts` `parseInput`), role/status read from DB on every request (suspended -> 403), `requireRole(...)`, `npm run account:set` (first admin, suspend/reinstate), public `GET /api/v1/auth/config`.
+  - Web: sign up / log in / email confirmation (`@supabase/supabase-js`, `react-router` v7), `AuthProvider` + `RequireSignedIn`, `/profile` page (API validation messages per field, live preview), light/dark themes, Geist + Bricolage Grotesque + Instrument Serif, showcase hero, registration-number email display.
+  - Tests: 83 API, 72 web.
+- **Next: M3** (listings and needs, search/filter): `categories`, `listings`, `needs` tables; listing CRUD with owner checks and archive; search/filter with pagination; needs; web browse/detail/create/edit/"my listings" screens.
 - **DECIDED (2026-11-07): Campus-only sign-up.** Only `@cuiatd.edu.pk` emails (COMSATS Abbottabad) may use the API; enforced in `requireAuth` via `ALLOWED_EMAIL_DOMAINS` (exact domain match, default `cuiatd.edu.pk`), others get 403. Supabase "Confirm email" must stay ON.
 - **DECIDED (2026-11-08): Polished website first, Figma later.** No Figma designs yet; the website is built with a full design system (`web/src/styles/tokens.css`, WCAG AA-checked). Figma screens will be made from the built site when the HCI course needs them; describe this honestly in the HCI report (code prototype first). Usability tests can run on the live site.
 - **UI rules:** sleek modern look in **both light and dark themes** (tokens in `web/src/styles/tokens.css`, WCAG AA checked in both); verify every screen at ~390 / 768 / 1366 / 1920px. Emails are stored lowercase (API) but shown with COMSATS registration numbers uppercased (`web/src/lib/displayEmail.ts`).
@@ -196,16 +200,16 @@ Out of scope: payments, AI matching, group barter, emergency support.
 
 ## Milestones
 
-| # | Build | Done when |
-|---|---|---|
-| M1 | Skeleton: repo, chosen client(s), Express `/health`, DB connection | everything starts, `/health` returns OK |
-| M2 | Auth, profile, roles | protected route rejects anonymous access |
-| M3 | Listings and needs, search/filter | CRUD works on chosen client(s) with validation |
-| M4 | Exchange workflow | valid transitions work, invalid return 409 |
-| M5 | Matching with reason strings | suggestions tested, explainable, paginated |
-| M6 | Reports and moderation | normal users cannot do admin actions |
-| M7 | HCI refinement | issues prioritised, key flows retested |
-| M8 | Release | end-to-end demo succeeds |
+| # | Build | Done when | Status |
+|---|---|---|---|
+| M1 | Skeleton: repo, chosen client(s), Express `/health`, DB connection | everything starts, `/health` returns OK | ✅ Done (PRs #1, #3) |
+| M2 | Auth, profile, roles | protected route rejects anonymous access | ✅ Done 2026-11-08 (PRs #4–#9) |
+| M3 | Listings and needs, search/filter | CRUD works on chosen client(s) with validation | ⏭ Next |
+| M4 | Exchange workflow | valid transitions work, invalid return 409 | Planned |
+| M5 | Matching with reason strings | suggestions tested, explainable, paginated | Planned |
+| M6 | Reports and moderation | normal users cannot do admin actions | Planned |
+| M7 | HCI refinement | issues prioritised, key flows retested | Planned |
+| M8 | Release | end-to-end demo succeeds | Planned |
 
 Target demo: **one complete exchange from offer to completion**, reliable and clearly explained. Depth beats number of screens.
 

@@ -158,7 +158,7 @@ await prisma.listing.findMany({ where: { ownerId: userId } });
 
 ## 5. The database
 
-**Status (M1):** connected, no tables yet. `/health` proves the connection with `SELECT 1`.
+**Status (after M2):** one table, `profiles` (id = Supabase user id, private email, display name, bio, `role`, `account_status`), with Row Level Security on. `/health` still proves the connection with `SELECT 1`. `categories`, `listings` and `needs` arrive in M3.
 
 ### Two connection strings
 
@@ -167,10 +167,10 @@ await prisma.listing.findMany({ where: { ownerId: userId } });
 | `DATABASE_URL` | 6543 | Running API | Through a **connection pooler** (PgBouncer). It reuses a few open connections, because opening new ones is slow |
 | `DIRECT_URL` | 5432 | Prisma migrations | Schema changes need a dedicated direct connection |
 
-### Planned tables (M2–M4)
+### Tables: built (✅) and planned
 
 ```
-profiles ──owns──> listings ──category──> categories
+profiles ✅ ──owns──> listings ──category──> categories
    │                  │
    └─creates─> needs  └─is about─> exchange_requests ──< exchange_events
 reports ─── about a listing or user
@@ -655,3 +655,58 @@ Vitest treats a function *returned* from `beforeEach` as a **cleanup function** 
 2. *Is the dark theme accessible?* Yes. Every text/background pair was measured in both themes (body text 16.9:1 in dark, the lowest pair is 5.1:1), plus 3:1 for input borders and focus rings.
 3. *Why store emails in lowercase but show capitals?* Storage needs one canonical form to prevent duplicate accounts. Display should match how students recognise their own ID.
 4. *How did you test responsiveness?* Screenshots of every page at 390, 768, 1366 and 1920px in both themes. Two bugs were found and fixed that way: a header that overflowed on phones, and a CSS specificity issue.
+
+---
+
+### ✅ M2 complete: summary (2026-11-08)
+**Goal:** "a protected route rejects anonymous access". **Delivered:** full sign-up, log-in, profiles and roles, from the website through the API to the database. Six PRs (#4–#9), 83 API tests and 72 website tests.
+
+**What a student can do now:** sign up with a `@cuiatd.edu.pk` email, confirm it, log in, set a display name and bio, switch between light and dark themes, and log out. Admins can be created and students suspended with `npm run account:set`.
+
+**How the pieces fit together (one request, end to end):**
+```
+Browser                         Supabase Auth                 Our API (Express)                 Postgres
+  │  email + password ─────────────▶│                               │                                │
+  │◀──────────── access token (JWT, signed ES256)                   │                                │
+  │  GET /api/v1/me  Authorization: Bearer <JWT> ──────────────────▶│                                │
+  │                                  │   requireAuth:                │                                │
+  │                                  │   1. token present?   → 401   │                                │
+  │                                  │   2. signature/issuer/expiry (public key from JWKS) → 401     │
+  │                                  │   3. campus email?    → 403   │                                │
+  │                                  │   4. role + status ──────────────────────────────────────────▶│ profiles
+  │                                  │      suspended?       → 403   │◀───────────────────────────────│
+  │                                  │   controller → service ──────────────────────────────────────▶│
+  │◀──────────────────────────────── 200 { id, email, displayName, role, ... } ◀────────────────────│
+```
+
+**The ideas M2 taught (one line each):**
+| Idea | Where |
+|---|---|
+| Authentication (who are you, 401) vs authorisation (what may you do, 403) | `requireAuth`, `requireRole` |
+| A JWT can be read by anyone but not changed: signatures and public keys | `tokenVerifier.ts` |
+| Identity comes only from the verified token, never from the request body | every controller |
+| Role and status come from **our** database on every request, so changes apply immediately | `getAccountForAuth` |
+| RLS closes Supabase's automatic REST API | migration |
+| Validation with Zod: allow-lists stop mass assignment (`role: "admin"`) | `profile.schema.ts` |
+| Race conditions and unique constraints (two first requests at once) | `findOrCreateProfileRow` |
+| Bootstrapping the first admin with a developer command | `scripts/set-account.ts` |
+| Open redirects and how `safeNextPath` prevents them | `redirect.ts` |
+| State machines in the UI (session and account states) | `AuthContext.ts` |
+| Server-side validation messages shown next to the right field | `ProfilePage.tsx` |
+| Theming with CSS variables, WCAG contrast in both themes | `tokens.css` |
+| Testing: real signed tokens in tests, mocks, boundary values, breaking code on purpose | `tests/`, `*.test.tsx` |
+
+**Bugs found along the way (good evaluation stories):**
+1. A race condition when creating profiles. The mocked tests missed it; a real-database test found it.
+2. The `endsWith` email-domain trap (`evilcuiatd.edu.pk`). A test was written to catch it.
+3. Two errors for one empty field, fixed with Zod `abort`.
+4. `beforeEach(() => mock.mockReset())` returning the mock, so Vitest ran it as cleanup.
+5. A placeholder Supabase URL blanking the whole site, now replaced by a helpful notice.
+6. CSS specificity keeping a header button visible on phones.
+
+**Top 5 questions to rehearse for M2:**
+1. Walk through what happens when a student logs in and opens their profile (use the diagram above).
+2. Why can't a student make themselves admin? (Token can't be forged, the role comes from our DB, the strict schema rejects `role`, and the service writes only two fields.)
+3. What's the difference between 401 and 403? Give one example of each from SwapSpace.
+4. How do you keep SwapSpace campus-only, and why are two layers needed?
+5. How did you test this, and what did testing catch?
