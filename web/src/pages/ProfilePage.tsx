@@ -1,0 +1,244 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { ApiError } from '../api/client'
+import { updateMe, validationIssues, type MyProfile, type UpdateMyProfileInput } from '../api/me'
+import { useAuth } from '../auth/AuthContext'
+import { RequireSignedIn } from '../auth/RequireSignedIn'
+import { Alert, Spinner } from '../components/ui/Feedback'
+import { TextAreaField, TextField } from '../components/ui/FormFields'
+import { Icon } from '../components/ui/Icon'
+import { formatDate, roleLabel, statusLabel } from '../lib/format'
+import { initials } from '../lib/initials'
+import { useDocumentTitle } from '../lib/useDocumentTitle'
+
+// Shown as guidance only. The API enforces the real limits and its messages are shown as-is.
+const NAME_LIMIT = 50
+const BIO_LIMIT = 300
+
+export function ProfilePage() {
+  useDocumentTitle('Your profile')
+  return <RequireSignedIn>{(profile) => <ProfileEditor profile={profile} />}</RequireSignedIn>
+}
+
+interface FieldErrors {
+  displayName?: string
+  bio?: string
+}
+
+type SaveState =
+  | { kind: 'idle' }
+  | { kind: 'saving' }
+  | { kind: 'saved' }
+  | { kind: 'error'; message: string }
+
+function Counter({ length, limit, id }: { length: number; limit: number; id: string }) {
+  const over = length > limit
+  return (
+    <span id={id} className={`small ${over ? 'error-text' : 'muted'}`} aria-live={over ? 'polite' : 'off'}>
+      {length}/{limit}
+      {over && <span className="visually-hidden"> characters, too long</span>}
+    </span>
+  )
+}
+
+function ProfileEditor({ profile }: { profile: MyProfile }) {
+  const { setProfile } = useAuth()
+  // The last version we know is saved. "Unsaved changes" compares against this.
+  const [saved, setSaved] = useState(profile)
+  const [displayName, setDisplayName] = useState(profile.displayName ?? '')
+  const [bio, setBio] = useState(profile.bio ?? '')
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
+  const [save, setSave] = useState<SaveState>({ kind: 'idle' })
+  const nameRef = useRef<HTMLInputElement>(null)
+  const bioRef = useRef<HTMLTextAreaElement>(null)
+
+  // Only send what actually changed (PATCH semantics).
+  const changes: UpdateMyProfileInput = {}
+  if (displayName !== (saved.displayName ?? '')) changes.displayName = displayName
+  if (bio !== (saved.bio ?? '')) changes.bio = bio
+  const dirty = Object.keys(changes).length > 0
+
+  // Warn before closing the tab with unsaved edits (user control, error prevention).
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+
+  function resetForm() {
+    setDisplayName(saved.displayName ?? '')
+    setBio(saved.bio ?? '')
+    setFieldErrors({})
+    setSave({ kind: 'idle' })
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (!dirty) return
+    setFieldErrors({})
+    setSave({ kind: 'saving' })
+
+    try {
+      const updated = await updateMe(changes)
+      setSaved(updated)
+      setProfile(updated) // the header and dashboard show the new name too
+      setDisplayName(updated.displayName ?? '')
+      setBio(updated.bio ?? '')
+      setSave({ kind: 'saved' })
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'VALIDATION_ERROR') {
+        // Put each of the API's messages next to its field.
+        const errors: FieldErrors = {}
+        const other: string[] = []
+        for (const issue of validationIssues(err.details)) {
+          if (issue.field === 'displayName' || issue.field === 'bio') errors[issue.field] ??= issue.message
+          else other.push(issue.message)
+        }
+        setFieldErrors(errors)
+        setSave(other.length > 0 ? { kind: 'error', message: other.join(' ') } : { kind: 'idle' })
+        if (errors.displayName) nameRef.current?.focus()
+        else if (errors.bio) bioRef.current?.focus()
+        return
+      }
+      const message = err instanceof ApiError ? err.message : 'Something went wrong. Please try again.'
+      setSave({ kind: 'error', message })
+    }
+  }
+
+  const previewName = displayName.trim() || null
+
+  return (
+    <div className="container page">
+      <div className="page-header">
+        <h1>Your profile</h1>
+        <p className="muted">This is how other students will recognise you on listings and exchanges.</p>
+      </div>
+
+      <div className="profile-layout">
+        <div className="profile-main">
+          <section className="card card--elevated" aria-labelledby="public-heading">
+            <h2 id="public-heading">Public profile</h2>
+
+            {save.kind === 'saved' && (
+              <Alert tone="success" title="Profile saved">
+                <p>Other students will see your changes right away.</p>
+              </Alert>
+            )}
+            {save.kind === 'error' && (
+              <Alert tone="error" title="Couldn't save your profile">
+                <p>{save.message}</p>
+              </Alert>
+            )}
+
+            <form className="form" onSubmit={(e) => void handleSubmit(e)} noValidate>
+              <TextField
+                ref={nameRef}
+                label="Display name"
+                name="displayName"
+                autoComplete="nickname"
+                placeholder="e.g. Sara K."
+                hint="2–50 characters. Letters, numbers, spaces and . ' - _"
+                aside={<Counter id="name-count" length={displayName.trim().length} limit={NAME_LIMIT} />}
+                value={displayName}
+                onChange={(e) => {
+                  setDisplayName(e.target.value)
+                  if (save.kind === 'saved') setSave({ kind: 'idle' })
+                }}
+                error={fieldErrors.displayName}
+              />
+              <TextAreaField
+                ref={bioRef}
+                label="Bio (optional)"
+                name="bio"
+                rows={4}
+                placeholder="What are you studying? What can you help with?"
+                hint="Don't include your phone number or other contact details. They stay private until you choose to share them in an exchange."
+                aside={<Counter id="bio-count" length={bio.trim().length} limit={BIO_LIMIT} />}
+                value={bio}
+                onChange={(e) => {
+                  setBio(e.target.value)
+                  if (save.kind === 'saved') setSave({ kind: 'idle' })
+                }}
+                error={fieldErrors.bio}
+              />
+              <div className="form-actions">
+                <button type="submit" className="button" disabled={!dirty || save.kind === 'saving'}>
+                  {save.kind === 'saving' ? (
+                    <>
+                      <Spinner /> Saving…
+                    </>
+                  ) : (
+                    'Save changes'
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className="button button--secondary"
+                  onClick={resetForm}
+                  disabled={!dirty || save.kind === 'saving'}
+                >
+                  Discard changes
+                </button>
+                {dirty && save.kind !== 'saving' && <span className="small muted">You have unsaved changes.</span>}
+              </div>
+            </form>
+          </section>
+
+          <section className="card" aria-labelledby="account-heading">
+            <h2 id="account-heading">Account</h2>
+            <dl className="detail-list">
+              <div>
+                <dt>Email</dt>
+                <dd>
+                  {profile.email}
+                  <span className="detail-list__note">
+                    <Icon name="lock" size={14} /> Only you can see this
+                  </span>
+                </dd>
+              </div>
+              <div>
+                <dt>Role</dt>
+                <dd>
+                  <span className="badge badge--info">{roleLabel(profile.role)}</span>
+                </dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd>
+                  <span className={`badge badge--${profile.accountStatus === 'active' ? 'success' : 'danger'}`}>
+                    {statusLabel(profile.accountStatus)}
+                  </span>
+                </dd>
+              </div>
+              <div>
+                <dt>Member since</dt>
+                <dd>{formatDate(profile.createdAt)}</dd>
+              </div>
+            </dl>
+          </section>
+        </div>
+
+        <aside className="profile-aside" aria-labelledby="preview-heading">
+          <div className="card profile-preview">
+            <h2 id="preview-heading" className="profile-preview__label">
+              Preview: how others see you
+            </h2>
+            <span className="avatar avatar--lg" aria-hidden="true">
+              {initials(previewName, profile.email)}
+            </span>
+            <p className="profile-preview__name">{previewName ?? <span className="muted">No display name yet</span>}</p>
+            {bio.trim() ? (
+              <p className="profile-preview__bio">{bio.trim()}</p>
+            ) : (
+              <p className="muted small">No bio yet.</p>
+            )}
+            <p className="profile-preview__note small">
+              <Icon name="shield" size={16} />
+              Your email is never shown to other students.
+            </p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  )
+}

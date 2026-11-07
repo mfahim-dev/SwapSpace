@@ -19,7 +19,7 @@ export function SiteHeader() {
         <nav className="site-nav" aria-label="Account">
           {session.status === 'signedIn' && (
             <>
-              <Link to="/" className="user-chip" aria-label="Your account">
+              <Link to="/profile" className="user-chip" aria-label="Your profile">
                 <span className="avatar" aria-hidden="true">
                   {initials(profile?.displayName, session.email)}
                 </span>

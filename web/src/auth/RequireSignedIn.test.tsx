@@ -28,7 +28,8 @@ describe('RequireSignedIn', () => {
       account: { status: 'blocked', code: 'ACCOUNT_SUSPENDED', message: 'Your account is suspended.' },
     })
 
-    expect(screen.getByRole('heading', { name: 'Your account is suspended' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'You can\u2019t use SwapSpace right now' })).toBeInTheDocument()
+    expect(screen.getByText('Your account is suspended.')).toBeInTheDocument() // the API's message
     expect(screen.queryByText(/Private page/)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Log out' }))
     expect(auth.signOut).toHaveBeenCalled()

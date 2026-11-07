@@ -8,6 +8,7 @@ import { CheckEmailPage } from './pages/CheckEmailPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { ProfilePage } from './pages/ProfilePage'
 import { SignUpPage } from './pages/SignUpPage'
 import { StatusPage } from './pages/StatusPage'
 
@@ -24,6 +25,7 @@ export function AppRoutes() {
           <Route path="signup" element={<SignUpPage />} />
           <Route path="signup/check-email" element={<CheckEmailPage />} />
           <Route path="auth/confirmed" element={<AuthConfirmedPage />} />
+          <Route path="profile" element={<ProfilePage />} />
           <Route path="status" element={<StatusPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

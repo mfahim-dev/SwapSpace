@@ -60,8 +60,8 @@ export function AuthConfirmedPage() {
         </p>
       </div>
       {session.status === 'signedIn' ? (
-        <Link to="/" className="button button--lg button--block">
-          Get started
+        <Link to="/profile" className="button button--lg button--block">
+          Set up your profile
           <Icon name="arrowRight" size={18} />
         </Link>
       ) : (
