@@ -4,7 +4,7 @@ Campus platform where university students offer and request **resources** (books
 
 Tagline: *Share what you know. Exchange what you need.*
 
-Coursework project for **HCI** and **App Development**. Team of 2 (possibly 3). Scope is **one university campus**. This is a pilot, not a production service.
+Coursework project for **HCI** and **App Development**. **Solo developer** (M.Fahim). Scope is **one university campus**. This is a pilot, not a production service.
 
 ---
 
@@ -228,6 +228,7 @@ Target demo: **one complete exchange from offer to completion**, reliable and cl
 - Explain what you did in simple terms. The user is a 6th-semester CS student comfortable with HTML/CSS/JS/PHP/MySQL/C#, but new to Flutter, Prisma, and Express + TypeScript.
 - Before adding a dependency, say why it's needed.
 - Branch naming: `feat/listings-api`, `feat/flutter-listings`, `feat/web-admin`. Small commits (`feat:`, `fix:`, `chore:`).
+- Solo workflow: Claude creates the branch, commits, pushes, and opens the PR (repo: `MFahim13/swapspace`, private). Claude merges only after the user says so, then syncs local `main`.
 - TypeScript strict mode. Meaningful names. No business logic in route handlers beyond calling a service function.
 - Suggested API structure: `routes/` -> `controllers/` -> `services/` (business rules) -> Prisma. Zod schemas in `schemas/`. Central error middleware.
 - Android emulator reaches the host API at `http://10.0.2.2:4000/api/v1`. Use `--dart-define=API_BASE_URL=...` for other environments.
