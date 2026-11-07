@@ -6,6 +6,7 @@ import { RequireSignedIn } from '../auth/RequireSignedIn'
 import { Alert, Spinner } from '../components/ui/Feedback'
 import { TextAreaField, TextField } from '../components/ui/FormFields'
 import { Icon } from '../components/ui/Icon'
+import { displayEmail, emailName } from '../lib/displayEmail'
 import { formatDate, roleLabel, statusLabel } from '../lib/format'
 import { initials } from '../lib/initials'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
@@ -190,7 +191,7 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
               <div>
                 <dt>Email</dt>
                 <dd>
-                  {profile.email}
+                  {displayEmail(profile.email)}
                   <span className="detail-list__note">
                     <Icon name="lock" size={14} /> Only you can see this
                   </span>
@@ -224,7 +225,7 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
               Preview: how others see you
             </h2>
             <span className="avatar avatar--lg" aria-hidden="true">
-              {initials(previewName, profile.email)}
+              {initials(previewName, emailName(profile.email))}
             </span>
             <p className="profile-preview__name">{previewName ?? <span className="muted">No display name yet</span>}</p>
             {bio.trim() ? (

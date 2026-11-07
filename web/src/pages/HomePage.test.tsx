@@ -6,7 +6,7 @@ import { HomePage } from './HomePage'
 describe('HomePage', () => {
   it('shows the landing page to visitors', () => {
     renderWithAuth(<HomePage />)
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Share what you know.')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Share what you know. Exchange what you need.')
     expect(screen.getAllByRole('link', { name: /Create your account|Get started/ }).length).toBeGreaterThan(0)
   })
 
