@@ -1,14 +1,17 @@
 import { Router, type RequestHandler } from "express";
+import { createAuthRouter } from "./auth.routes.js";
 import { createMeRouter } from "./me.routes.js";
 
 interface ApiV1Deps {
   requireAuth: RequestHandler;
+  allowedEmailDomains: readonly string[];
 }
 
 // All versioned endpoints live under /api/v1.
 // Feature routers (listings, needs, ...) get mounted here in later milestones.
-export function createApiV1Router({ requireAuth }: ApiV1Deps) {
+export function createApiV1Router({ requireAuth, allowedEmailDomains }: ApiV1Deps) {
   const router = Router();
+  router.use("/auth", createAuthRouter(allowedEmailDomains)); // public
   router.use("/me", createMeRouter(requireAuth));
   return router;
 }

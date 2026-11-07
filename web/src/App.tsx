@@ -1,20 +1,43 @@
-import { ApiStatus } from './components/ApiStatus'
+import { BrowserRouter, Route, Routes } from 'react-router'
+import { useAuth } from './auth/AuthContext'
+import { AuthProvider } from './auth/AuthProvider'
+import { SetupNotice } from './components/SetupNotice'
+import { AppLayout } from './layout/AppLayout'
+import { AuthConfirmedPage } from './pages/AuthConfirmedPage'
+import { CheckEmailPage } from './pages/CheckEmailPage'
+import { HomePage } from './pages/HomePage'
+import { LoginPage } from './pages/LoginPage'
+import { NotFoundPage } from './pages/NotFoundPage'
+import { SignUpPage } from './pages/SignUpPage'
+import { StatusPage } from './pages/StatusPage'
 
-// Temporary home page for M1. Real screens come from the Figma designs.
-export default function App() {
+// All pages and their URLs in one place.
+export function AppRoutes() {
+  const { configured } = useAuth()
   return (
     <>
-      <a className="skip-link" href="#main">Skip to main content</a>
-      <header className="site-header">
-        <p className="logo">SwapSpace</p>
-      </header>
-      <main id="main" className="container">
-        <h1>Share what you know. Exchange what you need.</h1>
-        <p className="lead">
-          A campus platform for students to offer and request books, notes, and skills.
-        </p>
-        <ApiStatus />
-      </main>
+      {!configured && <SetupNotice />}
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route index element={<HomePage />} />
+          <Route path="login" element={<LoginPage />} />
+          <Route path="signup" element={<SignUpPage />} />
+          <Route path="signup/check-email" element={<CheckEmailPage />} />
+          <Route path="auth/confirmed" element={<AuthConfirmedPage />} />
+          <Route path="status" element={<StatusPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
     </>
+  )
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </BrowserRouter>
   )
 }

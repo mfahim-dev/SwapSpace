@@ -12,6 +12,17 @@ npm run dev      # http://localhost:5173
 
 The API must be running too (`cd api && npm run dev`). The website calls `http://localhost:4000` by default; override it with `VITE_API_ORIGIN` in `.env.local` (see `.env.example`).
 
+### Sign-in setup (Supabase Auth)
+
+1. `cp .env.example .env.local` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (Supabase → Project Settings → API Keys). Both are public by design.
+2. Supabase → Authentication → **URL Configuration**:
+   - **Site URL:** `http://localhost:5173`
+   - **Redirect URLs:** add `http://localhost:5173/**` (the confirmation email links back to `/auth/confirmed`)
+3. Supabase → Authentication → Sign In / Providers: keep **Confirm email** on.
+4. **Emails to students:** Supabase's built-in email sender is only for testing (it is heavily rate-limited and may only deliver to your own project team's addresses). For real users, set up custom SMTP under Authentication → Emails → SMTP settings. For development you can add users under Authentication → Users → Add user (tick auto-confirm).
+
+Until step 1 is done, every page shows a "Sign-in isn't configured yet" notice.
+
 `VITE_` variables are bundled into the website and visible to anyone. Never put secrets in them.
 
 ## Scripts
@@ -24,17 +35,39 @@ The API must be running too (`cd api && npm run dev`). The website calls `http:/
 | `npm run typecheck` | Type-check |
 | `npm run build` | Production build into `dist/` |
 
+## Pages
+
+| URL | Page | Who |
+|---|---|---|
+| `/` | Landing (signed out) or your dashboard (signed in) | everyone |
+| `/signup` | Create an account (campus email check, password confirm) | signed out |
+| `/signup/check-email` | "Check your email", resend with cooldown | signed out |
+| `/login` | Log in, resend confirmation, `?next=` return path | signed out |
+| `/auth/confirmed` | Where the confirmation email link lands | everyone |
+| `/status` | System status (API + database) | everyone |
+
 ## Structure
 
 ```
 src/
-  main.tsx              mounts React into index.html
-  App.tsx               page layout
-  config.ts             API address
-  api/client.ts         apiFetch(): every API call goes through here; errors become ApiError
-  api/health.ts         typed call for GET /health
-  components/           UI pieces (+ their tests next to them)
-  styles/tokens.css     design tokens: colours, spacing, type
-  index.css             global styles
-  test/setup.ts         test setup
+  main.tsx                mounts React (and the self-hosted font)
+  App.tsx                 router: all URLs in one place
+  config.ts               API + Supabase settings (public values only)
+  lib/supabase.ts         the one Supabase client (session storage + token refresh)
+  auth/
+    AuthProvider.tsx      session (Supabase) + account (our GET /me) for the whole app
+    AuthContext.ts        useAuth() and the session/account state types
+    authActions.ts        sign up / log in / resend, with friendly error messages
+    RequireSignedIn.tsx   guard for private pages: loading, login redirect, blocked, error
+    AccountBlockedScreen  403 screens: suspended / not a campus email
+    redirect.ts           safe ?next= handling (no open redirects)
+    session.ts            current/refreshed access token for API calls
+  api/client.ts           apiFetch(): adds the Bearer token, refreshes once on TOKEN_EXPIRED
+  api/*.ts                typed calls (health, me, authConfig)
+  layout/                 header, footer, page shell, split auth layout
+  pages/                  one file per page (+ tests next to them)
+  components/ui/          Icon, form fields, alerts, spinner
+  styles/tokens.css       design tokens (WCAG AA-checked colours, spacing, type)
+  index.css               global styles and components
+  test/                   test setup and renderWithAuth() helper
 ```
