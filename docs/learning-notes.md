@@ -922,3 +922,85 @@ My first HTTP smoke test printed empty results. The API was fine: my shell loop 
 3. `POST /api/v1/listings/<id>/archive` twice: 200, then 409.
 4. Give a second test user's token a try on your archived listing: 404.
 
+---
+
+### M3d: The first listing screens (website) + "My listings" API
+**Built:** four new pages (post a listing, listing detail, edit listing, my listings), the shared pieces behind them (listing card, choice cards, confirmation dialog, pager), and one small API endpoint the screens needed: `GET /api/v1/me/listings`. This is the first **vertical slice**: browser → API → database and back. 11 new API tests (180 in total) and 35 new website tests (107 in total).
+
+**What a student can do now:**
+1. **Post a listing:** pick *Physical item*, *Digital notes* or *Skill or help*. The form then shows only the exchange modes allowed for that type, asks for a condition only for physical items, and asks for the rights declaration only for digital notes. A live preview shows the card as others will see it.
+2. **Open the listing.** The owner sees **Edit** and **Archive**; everyone else sees the terms, the owner's name and safety tips.
+3. **Archive** with a confirmation dialog (Cancel is focused by default).
+4. **My listings:** *Active* and *Archived* tabs, 20 per page.
+
+```
+GET /api/v1/me/listings?status=archived&page=1
+→ 200 { "items": [ … ], "page": 1, "limit": 20, "total": 1, "totalPages": 1 }
+GET /api/v1/me/listings?limit=51 → 400 { …"issues": [{ "field": "limit", "message": "limit can be at most 50" }] }
+```
+
+#### New concepts
+
+**A form built from the API's rules.** The website never contains "skills can't be lent". It calls `GET /listing-options` and draws whatever comes back: the type cards, the allowed modes for the chosen type, whether a condition or a declaration is needed. If the rule changes in `listingRules.ts`, the website follows without a code change, and a Flutter app would too. This is "thin client" in practice.
+
+**Two layers of form checks, one source of truth.**
+- *Before sending:* a quick "did you fill everything in?" check (e.g. no type chosen). It uses the API's flags (`requiresCondition`), so it's not a second copy of the rules, just a faster message.
+- *After sending:* the API's `VALIDATION_ERROR` issues are placed **next to the field they belong to** (`exchangeModes.0` → the exchange modes group), and keyboard focus moves to the first problem. Lengths and formats are only checked by the API, and its messages are shown as they are.
+
+**Pagination (offset style).** `?page=3&limit=20` becomes `skip 40, take 20` (MySQL: `LIMIT 20 OFFSET 40`). Three details matter:
+- *Stable order:* sorting by `createdAt` alone could put two listings from the same millisecond in a different order on each request, so one might appear on two pages or on none. Adding `id` as a tie-breaker fixes the order.
+- *Total and rows from the same moment:* `count` and `findMany` run in one transaction, so "26 listings, 2 pages" always matches the rows returned.
+- *A cap:* `limit` is at most 50, so nobody can ask for 100 000 rows. The response shape `{ items, page, limit, total, totalPages }` will be reused by browse (M3e).
+
+**State in the URL.** The tab and page live in the address (`/me/listings?status=archived&page=2`), not only in React state. So refresh, the back button and sharing a link all work, and the pager uses real links.
+
+**Stale answers (a data-fetching race).** If a student clicks *Next* quickly, the answer for page 1 might arrive *after* page 2's. `useLoader` stores each result together with the request it answers and treats "no result for the current request" as loading, so an old answer can never overwrite newer data.
+
+**Caching shared data.** Categories and listing options are the same for every screen, so `loadListingMeta()` fetches them once per visit and shares the same promise. If the request fails, the cache is cleared, so "Try again" really fetches again instead of returning the same failure.
+
+**Accessible custom controls.** The type cards and mode chips look custom, but they're **real radio buttons and checkboxes** inside a `<fieldset>` with a `<legend>`, only visually restyled. Keyboards (arrow keys, Space) and screen readers ("How would you like to exchange?, group, Free help, checkbox, checked") work without extra ARIA. Same idea for the dialog: the native `<dialog>` with `showModal()` makes the page behind it inert, keeps Tab inside, closes on Esc, and returns focus to the Archive button.
+
+**The "stretched link" card.** A whole card is clickable, but only the title is a real link, stretched over the card with CSS (`::after { position: absolute; inset: 0 }`). A screen reader hears one short link name ("SQL help for beginners") instead of the card's entire text.
+
+**Permissions come from the API (`viewerCan`).** The detail page shows Edit and Archive only when the API says so. It doesn't compare owner ids itself.
+
+**Contrast, checked with numbers.** New colour pairs were measured in both themes (WCAG: 4.5:1 for text, 3:1 for borders and icons). Two failed and were fixed: white text on the light-red danger colour in dark mode (2.8:1, so a new `--color-danger-solid` token gives 4.8:1), and tag borders on a grey archived card (2.9:1, so archived cards now use a dashed border instead of a grey background).
+
+**Fitting the header by measuring.** With labels on both new buttons, the header would need about 880px but a tablet only has about 720px. I added up the widths (logo, buttons, gaps) for each breakpoint: labels appear only from 1024px, and "My listings" only from 768px (phones reach it from the dashboard).
+
+**Our own dropdown (`SelectMenu`), after feedback.** The browser's built-in `<select>` looked different in every browser and couldn't show a description per option. It also left an open question: *where does a calculator go*, when categories are subjects? The replacement shows each category's description from the API ("General & Other: Calculators, stationery, lab coats…"), and keeps the chosen one's description under the field. Building a custom dropdown is easy to get wrong for accessibility, so it follows the **WAI-ARIA "select-only combobox"** pattern:
+- The field is a `role="combobox"` button; the popup is a `role="listbox"` of `role="option"` items with `aria-selected`.
+- Keyboard focus **stays on the button**. `aria-activedescendant` tells screen readers which option is highlighted.
+- Keys: ↓/↑/Enter/Space open it; ↓/↑ move; Home/End jump; Enter/Space choose; Esc closes without changing; typing "ph" jumps to Physics. Clicking outside closes it, and it opens upwards when there's no room below.
+- 9 tests cover mouse, keyboard, type-ahead and the ARIA attributes, and the new colour pairs were contrast-checked in both themes.
+
+*Viva angle:* "Why not just use `<select>`?" Native is the safest default, and I'd keep it if the look didn't matter. Here consistency and showing descriptions mattered, so I followed the published ARIA pattern and tested it rather than inventing my own.
+
+**Availability as a weekly grid, after feedback.** The first version had four options (weekday mornings/afternoons/evenings, weekends). That was too vague: a student's free time follows their *timetable*, and "weekday afternoons" lumps a free Tuesday with a busy Wednesday. It's now a grid of **7 days × 3 parts of the day = 21 slots** (`tue_morning` …). The purpose is unchanged: it shows others when you're usually free, and gives matching (M5) something it can compare (+10 when a need's slots overlap a listing's). It's still a rough guide; the exact time is agreed per exchange in M4.
+- *Changing an enum that already has data.* Postgres can't drop values from an enum, so Prisma wanted to recreate it and asked a data-loss question it can't ask in a script. I wrote the migration by hand: a new enum, a temporary column filled by **translating** old values (weekday mornings → Mon–Fri mornings, weekends → all six Sat/Sun slots), then the columns swapped. (`ALTER COLUMN … USING` can't contain a subquery, hence the temporary column.) A real listing created while testing kept its data.
+- *No grid knowledge hard-coded in the website.* `/listing-options` sends the rows (days), the columns (parts with their hours) and each slot's `day` and `part`, so the website draws the grid without taking `"tue_morning"` apart itself.
+- *One order for everyone.* The API now de-duplicates and **sorts** availability and exchange modes into enum order, so a future app gets the same order as the website, whatever order it sends. A real-database check revealed this (the first save kept the order it was sent in).
+- *Accessibility.* It's a real `<table>`: every cell is a checkbox named after its slot ("Tuesday morning"), and day and part headers are buttons (`aria-pressed`) that fill or clear a whole row or column. On the listing page the grid is decoration only (`aria-hidden`); screen readers hear one sentence instead: "Usually free: Tuesday morning, Saturday evening."
+
+#### Lessons learned (testing)
+1. **`vi.mock` is hoisted.** Vitest moves `vi.mock(...)` above the imports, so its factory can't use an imported helper. The fix is to load the helper with `await import(...)` inside the factory.
+2. **A `Response` body can be read only once.** One test returned the same fake `Response` object twice; the second read was empty. Each call needs a new `Response`.
+3. **Flaky tests.** Three form tests failed only when the computer was busy: typing 55 characters key by key re-renders the whole form and preview every time, and went past the 5-second limit. Long text is now *pasted* (one event), and Testing Library waits up to 3 s. CI machines are slower than laptops, so a test that only passes on a fast machine is a broken test.
+4. **Linter warnings are hints.** Five new warnings each pointed at something real: a ref written during render, `setState` inside an effect, `new Date()` recalculated on every keystroke, and files mixing components with helpers (which breaks hot reload). All fixed.
+
+#### Not done yet: visual check
+CLAUDE.md asks for every screen to be checked at 390, 768, 1366 and 1920px in both themes. My headless-browser screenshots were blocked by the command sandbox in this session, so this check is still to do in a real browser (see "Try it").
+
+#### Questions I should be able to answer
+1. *Where is the rule "skills can't be lent" in the website?* Nowhere. The form shows the modes the API lists for the chosen type (`GET /listing-options`). The API also rejects a wrong mode with a field message.
+2. *How does pagination work, and why the `id` tie-breaker?* `skip = (page − 1) × limit`, `take = limit`, with the total from `count`. Without a unique tie-breaker, rows with equal `createdAt` can swap places between requests and appear on two pages.
+3. *Why put the page number in the URL?* Refresh, back button and shared links keep working, and pager buttons can be plain links.
+4. *How do you stop an old response from overwriting new data?* Each result is stored with the request it answers. If it's not the current request, it's ignored.
+5. *Your chips don't look like checkboxes. Are they accessible?* They are real checkboxes in a fieldset with a legend, only restyled. Keyboard and screen readers behave normally, and focus is clearly visible.
+
+**Try it** (API and website running, signed in with a test user that has a display name):
+1. Open **Post a listing** from the header. Click Publish straight away: see the "missing" messages and where focus goes.
+2. Choose *Physical item*, then *Digital notes*: watch the modes, condition and declaration change.
+3. Publish, open the listing, archive it (try Cancel first, and Esc), then find it under **My listings → Archived**.
+4. **Visual check:** in DevTools' device toolbar, look at each page at 390, 768, 1366 and 1920px, in light and dark themes.
+

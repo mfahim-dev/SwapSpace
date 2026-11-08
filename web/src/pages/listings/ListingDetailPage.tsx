@@ -1,0 +1,298 @@
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { ApiError } from '../../api/client'
+import { archiveListing, getListing, labelFor, type Listing, type ListingMeta } from '../../api/listings'
+import { RequireSignedIn } from '../../auth/RequireSignedIn'
+import { AvailabilityView } from '../../components/listings/AvailabilityGrid'
+import { ListingMetaGate } from '../../components/listings/ListingMetaGate'
+import { statusBadge, typeIcon } from '../../components/listings/listingDisplay'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+import { Alert, LoadingScreen } from '../../components/ui/Feedback'
+import { Icon } from '../../components/ui/Icon'
+import { EmptyState, ErrorState } from '../../components/ui/StateMessage'
+import { errorMessage } from '../../lib/errorMessage'
+import { formatDate } from '../../lib/format'
+import { initials } from '../../lib/initials'
+import { useDocumentTitle } from '../../lib/useDocumentTitle'
+import { useLoader } from '../../lib/useLoader'
+
+type Flash = 'created' | 'updated' | 'archived'
+
+const FLASH_MESSAGES: Record<Flash, { title: string; text: string }> = {
+  created: { title: 'Your listing is live', text: 'Other students can now find it.' },
+  updated: { title: 'Changes saved', text: 'Other students see the new version right away.' },
+  archived: { title: 'Listing archived', text: "Other students can't see it any more. It stays here for your records." },
+}
+
+export function ListingDetailPage() {
+  return (
+    <RequireSignedIn>
+      {() => <ListingMetaGate>{(meta) => <ListingDetail meta={meta} />}</ListingMetaGate>}
+    </RequireSignedIn>
+  )
+}
+
+function ListingDetail({ meta }: { meta: ListingMeta }) {
+  const { id = '' } = useParams()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const { state, reload, setData } = useLoader(`listing:${id}`, () => getListing(id))
+
+  // A one-time message passed by the page we came from ("Your listing is live").
+  const [flash, setFlash] = useState<Flash | null>((location.state as { flash?: Flash } | null)?.flash ?? null)
+  useEffect(() => {
+    // Forget it in the browser history, so a refresh doesn't show it again.
+    if (location.state) navigate(location.pathname, { replace: true, state: null })
+  }, [location, navigate])
+
+  useDocumentTitle(state.status === 'ready' ? state.data.title : 'Listing')
+
+  if (state.status === 'loading') return <LoadingScreen message="Loading listing…" />
+  if (state.status === 'error') {
+    return (
+      <div className="container page">
+        {state.error instanceof ApiError && state.error.status === 404 ? (
+          <EmptyState
+            icon="tag"
+            title="Listing not found"
+            action={
+              <Link to="/" className="button button--secondary">
+                Go home
+              </Link>
+            }
+          >
+            It may have been archived by its owner, or the link is wrong.
+          </EmptyState>
+        ) : (
+          <ErrorState title="We couldn't load this listing" error={state.error} onRetry={reload} />
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <ListingView
+      listing={state.data}
+      meta={meta}
+      flash={flash}
+      onArchived={(updated) => {
+        setData(updated)
+        setFlash('archived')
+      }}
+    />
+  )
+}
+
+interface ListingViewProps {
+  listing: Listing
+  meta: ListingMeta
+  flash: Flash | null
+  onArchived: (listing: Listing) => void
+}
+
+function ListingView({ listing, meta, flash, onArchived }: ListingViewProps) {
+  const { options } = meta
+  const [confirming, setConfirming] = useState(false)
+  const [archiving, setArchiving] = useState(false)
+  const [archiveError, setArchiveError] = useState<string | null>(null)
+  const archived = listing.status === 'archived'
+  const isMine = listing.viewerCan.edit || listing.viewerCan.archive || archived
+  const badge = statusBadge(listing.status)
+  const typeRule = options.types.find((t) => t.value === listing.type)
+
+  async function confirmArchive() {
+    setArchiving(true)
+    setArchiveError(null)
+    try {
+      const updated = await archiveListing(listing.id)
+      setConfirming(false)
+      onArchived(updated)
+    } catch (err) {
+      setConfirming(false)
+      setArchiveError(errorMessage(err))
+    } finally {
+      setArchiving(false)
+    }
+  }
+
+  return (
+    <div className="container page">
+      <Link to={isMine ? '/me/listings' : '/'} className="back-link">
+        <Icon name="arrowLeft" size={16} />
+        {isMine ? 'My listings' : 'Home'}
+      </Link>
+
+      {flash && (
+        <Alert tone="success" title={FLASH_MESSAGES[flash].title}>
+          <p>{FLASH_MESSAGES[flash].text}</p>
+        </Alert>
+      )}
+      {archiveError && (
+        <Alert tone="error" title="Couldn't archive this listing">
+          <p>{archiveError}</p>
+        </Alert>
+      )}
+
+      <div className="detail-layout">
+        <article className="detail-main">
+          <header className="detail-header">
+            <div className="listing-card__meta">
+              <span className={`type-pill type-pill--${listing.type}`}>
+                <Icon name={typeIcon(listing.type)} size={15} />
+                {labelFor(options.types, listing.type)}
+              </span>
+              <span className="listing-card__category">{listing.category.name}</span>
+              <span className={`badge badge--${badge.tone}`}>
+                <span className="badge__dot" />
+                {badge.label}
+              </span>
+            </div>
+            <h1 className="detail-header__title">{listing.title}</h1>
+            <p className="small muted">
+              Posted {formatDate(listing.createdAt)}
+              {listing.updatedAt.slice(0, 10) !== listing.createdAt.slice(0, 10) &&
+                ` · Updated ${formatDate(listing.updatedAt)}`}
+              {listing.archivedAt && ` · Archived ${formatDate(listing.archivedAt)}`}
+            </p>
+          </header>
+
+          {archived && (
+            <Alert tone="info" title="This listing is archived">
+              <p>Only you can see it. Archived listings can't be edited.</p>
+            </Alert>
+          )}
+
+          <section className="card" aria-labelledby="about-heading">
+            <h2 id="about-heading" className="detail-section-title">
+              About this {typeRule ? typeRule.label.toLowerCase() : 'listing'}
+            </h2>
+            <p className="detail-description">{listing.description}</p>
+          </section>
+
+          <section className="card" aria-labelledby="terms-heading">
+            <h2 id="terms-heading" className="detail-section-title">
+              Exchange terms
+            </h2>
+            <dl className="detail-list">
+              <div>
+                <dt>Ways to exchange</dt>
+                <dd>
+                  <ul className="mode-list">
+                    {listing.exchangeModes.map((mode) => {
+                      const option = options.exchangeModes.find((m) => m.value === mode)
+                      return (
+                        <li key={mode}>
+                          <strong>{option?.label ?? mode}</strong>
+                          {option && <span className="muted"> · {option.description}</span>}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </dd>
+              </div>
+              {listing.condition && (
+                <div>
+                  <dt>Condition</dt>
+                  <dd>
+                    <strong>{labelFor(options.conditions, listing.condition)}</strong>
+                    <span className="muted">
+                      {' '}
+                      · {options.conditions.find((c) => c.value === listing.condition)?.description}
+                    </span>
+                  </dd>
+                </div>
+              )}
+              <div>
+                <dt>Usually free</dt>
+                <dd>
+                  <AvailabilityView options={options} value={listing.availability} />
+                </dd>
+              </div>
+              {listing.rightsDeclared && (
+                <div>
+                  <dt>Sharing rights</dt>
+                  <dd>
+                    <span className="detail-list__note">
+                      <Icon name="shield" size={14} /> The owner declared these are their own materials or that they may
+                      share them.
+                    </span>
+                  </dd>
+                </div>
+              )}
+            </dl>
+          </section>
+        </article>
+
+        <aside className="detail-aside">
+          <section className="card owner-card" aria-labelledby="owner-heading">
+            <h2 id="owner-heading" className="editor-aside__label">
+              Offered by
+            </h2>
+            <div className="owner-card__person">
+              <span className="avatar avatar--lg" aria-hidden="true">
+                {initials(listing.owner.displayName, 'S')}
+              </span>
+              <p className="owner-card__name">{listing.owner.displayName ?? 'SwapSpace member'}</p>
+            </div>
+
+            {(listing.viewerCan.edit || listing.viewerCan.archive) && (
+              <div className="owner-card__actions">
+                {listing.viewerCan.edit && (
+                  <Link to={`/listings/${listing.id}/edit`} className="button button--block">
+                    <Icon name="edit" size={18} />
+                    Edit listing
+                  </Link>
+                )}
+                {listing.viewerCan.archive && (
+                  <button
+                    type="button"
+                    className="button button--secondary button--block"
+                    onClick={() => setConfirming(true)}
+                  >
+                    <Icon name="archive" size={18} />
+                    Archive
+                  </button>
+                )}
+              </div>
+            )}
+
+            {!isMine && (
+              <p className="hint-box small">
+                <Icon name="swap" size={18} />
+                Sending an exchange request is coming soon.
+              </p>
+            )}
+          </section>
+
+          <section className="card safety-card" aria-labelledby="safety-heading">
+            <h2 id="safety-heading" className="detail-section-title">
+              <Icon name="mapPin" size={18} /> Meeting safely
+            </h2>
+            <ul>
+              <li>Meet in a busy place on campus, like the library or cafeteria.</li>
+              <li>Check items before you exchange them.</li>
+              <li>SwapSpace has no payments. Never send money.</li>
+              <li>Something wrong with this listing? Reporting arrives soon.</li>
+            </ul>
+          </section>
+        </aside>
+      </div>
+
+      <ConfirmDialog
+        open={confirming}
+        title="Archive this listing?"
+        confirmLabel="Archive listing"
+        busyLabel="Archiving…"
+        tone="danger"
+        busy={archiving}
+        onConfirm={() => void confirmArchive()}
+        onCancel={() => setConfirming(false)}
+      >
+        <p>
+          <strong>“{listing.title}”</strong> will be hidden from other students and can't be edited afterwards. You can
+          always post a new listing.
+        </p>
+      </ConfirmDialog>
+    </div>
+  )
+}

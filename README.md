@@ -16,7 +16,7 @@ A campus platform where students offer and request **resources** (books, notes, 
 |---|---|
 | M1 Skeleton (API `/health`, database, website) | ✅ Done |
 | M2 Auth, profile, roles | ✅ Done |
-| M3 Listings and needs, search/filter | 🚧 In progress (categories ✅, create ✅, view/edit/archive ✅) |
+| M3 Listings and needs, search/filter | 🚧 In progress (listings API ✅, listing screens ✅; browse/search and needs next) |
 | M4 Exchange workflow | Planned |
 | M5 Matching with reasons | Planned |
 | M6 Reports and moderation | Planned |
@@ -24,7 +24,7 @@ A campus platform where students offer and request **resources** (books, notes, 
 | M8 Release (v1) | Planned |
 | v2 Past papers ([spec](docs/past-papers.md)) | Future version |
 
-**Working today:** sign up with a campus email + email confirmation, log in/out, profile (display name, bio, live preview), roles (member/moderator/admin) and account suspension, light/dark themes, responsive from phone to large monitor.
+**Working today:** sign up with a campus email + email confirmation, log in/out, profile (display name, bio, live preview), roles (member/moderator/admin) and account suspension, **post, view, edit and archive listings, and see your own listings**, light/dark themes, responsive from phone to large monitor.
 
 ## Run locally
 

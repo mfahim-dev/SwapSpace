@@ -1,6 +1,6 @@
 import request from "supertest";
 import { beforeAll, describe, expect, it } from "vitest";
-import { ExchangeMode, ListingType } from "../src/generated/prisma/enums.js";
+import { Availability, ExchangeMode, ListingType } from "../src/generated/prisma/enums.js";
 import { createTestAuth } from "./helpers/testAuth.js";
 
 let app: Awaited<ReturnType<typeof createTestAuth>>["app"];
@@ -42,11 +42,32 @@ describe("GET /api/v1/listing-options", () => {
     });
   });
 
-  it("includes conditions, availability and text limits for form hints", async () => {
+  it("describes availability as a weekly grid: 7 days x 3 parts, every slot labelled", async () => {
+    const res = await request(app).get("/api/v1/listing-options");
+
+    expect(res.body.availabilityDays.map((d: { shortLabel: string }) => d.shortLabel)).toEqual([
+      "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun",
+    ]);
+    expect(res.body.availabilityParts).toEqual([
+      { value: "morning", label: "Morning", description: "8:00–12:00" },
+      { value: "afternoon", label: "Afternoon", description: "12:00–17:00" },
+      { value: "evening", label: "Evening", description: "17:00–21:00" },
+    ]);
+    // Exactly the database's values, in the same order (Monday morning first).
+    expect(res.body.availability.map((a: { value: string }) => a.value)).toEqual(Object.values(Availability));
+    expect(res.body.availability).toContainEqual({
+      value: "tue_morning",
+      label: "Tuesday morning",
+      description: "Tue, 8:00–12:00",
+      day: "tue",
+      part: "morning",
+    });
+  });
+
+  it("includes conditions and text limits for form hints", async () => {
     const res = await request(app).get("/api/v1/listing-options");
 
     expect(res.body.conditions).toHaveLength(5);
-    expect(res.body.availability).toHaveLength(4);
     expect(res.body.limits).toEqual({ titleMin: 5, titleMax: 80, descriptionMin: 20, descriptionMax: 2000 });
   });
 });

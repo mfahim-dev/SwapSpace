@@ -1,13 +1,17 @@
 import { z } from "zod";
-import { Availability, ExchangeMode, ItemCondition, ListingType } from "../generated/prisma/enums.js";
+import { Availability, ExchangeMode, ItemCondition, ListingStatus, ListingType } from "../generated/prisma/enums.js";
 import { LISTING_LIMITS, listingRuleIssues } from "../services/listingRules.js";
+import { paginationFields } from "./pagination.js";
 import { collapseWhitespace, CONTROL_CHARS, normaliseLineEndings } from "./text.js";
 
 const { titleMin, titleMax, descriptionMin, descriptionMax } = LISTING_LIMITS;
 
-// ["swap", "swap", "lend"] -> ["swap", "lend"]. Harmless repeats are tidied, not rejected.
-function unique<T>(values: T[]): T[] {
-  return [...new Set(values)];
+// Tidies a list of enum values: repeats removed, then sorted into the enum's own order.
+// ["sat_evening", "tue_morning", "tue_morning"] -> ["tue_morning", "sat_evening"]
+// So every client (website, a future app) gets the same order back, whatever it sent.
+function canonical<T extends string>(enumObject: Record<string, T>) {
+  const order = Object.values(enumObject);
+  return (values: T[]) => [...new Set(values)].sort((a, b) => order.indexOf(a) - order.indexOf(b));
 }
 
 const title = z
@@ -35,14 +39,14 @@ const exchangeModes = z
   })
   .min(1, "Choose at least one way to exchange")
   .max(10, "Too many exchange modes")
-  .transform(unique);
+  .transform(canonical(ExchangeMode));
 
 const availability = z
   .array(z.enum(Availability, { error: "Unknown availability option" }), {
     error: "Availability must be a list",
   })
-  .max(10, "Too many availability options")
-  .transform(unique);
+  .max(Object.keys(Availability).length, "Too many availability options")
+  .transform(canonical(Availability));
 
 // POST /api/v1/listings
 // strictObject: ownerId, status, id, archivedAt... are REJECTED (400), never silently used.
@@ -104,3 +108,12 @@ export const updateListingSchema = z
   });
 
 export type UpdateListingInput = z.output<typeof updateListingSchema>;
+
+// GET /api/v1/me/listings?status=active&page=1&limit=20
+// z.object (not strict): unknown query parameters (e.g. a cache-buster) are ignored.
+export const myListingsQuerySchema = z.object({
+  status: z.enum(ListingStatus, { error: "status must be active or archived" }).optional(),
+  ...paginationFields,
+});
+
+export type MyListingsQuery = z.output<typeof myListingsQuerySchema>;

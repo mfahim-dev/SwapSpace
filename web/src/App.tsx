@@ -5,6 +5,10 @@ import { SetupNotice } from './components/SetupNotice'
 import { AppLayout } from './layout/AppLayout'
 import { AuthConfirmedPage } from './pages/AuthConfirmedPage'
 import { CheckEmailPage } from './pages/CheckEmailPage'
+import { CreateListingPage } from './pages/listings/CreateListingPage'
+import { EditListingPage } from './pages/listings/EditListingPage'
+import { ListingDetailPage } from './pages/listings/ListingDetailPage'
+import { MyListingsPage } from './pages/listings/MyListingsPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -26,6 +30,10 @@ export function AppRoutes() {
           <Route path="signup/check-email" element={<CheckEmailPage />} />
           <Route path="auth/confirmed" element={<AuthConfirmedPage />} />
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="listings/new" element={<CreateListingPage />} />
+          <Route path="listings/:id" element={<ListingDetailPage />} />
+          <Route path="listings/:id/edit" element={<EditListingPage />} />
+          <Route path="me/listings" element={<MyListingsPage />} />
           <Route path="status" element={<StatusPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

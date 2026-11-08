@@ -2,7 +2,8 @@ import { z } from "zod";
 import type { Prisma } from "../generated/prisma/client.js";
 import type { AuthUser } from "../lib/auth/tokenVerifier.js";
 import type { SignedInUser } from "../lib/auth/types.js";
-import type { CreateListingInput, UpdateListingInput } from "../schemas/listing.schema.js";
+import type { CreateListingInput, MyListingsQuery, UpdateListingInput } from "../schemas/listing.schema.js";
+import { toPage, type Page } from "../schemas/pagination.js";
 import { AppError } from "../utils/AppError.js";
 import { fieldError } from "../utils/validation.js";
 import { listingRuleIssues } from "./listingRules.js";
@@ -237,4 +238,31 @@ export async function archiveListing(viewer: SignedInUser, id: string): Promise<
     if (isRecordNotFound(err)) throw listingArchived();
     throw err;
   }
+}
+
+// GET /me/listings: the caller's own listings (active, archived or both), newest first.
+export async function listMyListings(viewer: SignedInUser, query: MyListingsQuery): Promise<Page<ListingView>> {
+  const db = requireDatabase();
+  const where = { ownerId: viewer.userId, ...(query.status ? { status: query.status } : {}) };
+
+  // Both queries in one transaction, so the total always matches the rows we return.
+  const [rows, total] = await db.$transaction([
+    db.listing.findMany({
+      where,
+      // id as a tie-breaker: two listings created in the same millisecond still have a
+      // fixed order, so nothing appears on two pages or on none.
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: (query.page - 1) * query.limit,
+      take: query.limit,
+      include: listingInclude,
+    }),
+    db.listing.count({ where }),
+  ]);
+
+  return toPage(
+    rows.map((row) => toListingView(row, viewer)),
+    total,
+    query.page,
+    query.limit,
+  );
 }

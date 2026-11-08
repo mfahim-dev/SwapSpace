@@ -1,6 +1,8 @@
 import type { RequestHandler } from "express";
 import {
-  AVAILABILITY_LABELS,
+  AVAILABILITY_DAYS,
+  AVAILABILITY_PARTS,
+  AVAILABILITY_SLOTS,
   CONDITION_LABELS,
   EXCHANGE_MODE_LABELS,
   LISTING_LIMITS,
@@ -17,7 +19,9 @@ const listingOptions = {
   types: toOptions(LISTING_TYPE_RULES),
   exchangeModes: toOptions(EXCHANGE_MODE_LABELS),
   conditions: toOptions(CONDITION_LABELS),
-  availability: toOptions(AVAILABILITY_LABELS),
+  availability: toOptions(AVAILABILITY_SLOTS), // 21 slots, each with its day and part
+  availabilityDays: AVAILABILITY_DAYS, // grid rows
+  availabilityParts: AVAILABILITY_PARTS, // grid columns
   limits: LISTING_LIMITS,
 };
 

@@ -1,4 +1,11 @@
-import { useId, useState, type InputHTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react'
+import {
+  useId,
+  useState,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type Ref,
+  type TextareaHTMLAttributes,
+} from 'react'
 import { Icon } from './Icon'
 
 // Form fields with accessibility built in:
@@ -120,5 +127,36 @@ export function TextAreaField({ label, hint, error, aside, ...textareaProps }: T
         {...textareaProps}
       />
     </FieldShell>
+  )
+}
+
+interface CheckboxFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'type'> {
+  ref?: Ref<HTMLInputElement>
+  label: ReactNode
+  error?: string
+}
+
+// One checkbox with its label to the right (e.g. a declaration the user must confirm).
+export function CheckboxField({ label, error, ...inputProps }: CheckboxFieldProps) {
+  const id = useId()
+  return (
+    <div className="field">
+      <label className="checkbox-field" htmlFor={id}>
+        <input
+          id={id}
+          type="checkbox"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+          {...inputProps}
+        />
+        <span>{label}</span>
+      </label>
+      {error && (
+        <p className="field__error" id={`${id}-error`}>
+          <Icon name="alert" size={16} style={{ marginTop: '0.15rem', flex: 'none' }} />
+          <span>{error}</span>
+        </p>
+      )}
+    </div>
   )
 }
