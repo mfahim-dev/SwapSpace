@@ -18,8 +18,13 @@ const { db } = vi.hoisted(() => ({
     profile: { findUnique: vi.fn() },
     category: { findFirst: vi.fn() },
     listing: { create: vi.fn(), findUnique: vi.fn(), update: vi.fn(), findMany: vi.fn(), count: vi.fn() },
-    // Array form of $transaction: run the queries, return their results in order.
-    $transaction: vi.fn((queries: Promise<unknown>[]) => Promise.all(queries)),
+    exchangeRequest: { updateManyAndReturn: vi.fn() },
+    exchangeEvent: { createMany: vi.fn() },
+    // $transaction has two forms: an array of queries (results in order), or a callback that
+    // gets a transaction client (here: the same fake).
+    $transaction: vi.fn((arg: unknown): Promise<unknown> =>
+      typeof arg === "function" ? (arg as (tx: unknown) => Promise<unknown>)(db) : Promise.all(arg as Promise<unknown>[]),
+    ),
   },
 }));
 vi.mock("../src/lib/prisma.js", () => ({ prisma: db }));
@@ -60,6 +65,8 @@ function rowFor(overrides: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  db.exchangeRequest.updateManyAndReturn.mockReset().mockResolvedValue([]);
+  db.exchangeEvent.createMany.mockReset().mockResolvedValue({ count: 0 });
   db.profile.findUnique.mockReset().mockResolvedValue({ displayName: "Sara K." });
   db.category.findFirst.mockReset().mockResolvedValue({ id: CATEGORY_ID });
   db.listing.create.mockReset().mockResolvedValue(rowFor());
@@ -331,6 +338,34 @@ describe("archiveListing", () => {
       viewerCan: { edit: false, archive: false },
     });
     vi.useRealTimers();
+  });
+
+  it("cancels the listing's pending exchange requests in the same transaction, each with an event", async () => {
+    vi.useFakeTimers({ now: new Date("2026-11-09T09:00:00Z") });
+    db.exchangeRequest.updateManyAndReturn.mockResolvedValueOnce([{ id: "req-1" }, { id: "req-2" }]);
+
+    await archiveListing(sara, LISTING_ID);
+
+    expect(db.exchangeRequest.updateManyAndReturn).toHaveBeenCalledWith({
+      where: { listingId: LISTING_ID, status: "pending" }, // accepted/in-progress carry on
+      data: { status: "cancelled", endedAt: new Date("2026-11-09T09:00:00Z") },
+      select: { id: true },
+    });
+    expect(db.exchangeEvent.createMany.mock.calls[0]![0].data).toEqual(
+      ["req-1", "req-2"].map((exchangeId) => ({
+        exchangeId,
+        actorId: sara.userId,
+        type: "listing_archived",
+        fromStatus: "pending",
+        toStatus: "cancelled",
+      })),
+    );
+    vi.useRealTimers();
+  });
+
+  it("writes no events when nothing was pending", async () => {
+    await archiveListing(sara, LISTING_ID);
+    expect(db.exchangeEvent.createMany).not.toHaveBeenCalled();
   });
 
   it("returns 403 to another student and to a moderator (for now)", async () => {

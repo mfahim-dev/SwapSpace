@@ -1237,3 +1237,41 @@ Prisma runs migrations **in folder-name order** (a timestamp prefix). For the av
 3. Why do even admins get 404 on someone else's exchange for now? (Privacy by default; moderator access comes in M6 with an audit log.)
 4. Why is `returnDueOn` a `DATE` and checked in `Asia/Karachi`?
 5. What's in `exchange_events`, and why is it never updated?
+
+---
+
+### M4b: Exchange transitions (API: accept, reject, withdraw, start, confirm, cancel)
+**Built:** four endpoints that move an exchange through its life, all handled by **one** service function (`performExchangeAction`) that reads the state-machine table from M4a. Archiving a listing now also cancels its pending requests. 35 new tests (311 API tests in total). From now on the UI is paused while I (the user) design it; the API comes first.
+
+**What happens (the CLAUDE.md worked example, run on the real database):**
+1. Ali asks for Sara's SQL help → `pending`.
+2. Ali calls `/accept` → **403** "Only the listing's owner can accept this request".
+3. Sara calls `/accept` → `accepted`.
+4. Sara calls `/status {completed}` too early → **409** "This request is Accepted, so it can't be confirmed as completed."
+5. Ali calls `/status {in_progress}` after the session → `in_progress`.
+6. Both confirm → `completed`. Timeline: requested (Ali) › accepted (Sara) › started (Ali) › confirmed (Ali) › completed (Sara).
+
+#### New concepts
+
+**One function, many endpoints.** Accept, reject, withdraw and the three `/status` values are all the same steps: load → is it yours? → is this person allowed? → is now the right moment? → write the event and the change together. Only the table row differs. Fewer places for a bug to hide, and every action gets the same checks in the same order (404 → 403 → 409).
+
+**Why `/status` takes a *requested* status, not "set status".** CLAUDE.md says clients never set arbitrary statuses. The body `{ "status": "completed" }` is a *request*: the API maps it to an action (`confirm`) and decides. `{ "status": "accepted" }` is a 400, because accepting has its own endpoint with its own rules (only the owner).
+
+**Optimistic concurrency (compare-and-set).** The service decides based on what it read, then writes with a WHERE that repeats what it read: `UPDATE … WHERE id = … AND status = 'in_progress' AND owner_confirmed_at IS NULL AND requester_confirmed_at IS NULL`. If someone else changed the row in between, the UPDATE matches nothing (Prisma: `P2025`), nothing is written, and the service simply starts again from the fresh row. No locks are held while waiting for anything.
+
+**The double-confirm race, and why it mattered.** Without pinning *both* confirmation columns: Ali and Sara press "Confirm" at the same moment, each sees "the other hasn't confirmed yet", each records only their own confirmation, and the exchange stays `in_progress` **forever** with both confirmed. With the pinned WHERE, the second UPDATE finds the row changed, re-reads it, sees the other confirmation, and completes it. Tested with a fake database *and* with two real simultaneous requests: one got `in_progress`, the other `completed`.
+
+**Re-checking at accept time.** A request can wait days. Before accepting, the API checks the listing is still active, still offered in that mode (the owner might have edited it), and a swap's offered item is still available. Promises are checked when they're made, not when they were asked for.
+
+**A transaction that spans two tables.** Archiving a listing and cancelling its pending requests must happen together. This uses Prisma's *interactive* transaction (`$transaction(async (tx) => …)`), because the second step needs the first step's result. `updateManyAndReturn` returns exactly which requests were cancelled, so each gets its `listing_archived` timeline event, and one that was accepted a moment earlier is correctly left alone.
+
+#### Lessons learned
+1. **Checking my own test assumptions.** My tests assert "`$transaction` was not called", but I never reset that mock between tests, and earlier tests do call it. I wrote a two-line throwaway test to find out: this Vitest version clears call history between tests by default. So the assertions are real, but I only know because I checked instead of assuming.
+2. **A library warning isn't automatically my bug.** The real-database run printed a `pg` deprecation warning. Tracing it (`--trace-deprecation`) showed it comes from inside Prisma's Postgres adapter, not from my code. It's harmless today; noted as a watch item for `pg` 9.
+
+#### Questions I should be able to answer
+1. Walk through the worked example: which calls give 403, which 409, and why?
+2. What goes wrong if two people confirm at the same moment, and how does the WHERE clause prevent it?
+3. Why does `/status` reject `{ "status": "accepted" }`?
+4. Why does accept re-check the listing, when the request was valid when it was sent?
+5. Why does archiving use an interactive transaction while the transitions use the array form?

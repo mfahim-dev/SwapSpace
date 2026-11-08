@@ -11,6 +11,7 @@ import {
 import { toPage, type Page } from "../schemas/pagination.js";
 import { AppError } from "../utils/AppError.js";
 import { fieldError } from "../utils/validation.js";
+import { cancelPendingRequestsForListing } from "./exchange.service.js";
 import { listingRuleIssues } from "./listingRules.js";
 import { requireDatabase } from "./profile.service.js";
 import { isRecordNotFound, isStaff, searchWordConditions } from "./serviceHelpers.js";
@@ -220,18 +221,26 @@ export async function updateListing(
 }
 
 // POST /listings/:id/archive
-// Hides the listing from browsing but keeps the row (exchanges will point to it in M4).
+// Hides the listing from browsing but keeps the row (exchanges point to it). Pending
+// exchange requests on it are cancelled; accepted/in-progress ones carry on.
 export async function archiveListing(viewer: SignedInUser, id: string): Promise<ListingView> {
   const db = requireDatabase();
   const current = await findOwnActiveListing(id, viewer);
 
   try {
-    const archived = await db.listing.update({
-      // "Only if still active" is part of the UPDATE, so two archive clicks at once can't
-      // both succeed: the second one matches no row and gets 409.
-      where: { id: current.id, ownerId: viewer.userId, status: "active" },
-      data: { status: "archived", archivedAt: new Date() },
-      include: listingInclude,
+    // One transaction: the listing is archived AND its pending exchange requests are
+    // cancelled (with timeline events), or nothing changes.
+    const archived = await db.$transaction(async (tx) => {
+      const now = new Date();
+      const listing = await tx.listing.update({
+        // "Only if still active" is part of the UPDATE, so two archive clicks at once can't
+        // both succeed: the second one matches no row and gets 409.
+        where: { id: current.id, ownerId: viewer.userId, status: "active" },
+        data: { status: "archived", archivedAt: now },
+        include: listingInclude,
+      });
+      await cancelPendingRequestsForListing(tx, current.id, viewer.userId, now);
+      return listing;
     });
     return toListingView(archived, viewer);
   } catch (err) {
