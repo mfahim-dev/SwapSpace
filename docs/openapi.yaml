@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: SwapSpace API
-  version: 0.15.0
+  version: 0.16.0
   description: |
     Campus exchange of resources and skills. JSON only.
     Protected endpoints need `Authorization: Bearer <Supabase access token>`.
@@ -81,6 +81,14 @@ components:
           maxLength: 300
           description: Line breaks allowed. Empty string or null clears the bio.
           example: 3rd sem CS, happy to help with Python
+        whatsapp:
+          type: [string, "null"]
+          description: Private prefill for sharing on exchanges. Pakistani mobile in any usual format ("0312 3456789", "+92 312 3456789"); stored as E.164. null clears it.
+          example: 0312 3456789
+        instagram:
+          type: [string, "null"]
+          description: Private prefill. Handle with or without "@" (or a profile link); stored lowercase. null clears it.
+          example: "@sara.k"
 
     Role:
       type: string
@@ -93,10 +101,17 @@ components:
     MyProfile:
       type: object
       description: The caller's own profile. Includes private fields (email), so only returned by /me.
-      required: [id, email, displayName, bio, role, accountStatus, createdAt, updatedAt]
+      required: [id, email, displayName, bio, savedContacts, role, accountStatus, createdAt, updatedAt]
       properties:
         id: { type: string, format: uuid }
         email: { type: string, format: email }
+        savedContacts:
+          type: object
+          description: Private; only prefills the share form on an exchange. Never shown to others.
+          required: [whatsapp, instagram]
+          properties:
+            whatsapp: { oneOf: [{ $ref: "#/components/schemas/WhatsappContact" }, { type: "null" }] }
+            instagram: { oneOf: [{ $ref: "#/components/schemas/InstagramContact" }, { type: "null" }] }
         displayName:
           type: [string, "null"]
           maxLength: 50
@@ -422,7 +437,7 @@ components:
 
     ExchangeEventType:
       type: string
-      enum: [requested, accepted, rejected, withdrawn, cancelled, started, confirmed, completed, listing_archived, meeting_proposed, meeting_confirmed]
+      enum: [requested, accepted, rejected, withdrawn, cancelled, started, confirmed, completed, listing_archived, meeting_proposed, meeting_confirmed, contact_shared, contact_removed]
 
     PersonSummary:
       type: object
@@ -474,10 +489,11 @@ components:
         acceptedAt: { type: [string, "null"], format: date-time }
         endedAt: { type: [string, "null"], format: date-time, description: When it became completed/rejected/cancelled. }
         meeting: { oneOf: [{ $ref: "#/components/schemas/Meeting" }, { type: "null" }] }
+        contacts: { $ref: "#/components/schemas/ExchangeContacts" }
         viewerCan:
           type: object
           description: The actions the caller may take right now; clients show exactly these.
-          required: [accept, reject, withdraw, cancel, start, confirm, proposeMeeting, confirmMeeting]
+          required: [accept, reject, withdraw, cancel, start, confirm, proposeMeeting, confirmMeeting, shareContact, removeContact]
           properties:
             accept: { type: boolean }
             reject: { type: boolean }
@@ -487,6 +503,8 @@ components:
             confirm: { type: boolean }
             proposeMeeting: { type: boolean }
             confirmMeeting: { type: boolean, description: "True only for the participant who did NOT propose the current, unconfirmed plan." }
+            shareContact: { type: boolean }
+            removeContact: { type: boolean }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
         events:
@@ -559,6 +577,60 @@ components:
       required: [proposedAt]
       properties:
         proposedAt: { type: string, format: date-time, description: The `meeting.proposedAt` of the plan on screen. }
+
+    WhatsappContact:
+      type: object
+      required: [number, display, url]
+      properties:
+        number: { type: string, example: "+923123456789" }
+        display: { type: string, example: "+92 312 3456789" }
+        url: { type: string, example: "https://wa.me/923123456789" }
+
+    InstagramContact:
+      type: object
+      required: [handle, display, url]
+      properties:
+        handle: { type: string, example: sara.k }
+        display: { type: string, example: "@sara.k" }
+        url: { type: string, example: "https://instagram.com/sara.k" }
+
+    SharedContacts:
+      type: object
+      required: [whatsapp, instagram, email, sharedAt, updatedAt]
+      properties:
+        whatsapp: { oneOf: [{ $ref: "#/components/schemas/WhatsappContact" }, { type: "null" }] }
+        instagram: { oneOf: [{ $ref: "#/components/schemas/InstagramContact" }, { type: "null" }] }
+        email:
+          oneOf:
+            - type: object
+              required: [address, url]
+              properties: { address: { type: string, format: email }, url: { type: string, example: "mailto:fa23-bcs-084@cuiatd.edu.pk" } }
+            - type: "null"
+        sharedAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    ExchangeContacts:
+      type: object
+      description: |
+        Only on the exchange detail (GET /exchange-requests/{id} and every change). Mutual reveal: `theirs` is
+        non-null only when BOTH have shared, and only while visible (accepted/in progress, or up to 7 days after
+        completion: `visibleUntil`). Outside that window everything is null/false.
+      required: [mine, theirs, theirsShared, visibleUntil]
+      properties:
+        mine: { oneOf: [{ $ref: "#/components/schemas/SharedContacts" }, { type: "null" }] }
+        theirs: { oneOf: [{ $ref: "#/components/schemas/SharedContacts" }, { type: "null" }] }
+        theirsShared: { type: boolean, description: "The other person has shared (their values stay hidden until I share too)." }
+        visibleUntil: { type: [string, "null"], format: date-time }
+
+    ShareContact:
+      type: object
+      additionalProperties: false
+      description: My whole share for this exchange (PUT); a method left out is not shared. At least one of whatsapp, instagram, uniEmail=true.
+      properties:
+        whatsapp: { type: string, example: "0312 3456789" }
+        instagram: { type: string, example: "@sara.k" }
+        uniEmail: { type: boolean }
+        saveToProfile: { type: boolean, description: Also save whatsapp/instagram as my private prefill. }
 
     HealthReport:
       type: object
@@ -1172,3 +1244,27 @@ paths:
             application/json:
               schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/CampusSpot" } } } }
         "401": { $ref: "#/components/responses/Unauthenticated" }
+
+  /api/v1/exchange-requests/{id}/contact:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      summary: Share my contact for this exchange
+      description: Either participant, while accepted or in progress. Replaces my previous share. Writes a `contact_shared` event (no values logged).
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ShareContact" } } } }
+      responses:
+        "200": { description: "The exchange with `contacts`.", content: { application/json: { schema: { $ref: "#/components/schemas/ExchangeRequest" } } } }
+        "400": { description: Nothing to share, or an invalid number/handle., content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: "`NOT_FOUND`: not a participant.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`INVALID_TRANSITION`: not accepted/in progress.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    delete:
+      summary: Stop sharing my contact
+      description: Deletes my share (no-op if I hadn't shared). Writes a `contact_removed` event. Cancelling the exchange deletes both shares automatically.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: The exchange after the change., content: { application/json: { schema: { $ref: "#/components/schemas/ExchangeRequest" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: "`NOT_FOUND`: not a participant.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`INVALID_TRANSITION`: not accepted/in progress.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

@@ -69,6 +69,7 @@ export interface ExchangeState {
   requesterConfirmedAt: Date | null;
   ownerConfirmedAt: Date | null;
   meeting?: MeetingState | null; // null/absent = no plan proposed yet
+  contactShared?: { requester: boolean; owner: boolean }; // who has shared a contact (M4f)
 }
 
 export interface MeetingState {
@@ -104,7 +105,7 @@ export function actionBlock(state: ExchangeState, party: ExchangeParty, action: 
   return null;
 }
 
-export type ExchangeViewerCan = Record<ExchangeAction | MeetingAction, boolean>;
+export type ExchangeViewerCan = Record<ExchangeAction | MeetingAction | ContactAction, boolean>;
 
 // What the viewer can do right now: clients show exactly these buttons.
 export function viewerCanFor(state: ExchangeState, party: ExchangeParty): ExchangeViewerCan {
@@ -113,7 +114,25 @@ export function viewerCanFor(state: ExchangeState, party: ExchangeParty): Exchan
     ...(Object.fromEntries(actions.map((a) => [a, actionBlock(state, party, a) === null])) as Record<ExchangeAction, boolean>),
     proposeMeeting: meetingBlock(state, party, "proposeMeeting") === null,
     confirmMeeting: meetingBlock(state, party, "confirmMeeting") === null,
+    shareContact: contactBlock(state, party, "shareContact") === null,
+    removeContact: contactBlock(state, party, "removeContact") === null,
   };
+}
+
+// ---------------------------------------------------------------------------------------
+// Contact sharing (M4f): after acceptance, while the exchange is open
+// ---------------------------------------------------------------------------------------
+
+export type ContactAction = "shareContact" | "removeContact";
+
+export function contactBlock(
+  state: ExchangeState,
+  party: ExchangeParty,
+  action: ContactAction,
+): "wrong_status" | "nothing_shared" | null {
+  if (state.status !== "accepted" && state.status !== "in_progress") return "wrong_status";
+  if (action === "removeContact" && !state.contactShared?.[party]) return "nothing_shared";
+  return null;
 }
 
 // ---------------------------------------------------------------------------------------

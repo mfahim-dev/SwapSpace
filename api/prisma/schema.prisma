@@ -31,6 +31,10 @@ model Profile {
   // Null until the user picks one, so we never guess a public name from their email.
   displayName      String?           @map("display_name") @db.VarChar(50)
   bio              String?           @db.VarChar(300)
+  // Private, only ever returned to the owner (GET /me). They only PREFILL the share form on
+  // an exchange; sharing is always a choice per exchange (docs/exchange-flow.md E5).
+  whatsappE164     String?           @map("whatsapp_e164") @db.VarChar(16)
+  instagramHandle  String?           @map("instagram_handle") @db.VarChar(30)
   role             Role              @default(member)
   accountStatus    AccountStatus     @default(active) @map("account_status")
   createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz
@@ -41,6 +45,7 @@ model Profile {
   receivedRequests ExchangeRequest[] @relation("ExchangeOwner")
   exchangeEvents   ExchangeEvent[]
   proposedMeetings ExchangeRequest[] @relation("MeetingProposer")
+  contactShares    ContactShare[]
 
   @@map("profiles")
 }
@@ -240,6 +245,7 @@ model ExchangeRequest {
   createdAt            DateTime        @default(now()) @map("created_at") @db.Timestamptz
   updatedAt            DateTime        @updatedAt @map("updated_at") @db.Timestamptz
   events               ExchangeEvent[]
+  contactShares        ContactShare[]
 
   @@index([requesterId, updatedAt]) // "sent"
   @@index([ownerId, updatedAt]) // "received"
@@ -261,6 +267,8 @@ enum ExchangeEventType {
   listing_archived // the owner archived the listing, which cancelled this pending request
   meeting_proposed // a meeting plan was proposed (or replaced); status unchanged
   meeting_confirmed // the other side confirmed it; status unchanged
+  contact_shared // a participant shared (or changed) a contact; the values are never logged
+  contact_removed // a participant stopped sharing
 }
 
 model ExchangeEvent {
@@ -298,4 +306,24 @@ model CampusSpot {
   meetings    ExchangeRequest[]
 
   @@map("campus_spots")
+}
+
+// What one participant shares with the other for ONE exchange (M4f). Revealed only when
+// both have shared (mutual reveal), only while the exchange is open or up to 7 days after
+// completion; deleted when the exchange is cancelled.
+model ContactShare {
+  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  exchangeId      String          @map("exchange_id") @db.Uuid
+  exchange        ExchangeRequest @relation(fields: [exchangeId], references: [id], onDelete: Cascade)
+  userId          String          @map("user_id") @db.Uuid
+  user            Profile         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  whatsappE164    String?         @map("whatsapp_e164") @db.VarChar(16)
+  instagramHandle String?         @map("instagram_handle") @db.VarChar(30)
+  // The address itself comes from the profile (verified campus email), never stored twice.
+  shareUniEmail   Boolean         @default(false) @map("share_uni_email")
+  sharedAt        DateTime        @default(now()) @map("shared_at") @db.Timestamptz
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@unique([exchangeId, userId]) // one share per person per exchange
+  @@map("contact_shares")
 }

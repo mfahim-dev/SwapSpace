@@ -7,12 +7,14 @@ import type {
   MyExchangeRequestsQuery,
   ProposeMeetingInput,
 } from "../schemas/exchange.schema.js";
+import type { ShareContactInput } from "../schemas/contact.schema.js";
 import { toPage, type Page } from "../schemas/pagination.js";
 import { AppError } from "../utils/AppError.js";
 import { fieldError } from "../utils/validation.js";
 import {
   actionBlock,
   confirmOutcome,
+  contactBlock,
   EXCHANGE_ACTION_VERBS,
   EXCHANGE_ACTIONS,
   EXCHANGE_LIMITS,
@@ -26,6 +28,17 @@ import {
   type ExchangeViewerCan,
 } from "./exchangeRules.js";
 import { toPublicSpot, type PublicCampusSpot } from "./campusSpot.service.js";
+import {
+  CONTACT_SHARING_STATUSES,
+  CONTACT_VISIBLE_DAYS_AFTER_COMPLETION,
+  contactWindow,
+  emailContact,
+  instagramContact,
+  whatsappContact,
+  type EmailContact,
+  type InstagramContact,
+  type WhatsappContact,
+} from "./contactRules.js";
 import { EXCHANGE_MODE_LABELS } from "./listingRules.js";
 import { requireDatabase } from "./profile.service.js";
 import { isRecordNotFound, isUniqueViolation } from "./serviceHelpers.js";
@@ -42,10 +55,22 @@ const exchangeInclude = {
   requester: personSummary,
   owner: personSummary,
   meetingSpot: { select: { id: true, name: true, description: true } },
+  contactShares: { select: { userId: true } }, // who has shared (for viewerCan); values only on the detail
 } satisfies Prisma.ExchangeRequestInclude;
 
 const exchangeDetailInclude = {
   ...exchangeInclude,
+  contactShares: {
+    select: {
+      userId: true,
+      whatsappE164: true,
+      instagramHandle: true,
+      shareUniEmail: true,
+      sharedAt: true,
+      updatedAt: true,
+      user: { select: { email: true } }, // used ONLY when the uni email is revealed
+    },
+  },
   events: {
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     select: { id: true, type: true, fromStatus: true, toStatus: true, createdAt: true, actor: personSummary },
@@ -82,6 +107,7 @@ export interface ExchangeRequestView {
   acceptedAt: string | null;
   endedAt: string | null;
   meeting: MeetingView | null;
+  contacts?: ContactsView; // only on the detail (GET /:id and every change)
   viewerCan: ExchangeViewerCan;
   createdAt: string;
   updatedAt: string;
@@ -114,7 +140,57 @@ function meetingOf(row: ExchangeRow): MeetingView | null {
 // The state the rules need, from a database row.
 function stateOf(row: ExchangeRow) {
   const meeting = meetingOf(row);
-  return { ...row, meeting: meeting && { proposedBy: meeting.proposedBy, confirmed: meeting.confirmedAt !== null } };
+  const sharedBy = new Set(row.contactShares.map((share) => share.userId));
+  return {
+    ...row,
+    meeting: meeting && { proposedBy: meeting.proposedBy, confirmed: meeting.confirmedAt !== null },
+    contactShared: { requester: sharedBy.has(row.requesterId), owner: sharedBy.has(row.ownerId) },
+  };
+}
+
+export interface SharedContacts {
+  whatsapp: WhatsappContact | null;
+  instagram: InstagramContact | null;
+  email: EmailContact | null;
+  sharedAt: string;
+  updatedAt: string;
+}
+
+export interface ContactsView {
+  mine: SharedContacts | null; // what I shared (always visible to me while the window is open)
+  theirs: SharedContacts | null; // ONLY when both have shared (mutual reveal)
+  theirsShared: boolean; // "Sara shared a contact. Share yours to see it."
+  visibleUntil: string | null; // completed: when contacts disappear; null while open
+}
+
+type ShareRow = ExchangeDetailRow["contactShares"][number];
+
+function sharedContacts(share: ShareRow): SharedContacts {
+  return {
+    whatsapp: share.whatsappE164 ? whatsappContact(share.whatsappE164) : null,
+    instagram: share.instagramHandle ? instagramContact(share.instagramHandle) : null,
+    email: share.shareUniEmail ? emailContact(share.user.email) : null,
+    sharedAt: share.sharedAt.toISOString(),
+    updatedAt: share.updatedAt.toISOString(),
+  };
+}
+
+// Mutual reveal, decided here and nowhere else: the other side's contact leaves the API
+// only to the other participant, only when BOTH have shared, only inside the window.
+function contactsOf(row: ExchangeDetailRow, viewer: ExchangeParty): ContactsView {
+  const shown = contactWindow(row.status, row.endedAt);
+  const visibleUntil = shown.visibleUntil?.toISOString() ?? null;
+  if (!shown.visible) return { mine: null, theirs: null, theirsShared: false, visibleUntil };
+
+  const myId = viewer === "requester" ? row.requesterId : row.ownerId;
+  const mine = row.contactShares.find((share) => share.userId === myId);
+  const theirs = row.contactShares.find((share) => share.userId !== myId);
+  return {
+    mine: mine ? sharedContacts(mine) : null,
+    theirs: mine && theirs ? sharedContacts(theirs) : null,
+    theirsShared: theirs !== undefined,
+    visibleUntil,
+  };
 }
 
 function partyOf(row: { requesterId: string; ownerId: string }, viewer: SignedInUser): ExchangeParty | null {
@@ -145,6 +221,7 @@ function toExchangeView(row: ExchangeRow | ExchangeDetailRow, party: ExchangePar
   };
   if ("events" in row) {
     view.events = row.events.map((event) => ({ ...event, createdAt: event.createdAt.toISOString() }));
+    view.contacts = contactsOf(row, party);
   }
   return view;
 }
@@ -328,9 +405,44 @@ async function checkStillAvailable(row: ExchangeDetailRow): Promise<void> {
   }
 }
 
+// Every change to an exchange is ONE transaction, always in this order:
+//   1. the guarded UPDATE of the exchange row: it LOCKS the row, and matches nothing (P2025)
+//      if the row is no longer in the state the decision was based on
+//   2. the timeline event and any related rows (contact shares...)
+//   3. read the result back
+// Locking the exchange row FIRST, in every change, makes two changes to the same exchange
+// queue up instead of deadlocking. (Found on the real database: "share contact" locked
+// the exchange then the share row, while "cancel" locked them the other way round.)
+type Db = ReturnType<typeof requireDatabase>;
+
+// Waiting in line for the row lock counts towards Prisma's transaction timeout (default
+// 5 s). With the dev database ~330 ms away, one change takes ~2 s, so a second change
+// queued behind it timed out. 15 s leaves room for that; normal changes take far less.
+export const EXCHANGE_TRANSACTION_OPTIONS = { maxWait: 5_000, timeout: 15_000 } as const;
+
+interface ExchangeChange {
+  where: Prisma.ExchangeRequestWhereUniqueInput; // id + the state we expect
+  data: Prisma.ExchangeRequestUncheckedUpdateInput; // plain columns (meetingSpotId...)
+  event: Omit<Prisma.ExchangeEventUncheckedCreateInput, "exchangeId">;
+  also?: Prisma.PrismaPromise<unknown>[];
+}
+
+async function changeExchange(db: Db, exchangeId: string, change: ExchangeChange): Promise<ExchangeDetailRow> {
+  const results = await db.$transaction(
+    [
+      db.exchangeRequest.update({ where: change.where, data: change.data, select: { id: true } }),
+      db.exchangeEvent.create({ data: { exchangeId, ...change.event } }),
+      ...(change.also ?? []),
+      db.exchangeRequest.findUniqueOrThrow({ where: { id: exchangeId }, include: exchangeDetailInclude }),
+    ],
+    EXCHANGE_TRANSACTION_OPTIONS,
+  );
+  return results[results.length - 1] as ExchangeDetailRow;
+}
+
 // One function for every transition, driven by the EXCHANGE_ACTIONS table:
 //   404 not a participant -> 403 wrong person -> 409 wrong moment -> (accept) still available?
-//   -> ONE transaction: the timeline event + the status change.
+//   -> ONE transaction (changeExchange): the status change + the timeline event.
 // The UPDATE repeats the state we based our decision on (status, and for "confirm" both
 // confirmations). If the row changed in between (the other person clicked at the same
 // moment), nothing is written and we decide again from the fresh row: either it now works
@@ -368,7 +480,7 @@ export async function performExchangeAction(
   const rule = EXCHANGE_ACTIONS[action];
   let toStatus = rule.to;
   let eventType = rule.event;
-  const data: Prisma.ExchangeRequestUpdateInput = {};
+  const data: Prisma.ExchangeRequestUncheckedUpdateInput = {};
   const where: Prisma.ExchangeRequestWhereUniqueInput = { id: row.id, status: rule.from };
 
   if (action === "confirm") {
@@ -386,13 +498,14 @@ export async function performExchangeAction(
   if (toStatus === "completed" || toStatus === "rejected" || toStatus === "cancelled") data.endedAt = now;
 
   try {
-    // Array form = one database transaction: the event is only kept if the update succeeds.
-    const [, updated] = await db.$transaction([
-      db.exchangeEvent.create({
-        data: { exchangeId: row.id, actorId: viewer.userId, type: eventType, fromStatus: row.status, toStatus },
-      }),
-      db.exchangeRequest.update({ where, data, include: exchangeDetailInclude }),
-    ]);
+    const updated = await changeExchange(db, row.id, {
+      where,
+      data,
+      event: { actorId: viewer.userId, type: eventType, fromStatus: row.status, toStatus },
+      // Cancelling hides shared contacts at once by DELETING them (E6), in the same
+      // transaction: if the cancel fails, the contacts stay.
+      also: toStatus === "cancelled" ? [db.contactShare.deleteMany({ where: { exchangeId: row.id } })] : [],
+    });
     return toExchangeView(updated, party);
   } catch (err) {
     if (isRecordNotFound(err) && attempt < 3) return performExchangeAction(viewer, id, action, attempt + 1);
@@ -447,23 +560,18 @@ export async function proposeMeeting(
   }
 
   try {
-    const [, updated] = await db.$transaction([
-      db.exchangeEvent.create({
-        data: { exchangeId: row.id, actorId: viewer.userId, type: "meeting_proposed", fromStatus: "accepted", toStatus: "accepted" },
-      }),
-      db.exchangeRequest.update({
-        where: { id: row.id, status: "accepted" }, // only while still accepted
-        data: {
-          meetingFormat: input.format,
-          meetingSpotId: input.spotId ?? null,
-          meetingAt: startsAt,
-          meetingProposedById: viewer.userId,
-          meetingProposedAt: new Date(),
-          meetingConfirmedAt: null,
-        },
-        include: exchangeDetailInclude,
-      }),
-    ]);
+    const updated = await changeExchange(db, row.id, {
+      where: { id: row.id, status: "accepted" }, // only while still accepted
+      data: {
+        meetingFormat: input.format,
+        meetingSpotId: input.spotId ?? null,
+        meetingAt: startsAt,
+        meetingProposedById: viewer.userId,
+        meetingProposedAt: new Date(),
+        meetingConfirmedAt: null,
+      },
+      event: { actorId: viewer.userId, type: "meeting_proposed", fromStatus: "accepted", toStatus: "accepted" },
+    });
     return toExchangeView(updated, party);
   } catch (err) {
     // The status changed meanwhile (e.g. cancelled): decide again from the fresh row.
@@ -503,17 +611,12 @@ export async function confirmMeeting(
   }
 
   try {
-    const [, updated] = await db.$transaction([
-      db.exchangeEvent.create({
-        data: { exchangeId: row.id, actorId: viewer.userId, type: "meeting_confirmed", fromStatus: "accepted", toStatus: "accepted" },
-      }),
-      db.exchangeRequest.update({
-        // Exactly the plan we checked, still unconfirmed, still accepted.
-        where: { id: row.id, status: "accepted", meetingProposedAt: proposedAt, meetingConfirmedAt: null },
-        data: { meetingConfirmedAt: new Date() },
-        include: exchangeDetailInclude,
-      }),
-    ]);
+    const updated = await changeExchange(db, row.id, {
+      // Exactly the plan we checked, still unconfirmed, still accepted.
+      where: { id: row.id, status: "accepted", meetingProposedAt: proposedAt, meetingConfirmedAt: null },
+      data: { meetingConfirmedAt: new Date() },
+      event: { actorId: viewer.userId, type: "meeting_confirmed", fromStatus: "accepted", toStatus: "accepted" },
+    });
     return toExchangeView(updated, party);
   } catch (err) {
     // Re-proposed or cancelled at the same moment: the fresh row gives the honest answer
@@ -522,6 +625,111 @@ export async function confirmMeeting(
     if (isRecordNotFound(err)) throw new AppError(409, "MEETING_CHANGED", "The meeting plan just changed. Reload it and try again.");
     throw err;
   }
+}
+
+// ---------------------------------------------------------------------------------------
+// Contact sharing (M4f)
+// ---------------------------------------------------------------------------------------
+
+function contactWrongStatus(status: ExchangeRow["status"]): AppError {
+  return new AppError(
+    409,
+    "INVALID_TRANSITION",
+    `Contacts can be shared once a request is accepted, while the exchange is open; this one is ${EXCHANGE_STATUS_LABELS[status]}.`,
+    { status },
+  );
+}
+
+// Contact changes require the exchange to still be open: the guarded UPDATE fails (P2025) if
+// it was cancelled/completed in the meantime, so a share can never be left behind on an
+// ended exchange. Bumping updatedAt also moves the exchange to the top of both lists.
+const OPEN_FOR_CONTACTS = { in: [...CONTACT_SHARING_STATUSES] };
+
+// PUT /exchange-requests/:id/contact: share (or replace) MY contact for this exchange.
+export async function shareContact(
+  viewer: SignedInUser,
+  id: string,
+  input: ShareContactInput,
+  attempt = 1,
+): Promise<ExchangeRequestView> {
+  const db = requireDatabase();
+  const { row, party } = await loadAsParticipant(viewer, id);
+  if (contactBlock(stateOf(row), party, "shareContact")) throw contactWrongStatus(row.status);
+
+  // PUT: whatever isn't sent is not shared.
+  const values = {
+    whatsappE164: input.whatsapp ?? null,
+    instagramHandle: input.instagram ?? null,
+    shareUniEmail: input.uniEmail ?? false,
+  };
+
+  try {
+    const updated = await changeExchange(db, row.id, {
+      where: { id: row.id, status: OPEN_FOR_CONTACTS },
+      data: { updatedAt: new Date() },
+      // Records THAT a contact was shared, never the number or handle.
+      event: { actorId: viewer.userId, type: "contact_shared", fromStatus: row.status, toStatus: row.status },
+      also: [
+        db.contactShare.upsert({
+          where: { exchangeId_userId: { exchangeId: row.id, userId: viewer.userId } },
+          create: { exchangeId: row.id, userId: viewer.userId, ...values },
+          update: { ...values, sharedAt: new Date() },
+        }),
+        // Optional: remember on my private profile to prefill next time (only what I sent).
+        ...(input.saveToProfile
+          ? [
+              db.profile.update({
+                where: { id: viewer.userId },
+                data: { whatsappE164: input.whatsapp, instagramHandle: input.instagram },
+                select: { id: true },
+              }),
+            ]
+          : []),
+      ],
+    });
+    return toExchangeView(updated, party);
+  } catch (err) {
+    // Cancelled/completed at the same moment: decide again from the fresh row (-> 409).
+    if (isRecordNotFound(err) && attempt < 2) return shareContact(viewer, id, input, attempt + 1);
+    throw err;
+  }
+}
+
+// DELETE /exchange-requests/:id/contact: stop sharing. Nothing shared = nothing to do.
+export async function removeContact(viewer: SignedInUser, id: string, attempt = 1): Promise<ExchangeRequestView> {
+  const db = requireDatabase();
+  const { row, party } = await loadAsParticipant(viewer, id);
+  const block = contactBlock(stateOf(row), party, "removeContact");
+  if (block === "wrong_status") throw contactWrongStatus(row.status);
+  if (block === "nothing_shared") return toExchangeView(row, party); // already not shared
+
+  try {
+    const updated = await changeExchange(db, row.id, {
+      where: { id: row.id, status: OPEN_FOR_CONTACTS },
+      data: { updatedAt: new Date() },
+      event: { actorId: viewer.userId, type: "contact_removed", fromStatus: row.status, toStatus: row.status },
+      also: [db.contactShare.deleteMany({ where: { exchangeId: row.id, userId: viewer.userId } })],
+    });
+    return toExchangeView(updated, party);
+  } catch (err) {
+    if (isRecordNotFound(err) && attempt < 2) return removeContact(viewer, id, attempt + 1);
+    throw err;
+  }
+}
+
+// Deletes shares that may no longer be shown: cancelled/rejected exchanges (normally already
+// gone) and exchanges completed more than 7 days ago. Run by `npm run contacts:purge`
+// (a scheduled job later). The API already hides these; this removes the data itself.
+export async function purgeExpiredContactShares(now: Date = new Date()): Promise<number> {
+  const cutoff = new Date(now.getTime() - CONTACT_VISIBLE_DAYS_AFTER_COMPLETION * 24 * 60 * 60 * 1000);
+  const { count } = await requireDatabase().contactShare.deleteMany({
+    where: {
+      exchange: {
+        OR: [{ status: { in: ["cancelled", "rejected"] } }, { status: "completed", endedAt: { lt: cutoff } }],
+      },
+    },
+  });
+  return count;
 }
 
 // Archiving a listing cancels its PENDING requests (inside the archive's transaction);

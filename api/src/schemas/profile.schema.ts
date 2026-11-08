@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { instagramInput, whatsappInput } from "./contact.schema.js";
 import { collapseWhitespace, CONTROL_CHARS, normaliseLineEndings } from "./text.js";
 
 // Letters from any language (so Urdu names work), combining marks, digits,
@@ -25,17 +26,20 @@ const bio = z
 
 // PATCH /api/v1/me
 // strictObject = any field not listed here (role, accountStatus, email, id...) is REJECTED,
-// not silently ignored. Users can only ever change these two fields about themselves.
+// not silently ignored. Users can only ever change these fields about themselves.
 export const updateMyProfileSchema = z
   .strictObject(
     {
       displayName: displayName.optional(),
       bio: bio.optional(),
+      // Private prefill for sharing on exchanges (never shown on the profile). null clears it.
+      whatsapp: whatsappInput.nullable().optional(),
+      instagram: instagramInput.nullable().optional(),
     },
     { error: "Request body must be a JSON object" },
   )
   .refine((data) => Object.keys(data).length > 0, {
-    message: "Send at least one field to update: displayName, bio",
+    message: "Send at least one field to update: displayName, bio, whatsapp, instagram",
     // Only when nothing else is wrong: a body of only forbidden fields ({ "role": "admin" })
     // should get just "This field can't be set here", not a second, confusing message.
     when: (payload) => payload.issues.length === 0,

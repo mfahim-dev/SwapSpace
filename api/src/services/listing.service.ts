@@ -11,7 +11,7 @@ import {
 import { toPage, type Page } from "../schemas/pagination.js";
 import { AppError } from "../utils/AppError.js";
 import { fieldError } from "../utils/validation.js";
-import { cancelPendingRequestsForListing } from "./exchange.service.js";
+import { cancelPendingRequestsForListing, EXCHANGE_TRANSACTION_OPTIONS } from "./exchange.service.js";
 import { listingRuleIssues } from "./listingRules.js";
 import { requireDatabase } from "./profile.service.js";
 import { isRecordNotFound, isStaff, searchWordConditions } from "./serviceHelpers.js";
@@ -241,7 +241,7 @@ export async function archiveListing(viewer: SignedInUser, id: string): Promise<
       });
       await cancelPendingRequestsForListing(tx, current.id, viewer.userId, now);
       return listing;
-    });
+    }, EXCHANGE_TRANSACTION_OPTIONS);
     return toListingView(archived, viewer);
   } catch (err) {
     if (isRecordNotFound(err)) throw listingArchived();

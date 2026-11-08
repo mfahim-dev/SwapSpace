@@ -12,7 +12,8 @@
     "db:generate": "prisma generate",
     "account:set": "tsx scripts/set-account.ts",
     "postinstall": "prisma generate",
-    "spots": "tsx scripts/campus-spots.ts"
+    "spots": "tsx scripts/campus-spots.ts",
+    "contacts:purge": "tsx scripts/purge-contacts.ts"
   },
   "keywords": [],
   "author": "",

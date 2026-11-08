@@ -1307,3 +1307,43 @@ Prisma runs migrations **in folder-name order** (a timestamp prefix). For the av
 3. How does the API know 16:00Z is outside campus hours?
 4. What stops a meeting plan from being saved half-filled, even by buggy code?
 5. Why can't the proposer confirm their own plan?
+
+---
+
+### M4f: Contact sharing with mutual reveal (API)
+**Built:** students can share **WhatsApp**, **Instagram** and/or their **university email** for one exchange, and see the other person's contact only once both have shared. Saved contacts on the profile only prefill the form. 53 new tests (389 API tests in total). This completes the M4 API: request → accept → plan the meeting → share contacts → hand over → both confirm.
+
+**What happens:**
+1. Sara accepted Ali's request and shares her Instagram.
+2. Ali's screen says "Sara shared a contact. Share yours to see it", but the API response contains **nothing** of Sara's handle (a test searches the whole response for it).
+3. Ali shares his WhatsApp and uni email. Now each sees the other's contact, with ready-made links (`https://wa.me/923001112223`).
+4. When the exchange is completed, the contacts stay visible for 7 days, then disappear.
+5. If the exchange is cancelled, both shares are **deleted** at once.
+
+#### New concepts
+
+**Mutual reveal as a server rule.** One function (`contactsOf`) decides what leaves the API. The client never receives the other person's contact "just in case" to hide it on screen: anything sent to a browser can be read in its developer tools. Privacy has to be enforced where the data lives.
+
+**Normalising input.** Students type numbers in many ways (`0312-3456789`, `+92 312 3456789`, `0092…`). The API accepts all of them and stores one form, **E.164** (`+923123456789`), the international standard. This makes comparison, display and links reliable. The database CHECK (`^\+923[0-9]{9}$`) guarantees nothing else is ever stored.
+
+**Data minimisation.** Hiding isn't the same as deleting. Cancelling deletes both shares in the same transaction. Completed exchanges' shares are hidden after 7 days, and `npm run contacts:purge` deletes them. The audit log records *that* a contact was shared, never the number.
+
+**PUT means "the whole thing".** Sharing is a PUT: sending `{ whatsapp }` after having shared Instagram means "now only WhatsApp". This is the same idea as the meeting plan in M4d.
+
+#### The bug of the slice: a real deadlock
+On the real database I ran "Sara cancels" and "Ali shares" at the same instant. **Both failed.** The traces showed Postgres had detected a **deadlock**:
+- *Cancel* first inserted its timeline event, then deleted the contact shares (locking them), then wanted to update the exchange row.
+- *Share* first updated the exchange row (locking it), then wanted to write the share row.
+
+Each waited for a lock the other held. The textbook fix is a **consistent lock order**: every change to an exchange now goes through one helper, `changeExchange`, which always does (1) the guarded UPDATE of the exchange row, which locks it, then (2) the event and related rows, then (3) reads the result back. Two changes to the same exchange now **queue up** instead of deadlocking. A unit test pins that order.
+
+The next run showed a second problem: the queued transaction **timed out**. Each query to the dev database takes **~330 ms**: it's in Sydney (`ap-southeast-2`) and I'm in Pakistan. One change takes ~2 s, and Prisma's timer (default 5 s) includes the time spent waiting in the queue. Giving exchange transactions 15 s fixed it. After both fixes, 6 out of 6 simultaneous runs ended correctly: cancelled, with **zero** contact shares left, whichever request won.
+
+**Takeaways:** (1) Unit tests with a fake database can't find deadlocks; only real concurrency on a real database can. (2) Latency matters: before usability tests, run the API in the same region as the database (or move the database closer), or every page will feel slow.
+
+#### Questions I should be able to answer
+1. Why can't the website just hide the other person's number until both have shared?
+2. What is E.164, and why store numbers that way?
+3. What is a deadlock, and how does a consistent lock order prevent it?
+4. Why did a 5-second timeout fail even though each transaction took only ~2 s?
+5. What's the difference between hiding contacts and deleting them, and where does SwapSpace do each?

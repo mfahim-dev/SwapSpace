@@ -95,7 +95,9 @@ describe("updateMyProfile", () => {
     await updateMyProfile(auth, sneaky);
 
     const { data } = profileTable.update.mock.calls[0]![0];
-    expect(Object.keys(data).sort()).toEqual(["bio", "displayName"]);
+    // Only the user-editable columns, by name; role/accountStatus never appear.
+    expect(Object.keys(data).sort()).toEqual(["bio", "displayName", "instagramHandle", "whatsappE164"]);
+    expect(data).not.toHaveProperty("role");
   });
 });
 

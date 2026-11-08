@@ -49,6 +49,7 @@ The API checks the token's signature (ES256, keys from `<SUPABASE_URL>/auth/v1/.
 | `npx prisma migrate dev --name <name>` | Create and apply a migration |
 | `npm run account:set -- --email <email> --role admin` | Change a user's role (`member`/`moderator`/`admin`) |
 | `npm run account:set -- --email <email> --status suspended` | Suspend (or `active` to reinstate) a user |
+| `npm run contacts:purge` | Delete shared contacts of cancelled/rejected exchanges and of ones completed over 7 days ago (run daily) |
 | `npm run spots -- list` | Campus meeting places (`add --name "..." [--description "..."] [--order n]`, `hide --name`, `show --name`). Real places only |
 
 ## Structure
@@ -66,7 +67,7 @@ src/
   schemas/         Zod schemas: what each endpoint accepts
   middleware/      requireAuth, requireRole, 404, central error handler
   utils/           AppError, parseInput (Zod -> 400 VALIDATION_ERROR)
-scripts/           developer commands (account:set, spots)
+scripts/           developer commands (account:set, spots, contacts:purge)
 tests/             API tests
 ```
 

@@ -33,6 +33,8 @@ describe("the state machine (who may do what, when)", () => {
       confirm: false,
       proposeMeeting: false,
       confirmMeeting: false,
+      shareContact: false,
+      removeContact: false,
     });
     expect(viewerCanFor(state(), "requester")).toEqual({
       accept: false,
@@ -43,6 +45,8 @@ describe("the state machine (who may do what, when)", () => {
       confirm: false,
       proposeMeeting: false,
       confirmMeeting: false,
+      shareContact: false,
+      removeContact: false,
     });
   });
 
@@ -184,5 +188,20 @@ describe("meetingRuleIssues", () => {
     expect(meetingBeforeReturnIssue(new Date("2026-12-01T10:00:00+05:00"), "2026-12-01")).toMatchObject({ field: "startsAt" });
     // 20:00 UTC on 30 Nov is already 1 Dec on campus:
     expect(meetingBeforeReturnIssue(new Date("2026-11-30T20:00:00Z"), "2026-12-01")).toMatchObject({ field: "startsAt" });
+  });
+});
+
+describe("contact sharing rules", () => {
+  it("allows sharing only once accepted and while open; removing only what I shared", () => {
+    const accepted = state({ status: "accepted", contactShared: { requester: true, owner: false } });
+    expect(viewerCanFor(accepted, "requester")).toMatchObject({ shareContact: true, removeContact: true });
+    expect(viewerCanFor(accepted, "owner")).toMatchObject({ shareContact: true, removeContact: false });
+    expect(viewerCanFor(state({ status: "in_progress" }), "owner").shareContact).toBe(true);
+    for (const status of ["pending", "completed", "rejected", "cancelled"] as const) {
+      expect(viewerCanFor(state({ status, contactShared: { requester: true, owner: true } }), "requester")).toMatchObject({
+        shareContact: false,
+        removeContact: false,
+      });
+    }
   });
 });
