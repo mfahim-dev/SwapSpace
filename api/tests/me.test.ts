@@ -27,6 +27,7 @@ const saraProfile: MyProfile = {
   email: SARA_EMAIL,
   displayName: null,
   bio: null,
+  savedContacts: { whatsapp: null, instagram: null },
   role: "member",
   accountStatus: "active",
   createdAt: "2026-11-07T10:00:00.000Z",

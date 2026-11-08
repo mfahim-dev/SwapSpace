@@ -34,6 +34,7 @@ const baseProfile: MyProfile = {
   email: SARA_EMAIL,
   displayName: null,
   bio: null,
+  savedContacts: { whatsapp: null, instagram: null },
   role: "member",
   accountStatus: "active",
   createdAt: "2026-11-07T10:00:00.000Z",
@@ -160,7 +161,7 @@ describe("PATCH /api/v1/me: invalid input returns 400 with a field message", () 
 
     expect(res.status).toBe(400);
     expect(res.body.error.details.issues).toEqual([
-      { field: null, message: "Send at least one field to update: displayName, bio" },
+      { field: null, message: "Send at least one field to update: displayName, bio, whatsapp, instagram" },
     ]);
   });
 

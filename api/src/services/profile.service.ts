@@ -4,6 +4,7 @@ import type { AccountInfo } from "../lib/auth/types.js";
 import { prisma } from "../lib/prisma.js";
 import type { UpdateMyProfileInput } from "../schemas/profile.schema.js";
 import { AppError } from "../utils/AppError.js";
+import { instagramContact, whatsappContact, type InstagramContact, type WhatsappContact } from "./contactRules.js";
 
 // What GET /me returns. Fields are listed explicitly so a column added to the
 // table later is never leaked by accident.
@@ -12,6 +13,8 @@ export interface MyProfile {
   email: string;
   displayName: string | null;
   bio: string | null;
+  // Private: only the owner sees these; they only prefill the share form on an exchange.
+  savedContacts: { whatsapp: WhatsappContact | null; instagram: InstagramContact | null };
   role: Profile["role"];
   accountStatus: Profile["accountStatus"];
   createdAt: string;
@@ -24,6 +27,10 @@ function toMyProfile(profile: Profile): MyProfile {
     email: profile.email,
     displayName: profile.displayName,
     bio: profile.bio,
+    savedContacts: {
+      whatsapp: profile.whatsappE164 ? whatsappContact(profile.whatsappE164) : null,
+      instagram: profile.instagramHandle ? instagramContact(profile.instagramHandle) : null,
+    },
     role: profile.role,
     accountStatus: profile.accountStatus,
     createdAt: profile.createdAt.toISOString(),
@@ -94,7 +101,12 @@ export async function updateMyProfile(
     // Listed one by one on purpose: even if the schema changed by mistake, nothing
     // else (role, status, email) could be written from user input here.
     // Prisma skips fields that are undefined, so unsent fields stay as they were.
-    data: { displayName: input.displayName, bio: input.bio },
+    data: {
+      displayName: input.displayName,
+      bio: input.bio,
+      whatsappE164: input.whatsapp,
+      instagramHandle: input.instagram,
+    },
   });
   return toMyProfile(profile);
 }

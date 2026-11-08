@@ -14,8 +14,11 @@ import {
   listMyExchangeRequests,
   performExchangeAction,
   proposeMeeting,
+  removeContact,
+  shareContact,
 } from "../services/exchange.service.js";
 import type { ExchangeAction } from "../services/exchangeRules.js";
+import { shareContactSchema } from "../schemas/contact.schema.js";
 import { currentUser } from "../utils/currentUser.js";
 import { parseInput } from "../utils/validation.js";
 
@@ -72,4 +75,16 @@ export const postConfirmMeeting: RequestHandler<ExchangeParams> = async (req, re
   const user = currentUser(req);
   const input = parseInput(confirmMeetingSchema, req.body);
   res.status(200).json(await confirmMeeting(user, req.params.id, input));
+};
+
+// PUT /api/v1/exchange-requests/:id/contact  { whatsapp?, instagram?, uniEmail?, saveToProfile? }
+export const putContact: RequestHandler<ExchangeParams> = async (req, res) => {
+  const user = currentUser(req);
+  const input = parseInput(shareContactSchema, req.body);
+  res.status(200).json(await shareContact(user, req.params.id, input));
+};
+
+// DELETE /api/v1/exchange-requests/:id/contact: stop sharing (returns the updated exchange)
+export const deleteContact: RequestHandler<ExchangeParams> = async (req, res) => {
+  res.status(200).json(await removeContact(currentUser(req), req.params.id));
 };

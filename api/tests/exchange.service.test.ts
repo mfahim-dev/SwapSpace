@@ -8,11 +8,13 @@ import {
   confirmMeeting,
   performExchangeAction,
   proposeMeeting,
+  purgeExpiredContactShares,
+  removeContact,
+  shareContact,
 } from "../src/services/exchange.service.js";
 
 const { db } = vi.hoisted(() => ({
   db: {
-    profile: { findUnique: vi.fn() },
     listing: { findUnique: vi.fn(), findFirst: vi.fn() },
     exchangeRequest: {
       count: vi.fn(),
@@ -21,10 +23,13 @@ const { db } = vi.hoisted(() => ({
       findUnique: vi.fn(),
       findMany: vi.fn(),
       update: vi.fn(),
+      findUniqueOrThrow: vi.fn(),
     },
     exchangeEvent: { create: vi.fn() },
     campusSpot: { findFirst: vi.fn(), count: vi.fn() },
-    $transaction: vi.fn((queries: Promise<unknown>[]) => Promise.all(queries)),
+    contactShare: { deleteMany: vi.fn(), upsert: vi.fn() },
+    profile: { findUnique: vi.fn(), update: vi.fn() },
+    $transaction: vi.fn((queries: Promise<unknown>[], _options?: unknown) => Promise.all(queries)),
   },
 }));
 vi.mock("../src/lib/prisma.js", () => ({ prisma: db }));
@@ -69,6 +74,7 @@ function exchangeRow(overrides: Record<string, unknown> = {}) {
     offeredListing: null,
     requester: { id: ali.userId, displayName: "Ali R." },
     owner: { id: sara.userId, displayName: "Sara K." },
+    contactShares: [],
     ...overrides,
   };
 }
@@ -91,14 +97,19 @@ beforeEach(() => {
   db.exchangeRequest.findMany.mockReset().mockResolvedValue([exchangeRow()]);
   // The update returns the stored row as it would be after the change.
   current = exchangeRow();
-  db.exchangeRequest.update.mockReset().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
-    ...current,
-    ...data,
-    events: [],
-  }));
+  // Like a database: an update changes the stored row; reads return the stored row.
+  db.exchangeRequest.update.mockReset().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+    current = { ...current, ...Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined)) };
+    return { id: current.id };
+  });
   db.exchangeEvent.create.mockReset().mockResolvedValue({});
   db.campusSpot.findFirst.mockReset().mockResolvedValue({ id: SPOT_ID });
   db.campusSpot.count.mockReset().mockResolvedValue(1);
+  db.contactShare.deleteMany.mockReset().mockResolvedValue({ count: 0 });
+  db.contactShare.upsert.mockReset().mockResolvedValue({});
+  db.profile.update.mockReset().mockResolvedValue({});
+  // After a share/remove, the API re-reads the exchange: return what the test set up.
+  db.exchangeRequest.findUniqueOrThrow.mockReset().mockImplementation(async () => ({ ...current, events: [] }));
 });
 
 // Makes the stored exchange look like this before the action.
@@ -247,7 +258,7 @@ describe("performExchangeAction: the CLAUDE.md worked example", () => {
     expect(db.exchangeRequest.update).toHaveBeenCalledWith({
       where: { id: EXCHANGE_ID, status: "pending" }, // only if still pending
       data: { status: "accepted", acceptedAt: new Date("2026-11-09T09:00:00Z") },
-      include: expect.any(Object),
+      select: { id: true },
     });
     expect(db.$transaction).toHaveBeenCalledTimes(1);
     expect(view).toMatchObject({ status: "accepted", viewerCan: { start: true, cancel: true, accept: false } });
@@ -527,5 +538,190 @@ describe("confirmMeeting", () => {
     db.exchangeRequest.update.mockRejectedValueOnce(raceLost());
 
     await expect(confirmMeeting(sara, EXCHANGE_ID, confirmBody)).rejects.toMatchObject({ code: "MEETING_CHANGED" });
+  });
+});
+
+describe("contacts: mutual reveal and the visibility window", () => {
+  const aliShare = {
+    userId: ali.userId,
+    whatsappE164: "+923001112223",
+    instagramHandle: null,
+    shareUniEmail: true,
+    sharedAt: new Date("2026-11-09T08:00:00Z"),
+    updatedAt: new Date("2026-11-09T08:00:00Z"),
+    user: { email: "fa22-bcs-117@cuiatd.edu.pk" },
+  };
+  const saraShare = {
+    ...aliShare,
+    userId: sara.userId,
+    whatsappE164: null,
+    instagramHandle: "sara.k",
+    shareUniEmail: false,
+    user: { email: "fa23-bcs-084@cuiatd.edu.pk" },
+  };
+  const accepted = { status: "accepted", acceptedAt: new Date("2026-11-08T09:00:00Z") };
+
+  it("before the other side shares: I see mine, and only THAT they shared, never what", async () => {
+    stored({ ...accepted, contactShares: [saraShare] });
+
+    const view = await getExchangeRequest(ali, EXCHANGE_ID);
+
+    expect(view.contacts).toEqual({ mine: null, theirs: null, theirsShared: true, visibleUntil: null });
+    expect(JSON.stringify(view)).not.toContain("sara.k"); // not anywhere in the response
+  });
+
+  it("once both shared: each sees the other's contact, with ready-made links (uni email only if chosen)", async () => {
+    stored({ ...accepted, contactShares: [aliShare, saraShare] });
+
+    const sarasView = await getExchangeRequest(sara, EXCHANGE_ID);
+    expect(sarasView.contacts?.theirs).toMatchObject({
+      whatsapp: { display: "+92 300 1112223", url: "https://wa.me/923001112223" },
+      instagram: null,
+      email: { address: "fa22-bcs-117@cuiatd.edu.pk", url: "mailto:fa22-bcs-117@cuiatd.edu.pk" },
+    });
+    const alisView = await getExchangeRequest(ali, EXCHANGE_ID);
+    expect(alisView.contacts?.theirs).toMatchObject({ instagram: { url: "https://instagram.com/sara.k" }, email: null });
+    expect(JSON.stringify(alisView)).not.toContain("fa23-bcs-084"); // Sara didn't share her email
+  });
+
+  it("completed: still visible for 7 days (with the date), then gone; cancelled: never", async () => {
+    vi.useFakeTimers({ now: new Date("2026-11-12T12:00:00Z"), toFake: ["Date"] });
+    const completed = { ...accepted, status: "completed", endedAt: new Date("2026-11-10T12:00:00Z"), contactShares: [aliShare, saraShare] };
+    stored(completed);
+    expect((await getExchangeRequest(ali, EXCHANGE_ID)).contacts).toMatchObject({
+      theirs: { instagram: { handle: "sara.k" } },
+      visibleUntil: "2026-11-17T12:00:00.000Z",
+    });
+
+    vi.setSystemTime(new Date("2026-11-18T12:00:00Z"));
+    expect((await getExchangeRequest(ali, EXCHANGE_ID)).contacts).toMatchObject({ mine: null, theirs: null, theirsShared: false });
+
+    stored({ ...completed, status: "cancelled" });
+    expect((await getExchangeRequest(ali, EXCHANGE_ID)).contacts?.theirs).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it("the list view never carries contacts", async () => {
+    db.exchangeRequest.findMany.mockResolvedValue([exchangeRow({ ...accepted, contactShares: [{ userId: sara.userId }] })]);
+    const page = await listMyExchangeRequests(ali, { page: 1, limit: 20 });
+    expect(page.items[0]).not.toHaveProperty("contacts");
+    expect(page.items[0]!.viewerCan).toMatchObject({ shareContact: true, removeContact: false });
+  });
+});
+
+describe("shareContact / removeContact", () => {
+  const accepted = { status: "accepted", acceptedAt: new Date("2026-11-08T09:00:00Z") };
+
+  it("only after acceptance, only participants", async () => {
+    await expect(shareContact(ali, EXCHANGE_ID, { uniEmail: true })).rejects.toMatchObject({ statusCode: 409 }); // pending
+    stored(accepted);
+    await expect(shareContact(bilal, EXCHANGE_ID, { uniEmail: true })).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  it("saves my whole share (PUT: unsent = not shared) in one transaction that requires the exchange to be open", async () => {
+    stored(accepted);
+
+    await shareContact(ali, EXCHANGE_ID, { whatsapp: "+923001112223" });
+
+    expect(db.exchangeRequest.update.mock.calls[0]![0]).toMatchObject({
+      where: { id: EXCHANGE_ID, status: { in: ["accepted", "in_progress"] } },
+    });
+    expect(db.contactShare.upsert).toHaveBeenCalledWith({
+      where: { exchangeId_userId: { exchangeId: EXCHANGE_ID, userId: ali.userId } },
+      create: { exchangeId: EXCHANGE_ID, userId: ali.userId, whatsappE164: "+923001112223", instagramHandle: null, shareUniEmail: false },
+      update: { whatsappE164: "+923001112223", instagramHandle: null, shareUniEmail: false, sharedAt: expect.any(Date) },
+    });
+    // The timeline records that it happened, never the number.
+    const event = db.exchangeEvent.create.mock.calls[0]![0].data;
+    expect(event).toMatchObject({ type: "contact_shared", actorId: ali.userId });
+    expect(JSON.stringify(event)).not.toContain("300111");
+    expect(db.profile.update).not.toHaveBeenCalled();
+  });
+
+  it("saveToProfile also remembers what I sent on my own profile", async () => {
+    stored(accepted);
+    await shareContact(ali, EXCHANGE_ID, { instagram: "ali.r", saveToProfile: true });
+    expect(db.profile.update).toHaveBeenCalledWith({
+      where: { id: ali.userId },
+      data: { whatsappE164: undefined, instagramHandle: "ali.r" },
+      select: { id: true },
+    });
+  });
+
+  it("cancelled at the same moment: the share is refused (409), never left on an ended exchange", async () => {
+    db.exchangeRequest.findUnique
+      .mockResolvedValueOnce({ ...exchangeRow(accepted), events: [] })
+      .mockResolvedValueOnce({ ...exchangeRow({ status: "cancelled", acceptedAt: new Date(), endedAt: new Date() }), events: [] });
+    db.exchangeRequest.update.mockRejectedValueOnce(raceLost());
+
+    await expect(shareContact(ali, EXCHANGE_ID, { uniEmail: true })).rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  it("stop sharing deletes only my share; nothing shared = nothing to do", async () => {
+    const share = {
+      userId: ali.userId,
+      whatsappE164: null,
+      instagramHandle: "ali.r",
+      shareUniEmail: false,
+      sharedAt: new Date("2026-11-09T08:00:00Z"),
+      updatedAt: new Date("2026-11-09T08:00:00Z"),
+      user: { email: "fa22-bcs-117@cuiatd.edu.pk" },
+    };
+    stored({ ...accepted, contactShares: [share] });
+    await removeContact(ali, EXCHANGE_ID);
+    expect(db.contactShare.deleteMany).toHaveBeenCalledWith({ where: { exchangeId: EXCHANGE_ID, userId: ali.userId } });
+    expect(db.exchangeEvent.create.mock.calls[0]![0].data).toMatchObject({ type: "contact_removed" });
+
+    db.contactShare.deleteMany.mockClear();
+    stored(accepted);
+    await removeContact(sara, EXCHANGE_ID);
+    expect(db.contactShare.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("locks the exchange row FIRST in every change (lock order prevents deadlocks)", async () => {
+    // Prisma queries are lazy: the transaction runs them in ARRAY order. Tag each fake
+    // query so we can read that order back from what $transaction received.
+    type FakeQuery = (...args: unknown[]) => unknown;
+    const tag = (fn: ReturnType<typeof vi.fn>, name: string) => {
+      const impl = fn.getMockImplementation() as FakeQuery;
+      fn.mockImplementation((...args: unknown[]) => Object.assign(Promise.resolve(impl(...args)), { tag: name }));
+    };
+    tag(db.exchangeRequest.update, "lock exchange");
+    tag(db.exchangeEvent.create, "event");
+    tag(db.contactShare.deleteMany, "delete shares");
+    tag(db.contactShare.upsert, "save share");
+    tag(db.exchangeRequest.findUniqueOrThrow, "read back");
+    const order = (call: number) => (db.$transaction.mock.calls[call]![0] as unknown as { tag: string }[]).map((q) => q.tag);
+
+    stored({ status: "accepted", acceptedAt: new Date() });
+    await performExchangeAction(sara, EXCHANGE_ID, "cancel");
+    expect(order(0)).toEqual(["lock exchange", "event", "delete shares", "read back"]);
+
+    stored({ status: "accepted", acceptedAt: new Date() });
+    await shareContact(ali, EXCHANGE_ID, { uniEmail: true });
+    expect(order(1)).toEqual(["lock exchange", "event", "save share", "read back"]);
+    expect(db.$transaction.mock.calls[1]![1]).toEqual({ maxWait: 5_000, timeout: 15_000 });
+  });
+
+  it("cancelling an exchange deletes both shares in the same transaction", async () => {
+    stored(accepted);
+    await performExchangeAction(sara, EXCHANGE_ID, "cancel");
+    expect(db.contactShare.deleteMany).toHaveBeenCalledWith({ where: { exchangeId: EXCHANGE_ID } });
+    expect(db.$transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it("purge deletes shares of cancelled/rejected exchanges and of ones completed over 7 days ago", async () => {
+    db.contactShare.deleteMany.mockResolvedValue({ count: 3 });
+    expect(await purgeExpiredContactShares(new Date("2026-11-20T00:00:00Z"))).toBe(3);
+    expect(db.contactShare.deleteMany).toHaveBeenCalledWith({
+      where: {
+        exchange: {
+          OR: [
+            { status: { in: ["cancelled", "rejected"] } },
+            { status: "completed", endedAt: { lt: new Date("2026-11-13T00:00:00Z") } },
+          ],
+        },
+      },
+    });
   });
 });

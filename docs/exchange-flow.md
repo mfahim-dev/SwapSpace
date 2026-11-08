@@ -78,7 +78,7 @@ Constraints: requester ≠ owner (can't request your own listing); listing must 
 
 **`campus_spots`**: `name` ("Library entrance"), `description`, `is_active`, `sort_order`. Seeded with a few real public places on campus that the user confirms (not invented).
 
-**`contact_shares`**: one row per (exchange, user); `whatsapp_e164`, `instagram_handle`, `share_uni_email` (the address itself comes from the profile), `shared_at`. Private profile fields `whatsapp_e164` / `instagram_handle` on `profiles` only prefill.
+**`contact_shares`**: one row per (exchange, user); `whatsapp_e164`, `instagram_handle`, `share_uni_email` (the address itself comes from the profile), `shared_at`, `updated_at`. Routes: `PUT` / `DELETE …/:id/contact`. Private profile fields `whatsapp_e164` / `instagram_handle` on `profiles` only prefill.
 
 Every status change + its `exchange_events` row (+ notification later) happens in **one transaction** (architecture rule 6).
 
@@ -158,6 +158,15 @@ Worked example (from CLAUDE.md): Ali requests Sara's SQL help → `pending`. Ali
 - A confirmed meeting is **not required** to mark the exchange started (online sessions are arranged outside the app).
 - Timeline events `meeting_proposed` / `meeting_confirmed` (status unchanged).
 - **Campus spots:** `GET /campus-spots` (signed in) lists active spots in display order. Managed with `npm run spots` (add / list / hide / show) until the admin screens (M6). None are seeded (answer 2).
+
+**Contact sharing (M4f)** (details marked *(default)* chosen by Claude on 2026-11-08):
+- Each participant may share **WhatsApp**, **Instagram** and/or their **university email** for this exchange (`PUT …/:id/contact`, at least one), while the exchange is **accepted or in progress** *(default: also in progress, e.g. to arrange a loan's return)*. Sending again replaces my share; `DELETE …/:id/contact` stops sharing *(default; user control)*.
+- **Mutual reveal:** I see the other person's contact only when **both** have shared. Before that I only learn *that* they shared (`theirsShared`), so the screen can say "Sara shared a contact. Share yours to see it."
+- **Visible** while accepted/in progress, and for **7 days after completion** (`visibleUntil`). **Cancelling deletes both shares at once** (real deletion, not just hidden). Completed exchanges' shares are deleted after the 7 days by `npm run contacts:purge` *(default; until a scheduled job exists the API already hides them)*.
+- Formats: WhatsApp = Pakistani mobile (`0312 3456789`, `+92 312 3456789`, `0092…`) stored as E.164 `+923123456789`; Instagram = 1–30 letters/digits/`.`/`_`, leading `@` removed, stored lowercase, no leading/trailing or double `.`. The API returns ready-made links (`https://wa.me/923123456789`, `https://instagram.com/<handle>`, `mailto:`), so clients build no URLs.
+- Saved WhatsApp/Instagram on the profile are private and **only prefill** the form (`GET/PATCH /me`); `saveToProfile: true` on a share also saves them.
+- Timeline events `contact_shared` / `contact_removed` record **that** it happened, never the number or handle.
+- Not visible to anyone else, including staff (a misuse report in M6 describes the problem; moderators don't browse contacts).
 
 ---
 

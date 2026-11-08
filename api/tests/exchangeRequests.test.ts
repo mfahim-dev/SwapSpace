@@ -7,6 +7,8 @@ import {
   confirmMeeting,
   performExchangeAction,
   proposeMeeting,
+  removeContact,
+  shareContact,
   type ExchangeRequestView,
 } from "../src/services/exchange.service.js";
 import { AppError } from "../src/utils/AppError.js";
@@ -19,6 +21,8 @@ vi.mock("../src/services/exchange.service.js", () => ({
   performExchangeAction: vi.fn(),
   proposeMeeting: vi.fn(),
   confirmMeeting: vi.fn(),
+  shareContact: vi.fn(),
+  removeContact: vi.fn(),
 }));
 const mocks = {
   create: vi.mocked(createExchangeRequest),
@@ -27,6 +31,8 @@ const mocks = {
   act: vi.mocked(performExchangeAction),
   propose: vi.mocked(proposeMeeting),
   confirm: vi.mocked(confirmMeeting),
+  share: vi.mocked(shareContact),
+  unshare: vi.mocked(removeContact),
 };
 
 let auth: Awaited<ReturnType<typeof createTestAuth>>;
@@ -55,6 +61,8 @@ describe("exchange request routes", () => {
     ["put", `/api/v1/exchange-requests/${EXCHANGE_ID}/meeting`],
     ["post", `/api/v1/exchange-requests/${EXCHANGE_ID}/meeting/confirm`],
     ["get", "/api/v1/campus-spots"],
+    ["put", `/api/v1/exchange-requests/${EXCHANGE_ID}/contact`],
+    ["delete", `/api/v1/exchange-requests/${EXCHANGE_ID}/contact`],
   ] as const)("%s %s needs a signed-in user (401)", async (method, path) => {
     const res = await request(auth.app)[method](path);
     expect(res.status).toBe(401);
@@ -198,5 +206,27 @@ describe("exchange request routes", () => {
     const ok = await request(auth.app).post(path).set("Authorization", await auth.bearer()).send({ proposedAt: "2026-11-09T08:00:00.000Z" });
     expect(ok.status).toBe(200);
     expect(mocks.confirm).toHaveBeenCalledWith(saraUser, EXCHANGE_ID, { proposedAt: "2026-11-09T08:00:00.000Z" });
+  });
+
+  it("PUT /:id/contact normalises the contact and passes it on for the token's user", async () => {
+    mocks.share.mockResolvedValue(view);
+    const path = `/api/v1/exchange-requests/${EXCHANGE_ID}/contact`;
+
+    const ok = await request(auth.app).put(path).set("Authorization", await auth.bearer()).send({ whatsapp: "0312 3456789", uniEmail: true });
+    expect(ok.status).toBe(200);
+    expect(mocks.share).toHaveBeenCalledWith(saraUser, EXCHANGE_ID, { whatsapp: "+923123456789", uniEmail: true });
+
+    for (const bad of [{}, { whatsapp: "051 1234567" }, { instagram: "sa..ra" }, { uniEmail: true, userId: SARA_ID }]) {
+      const res = await request(auth.app).put(path).set("Authorization", await auth.bearer()).send(bad);
+      expect(res.status).toBe(400);
+    }
+    expect(mocks.share).toHaveBeenCalledTimes(1);
+  });
+
+  it("DELETE /:id/contact stops sharing", async () => {
+    mocks.unshare.mockResolvedValue(view);
+    const res = await request(auth.app).delete(`/api/v1/exchange-requests/${EXCHANGE_ID}/contact`).set("Authorization", await auth.bearer());
+    expect(res.status).toBe(200);
+    expect(mocks.unshare).toHaveBeenCalledWith(saraUser, EXCHANGE_ID);
   });
 });

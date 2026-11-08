@@ -1,5 +1,6 @@
 import { Router, type RequestHandler } from "express";
 import {
+  deleteContact,
   getExchangeRequestById,
   getExchangeRequests,
   postAccept,
@@ -8,6 +9,7 @@ import {
   postReject,
   postStatus,
   postWithdraw,
+  putContact,
   putMeeting,
 } from "../controllers/exchangeRequests.controller.js";
 
@@ -25,5 +27,7 @@ export function createExchangeRequestsRouter(requireAuth: RequestHandler) {
   router.post("/:id/status", postStatus); // either: in_progress / completed / cancelled
   router.put("/:id/meeting", putMeeting); // either, while accepted: propose or replace the plan
   router.post("/:id/meeting/confirm", postConfirmMeeting); // the other side agrees
+  router.put("/:id/contact", putContact); // either, after acceptance: share my contact
+  router.delete("/:id/contact", deleteContact); // stop sharing
   return router;
 }
