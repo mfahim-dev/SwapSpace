@@ -81,6 +81,7 @@ tests/             API tests
 | `GET /api/v1/listings/:id` | Signed in. `200` listing with `viewerCan { edit, archive }`. Archived listings only for the owner (and moderators); others, missing and malformed ids get `404 NOT_FOUND` |
 | `PATCH /api/v1/listings/:id` | Owner only, active only. Partial body; `type` can't change. Rules checked on the merged listing. `400` / `403 FORBIDDEN` / `404` / `409 LISTING_ARCHIVED` |
 | `POST /api/v1/listings/:id/archive` | Owner only. `200` archived listing; `409 LISTING_ARCHIVED` if already archived |
+| `GET /api/v1/me/listings` | Signed in. `?status=active\|archived&page=1&limit=20` (max 50). `200 { items, page, limit, total, totalPages }`, newest first. `400` for bad paging values |
 | `GET /api/v1/me` | Signed in. `200` own profile (created on first call). `401 UNAUTHENTICATED` / `INVALID_TOKEN` / `TOKEN_EXPIRED`, `403 EMAIL_DOMAIN_NOT_ALLOWED` |
 | `PATCH /api/v1/me` | Signed in. Body `{ displayName?, bio? }` (at least one). `200` updated profile. `400 VALIDATION_ERROR` with `details.issues[]` for invalid or unknown fields (e.g. `role`) |
 

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CreateListingInput } from "../src/schemas/listing.schema.js";
 import type { SignedInUser } from "../src/lib/auth/types.js";
-import { archiveListing, createListing, getListing, updateListing } from "../src/services/listing.service.js";
+import { archiveListing, createListing, getListing, listMyListings, updateListing } from "../src/services/listing.service.js";
 import { AppError } from "../src/utils/AppError.js";
 
 // Fake Prisma client: only the methods the service uses.
@@ -9,7 +9,9 @@ const { db } = vi.hoisted(() => ({
   db: {
     profile: { findUnique: vi.fn() },
     category: { findFirst: vi.fn() },
-    listing: { create: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+    listing: { create: vi.fn(), findUnique: vi.fn(), update: vi.fn(), findMany: vi.fn(), count: vi.fn() },
+    // Array form of $transaction: run the queries, return their results in order.
+    $transaction: vi.fn((queries: Promise<unknown>[]) => Promise.all(queries)),
   },
 }));
 vi.mock("../src/lib/prisma.js", () => ({ prisma: db }));
@@ -345,5 +347,35 @@ describe("archiveListing", () => {
     db.listing.update.mockRejectedValue(new Error("connection lost"));
 
     await expect(archiveListing(sara, LISTING_ID)).rejects.toThrow("connection lost");
+  });
+});
+
+describe("listMyListings", () => {
+  it("asks only for the caller's listings, newest first with a stable tie-breaker, one page", async () => {
+    db.listing.findMany.mockResolvedValue([rowFor()]);
+    db.listing.count.mockResolvedValue(41);
+
+    const page = await listMyListings(sara, { page: 3, limit: 20 });
+
+    expect(db.listing.findMany).toHaveBeenCalledWith({
+      where: { ownerId: sara.userId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: 40,
+      take: 20,
+      include: expect.any(Object),
+    });
+    expect(db.listing.count).toHaveBeenCalledWith({ where: { ownerId: sara.userId } });
+    expect(page).toMatchObject({ page: 3, limit: 20, total: 41, totalPages: 3 });
+    expect(page.items[0]!.viewerCan).toEqual({ edit: true, archive: true });
+  });
+
+  it("filters by status when asked", async () => {
+    db.listing.findMany.mockResolvedValue([]);
+    db.listing.count.mockResolvedValue(0);
+
+    const page = await listMyListings(sara, { status: "archived", page: 1, limit: 20 });
+
+    expect(db.listing.findMany.mock.calls[0]![0].where).toEqual({ ownerId: sara.userId, status: "archived" });
+    expect(page).toEqual({ items: [], page: 1, limit: 20, total: 0, totalPages: 1 });
   });
 });

@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { Availability, ExchangeMode, ItemCondition, ListingType } from "../generated/prisma/enums.js";
+import { Availability, ExchangeMode, ItemCondition, ListingStatus, ListingType } from "../generated/prisma/enums.js";
 import { LISTING_LIMITS, listingRuleIssues } from "../services/listingRules.js";
+import { paginationFields } from "./pagination.js";
 import { collapseWhitespace, CONTROL_CHARS, normaliseLineEndings } from "./text.js";
 
 const { titleMin, titleMax, descriptionMin, descriptionMax } = LISTING_LIMITS;
@@ -104,3 +105,12 @@ export const updateListingSchema = z
   });
 
 export type UpdateListingInput = z.output<typeof updateListingSchema>;
+
+// GET /api/v1/me/listings?status=active&page=1&limit=20
+// z.object (not strict): unknown query parameters (e.g. a cache-buster) are ignored.
+export const myListingsQuerySchema = z.object({
+  status: z.enum(ListingStatus, { error: "status must be active or archived" }).optional(),
+  ...paginationFields,
+});
+
+export type MyListingsQuery = z.output<typeof myListingsQuerySchema>;
