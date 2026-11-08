@@ -1,5 +1,6 @@
 import { Router, type RequestHandler } from "express";
 import { createAuthRouter } from "./auth.routes.js";
+import { createCampusSpotsRouter } from "./campusSpots.routes.js";
 import { createCategoriesRouter } from "./categories.routes.js";
 import { createExchangeRequestsRouter } from "./exchangeRequests.routes.js";
 import { createListingOptionsRouter } from "./listingOptions.routes.js";
@@ -22,6 +23,7 @@ export function createApiV1Router({ requireAuth, allowedEmailDomains }: ApiV1Dep
   router.use("/listings", createListingsRouter(requireAuth)); // signed in
   router.use("/needs", createNeedsRouter(requireAuth)); // signed in
   router.use("/exchange-requests", createExchangeRequestsRouter(requireAuth)); // participants only
+  router.use("/campus-spots", createCampusSpotsRouter(requireAuth)); // signed in
   router.use("/me", createMeRouter(requireAuth));
   return router;
 }

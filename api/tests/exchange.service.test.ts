@@ -1,11 +1,13 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SignedInUser } from "../src/lib/auth/types.js";
 import type { CreateExchangeRequestInput } from "../src/schemas/exchange.schema.js";
 import {
   createExchangeRequest,
   getExchangeRequest,
   listMyExchangeRequests,
+  confirmMeeting,
   performExchangeAction,
+  proposeMeeting,
 } from "../src/services/exchange.service.js";
 
 const { db } = vi.hoisted(() => ({
@@ -21,6 +23,7 @@ const { db } = vi.hoisted(() => ({
       update: vi.fn(),
     },
     exchangeEvent: { create: vi.fn() },
+    campusSpot: { findFirst: vi.fn(), count: vi.fn() },
     $transaction: vi.fn((queries: Promise<unknown>[]) => Promise.all(queries)),
   },
 }));
@@ -34,6 +37,7 @@ const admin: SignedInUser = { userId: "9d8c7b6a-5f4e-4d3c-8b2a-0f1e2d3c4b5a", em
 const LISTING_ID = "3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b";
 const ALIS_LISTING_ID = "8e7d6c5b-4a39-4281-9f0e-1d2c3b4a5968";
 const EXCHANGE_ID = "6b5a4c3d-2e1f-4a0b-9c8d-7e6f5a4b3c2d";
+const SPOT_ID = "2b3c4d5e-6f70-4812-9a3b-4c5d6e7f8091";
 
 const listing = (overrides: Record<string, unknown> = {}) => ({
   id: LISTING_ID,
@@ -85,18 +89,23 @@ beforeEach(() => {
   db.exchangeRequest.create.mockReset().mockResolvedValue(exchangeRow());
   db.exchangeRequest.findUnique.mockReset().mockResolvedValue({ ...exchangeRow(), events: [] });
   db.exchangeRequest.findMany.mockReset().mockResolvedValue([exchangeRow()]);
-  // The update returns the row as it would be after the change.
+  // The update returns the stored row as it would be after the change.
+  current = exchangeRow();
   db.exchangeRequest.update.mockReset().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
-    ...exchangeRow(),
+    ...current,
     ...data,
     events: [],
   }));
   db.exchangeEvent.create.mockReset().mockResolvedValue({});
+  db.campusSpot.findFirst.mockReset().mockResolvedValue({ id: SPOT_ID });
+  db.campusSpot.count.mockReset().mockResolvedValue(1);
 });
 
 // Makes the stored exchange look like this before the action.
+let current = exchangeRow();
 function stored(overrides: Record<string, unknown>) {
-  db.exchangeRequest.findUnique.mockResolvedValue({ ...exchangeRow(overrides), events: [] });
+  current = exchangeRow(overrides);
+  db.exchangeRequest.findUnique.mockResolvedValue({ ...current, events: [] });
 }
 const raceLost = () => Object.assign(new Error("Record not found"), { code: "P2025" });
 
@@ -268,7 +277,7 @@ describe("performExchangeAction: who and when", () => {
     const view = await performExchangeAction(ali, EXCHANGE_ID, "withdraw");
     expect(db.exchangeEvent.create.mock.calls[0]![0].data).toMatchObject({ type: "withdrawn", toStatus: "cancelled" });
     expect(db.exchangeRequest.update.mock.calls[0]![0].data).toMatchObject({ status: "cancelled", endedAt: expect.any(Date) });
-    expect(view.viewerCan).toEqual({ accept: false, reject: false, withdraw: false, cancel: false, start: false, confirm: false });
+    expect(Object.values(view.viewerCan).some(Boolean)).toBe(false); // finished: nothing possible
   });
 
   it("points a requester who tries to cancel a pending request to withdraw", async () => {
@@ -399,5 +408,124 @@ describe("performExchangeAction: other races", () => {
   it("doesn't hide unexpected database errors as 409", async () => {
     db.exchangeRequest.update.mockRejectedValueOnce(new Error("connection lost"));
     await expect(performExchangeAction(sara, EXCHANGE_ID, "accept")).rejects.toThrow("connection lost");
+  });
+});
+
+describe("proposeMeeting", () => {
+  const accepted = { status: "accepted", acceptedAt: new Date("2026-11-08T09:00:00Z") };
+  const inPerson = { format: "in_person" as const, spotId: SPOT_ID, startsAt: "2026-11-20T14:30:00+05:00" };
+
+  it("either side proposes while accepted: plan saved (unconfirmed) with an event, in one transaction", async () => {
+    stored(accepted);
+
+    const view = await proposeMeeting(ali, EXCHANGE_ID, inPerson);
+
+    expect(db.exchangeEvent.create).toHaveBeenCalledWith({
+      data: { exchangeId: EXCHANGE_ID, actorId: ali.userId, type: "meeting_proposed", fromStatus: "accepted", toStatus: "accepted" },
+    });
+    expect(db.exchangeRequest.update.mock.calls[0]![0]).toMatchObject({
+      where: { id: EXCHANGE_ID, status: "accepted" },
+      data: {
+        meetingFormat: "in_person",
+        meetingSpotId: SPOT_ID,
+        meetingAt: new Date("2026-11-20T09:30:00Z"),
+        meetingProposedById: ali.userId,
+        meetingProposedAt: expect.any(Date),
+        meetingConfirmedAt: null, // a new plan must be agreed again
+      },
+    });
+    expect(view.meeting).toMatchObject({ format: "in_person", proposedBy: "requester", confirmedAt: null });
+  });
+
+  it("only while accepted (409), only participants (404)", async () => {
+    await expect(proposeMeeting(ali, EXCHANGE_ID, inPerson)).rejects.toMatchObject({ statusCode: 409, code: "INVALID_TRANSITION" });
+    stored(accepted);
+    await expect(proposeMeeting(bilal, EXCHANGE_ID, inPerson)).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  it("needs an active spot, and says so plainly when there are none yet", async () => {
+    stored(accepted);
+    db.campusSpot.findFirst.mockResolvedValue(null);
+    await expect(proposeMeeting(ali, EXCHANGE_ID, inPerson)).rejects.toMatchObject({
+      details: { issues: [{ field: "spotId", message: "Choose one of the campus meeting places" }] },
+    });
+
+    db.campusSpot.count.mockResolvedValue(0);
+    await expect(proposeMeeting(ali, EXCHANGE_ID, inPerson)).rejects.toMatchObject({
+      details: { issues: [{ field: "spotId", message: "There are no campus meeting places yet; choose online for now" }] },
+    });
+  });
+
+  it("online needs no spot; a loan's handover must be before the return date", async () => {
+    stored(accepted); // a loan due 2026-12-01
+    await proposeMeeting(sara, EXCHANGE_ID, { format: "online_arranged" });
+    expect(db.exchangeRequest.update.mock.calls[0]![0].data).toMatchObject({ meetingSpotId: null, meetingAt: null });
+
+    await expect(
+      proposeMeeting(sara, EXCHANGE_ID, { ...inPerson, startsAt: "2026-12-01T10:00:00+05:00" }),
+    ).rejects.toMatchObject({ details: { issues: [{ field: "startsAt", message: "Meet before the return date (2026-12-01)" }] } });
+  });
+});
+
+describe("confirmMeeting", () => {
+  const proposedAt = new Date("2026-11-09T08:00:00Z");
+  const proposedByAli = {
+    status: "accepted",
+    acceptedAt: new Date("2026-11-08T09:00:00Z"),
+    meetingFormat: "in_person",
+    meetingSpotId: SPOT_ID,
+    meetingSpot: { id: SPOT_ID, name: "Library entrance", description: null },
+    meetingAt: new Date("2026-11-20T09:30:00Z"),
+    meetingProposedById: ali.userId,
+    meetingProposedAt: proposedAt,
+    meetingConfirmedAt: null,
+  };
+  const confirmBody = { proposedAt: proposedAt.toISOString() };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date("2026-11-10T08:00:00Z"), toFake: ["Date"] });
+    stored(proposedByAli);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("the other side confirms exactly the plan they saw", async () => {
+    const view = await confirmMeeting(sara, EXCHANGE_ID, confirmBody);
+
+    expect(db.exchangeEvent.create.mock.calls[0]![0].data).toMatchObject({ type: "meeting_confirmed", actorId: sara.userId });
+    expect(db.exchangeRequest.update.mock.calls[0]![0]).toMatchObject({
+      where: { id: EXCHANGE_ID, status: "accepted", meetingProposedAt: proposedAt, meetingConfirmedAt: null },
+      data: { meetingConfirmedAt: expect.any(Date) },
+    });
+    expect(view.meeting).toMatchObject({ spot: { name: "Library entrance" }, confirmedAt: expect.any(String) });
+  });
+
+  it("the proposer can't confirm their own plan (403)", async () => {
+    await expect(confirmMeeting(ali, EXCHANGE_ID, confirmBody)).rejects.toMatchObject({ statusCode: 403 });
+  });
+
+  it("409 MEETING_CHANGED when the plan was replaced after the person looked at it", async () => {
+    await expect(confirmMeeting(sara, EXCHANGE_ID, { proposedAt: "2026-11-09T07:00:00.000Z" })).rejects.toMatchObject({
+      statusCode: 409,
+      code: "MEETING_CHANGED",
+      details: { proposedAt: proposedAt.toISOString() },
+    });
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("409 when there's nothing to confirm, or the time has passed", async () => {
+    stored({ ...proposedByAli, meetingConfirmedAt: new Date("2026-11-09T09:00:00Z") });
+    await expect(confirmMeeting(sara, EXCHANGE_ID, confirmBody)).rejects.toMatchObject({ code: "NO_MEETING_TO_CONFIRM" });
+
+    stored({ ...proposedByAli, meetingAt: new Date("2026-11-10T07:45:00Z") });
+    await expect(confirmMeeting(sara, EXCHANGE_ID, confirmBody)).rejects.toMatchObject({ code: "MEETING_IN_PAST" });
+  });
+
+  it("re-proposed at the same moment: the fresh row says MEETING_CHANGED", async () => {
+    db.exchangeRequest.findUnique
+      .mockResolvedValueOnce({ ...exchangeRow(proposedByAli), events: [] })
+      .mockResolvedValueOnce({ ...exchangeRow({ ...proposedByAli, meetingProposedAt: new Date("2026-11-10T07:59:00Z") }), events: [] });
+    db.exchangeRequest.update.mockRejectedValueOnce(raceLost());
+
+    await expect(confirmMeeting(sara, EXCHANGE_ID, confirmBody)).rejects.toMatchObject({ code: "MEETING_CHANGED" });
   });
 });

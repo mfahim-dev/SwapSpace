@@ -93,7 +93,7 @@ Every status change + its `exchange_events` row (+ notification later) happens i
 | `GET /api/v1/exchange-requests/:id` | one request + events + meeting plan + contacts (if revealed) | participants |
 | `POST …/:id/accept` · `…/reject` | owner decides | owner |
 | `POST …/:id/withdraw` | withdraw while pending | requester |
-| `PATCH …/:id/meeting` | propose/confirm spot, time, format | participants, while accepted |
+| `PUT …/:id/meeting` · `POST …/:id/meeting/confirm` | propose (or counter-propose) spot, time, format · the other side confirms | participants, while accepted |
 | `PUT …/:id/contact` | share (or update) my contact for this exchange | participants, after accept |
 | `POST …/:id/status` | `in_progress` (handed over / session done), confirm completion, cancel | participants (valid transitions only, else 409) |
 | `GET /api/v1/campus-spots` | meeting places | signed in |
@@ -149,6 +149,16 @@ Worked example (from CLAUDE.md): Ali requests Sara's SQL help → `pending`. Ali
 - Every change writes an `exchange_events` row in the **same transaction**, and updates repeat the expected status in the UPDATE's WHERE (two clicks: one wins, the other gets 409).
 - Only the two participants can see an exchange (others, including staff, get 404 until M6 adds audited moderator access).
 
+**Meeting plan (M4d)** (details marked *(default)* were chosen by Claude on 2026-11-08; change them freely):
+- Planned only while the exchange is **accepted**. Either participant **proposes** (`PUT …/:id/meeting`); a new proposal from either side replaces the old one (a counter-proposal) and needs confirming again. The **other** participant **confirms** (`POST …/:id/meeting/confirm`); the proposer can't confirm their own plan (403).
+- Confirm sends the `proposedAt` of the plan the person saw. If the plan changed since (the other side re-proposed), it's **409 `MEETING_CHANGED`**, so nobody confirms a plan they never saw.
+- **In person:** an active campus spot + a start time. **Online, arranged between you:** no spot, no link; the time is optional *(default)* because students often settle it on WhatsApp.
+- Times: in the future, at most **60 days** ahead *(default)*, on a **quarter hour** *(default, matches the picker)*; in-person meetings start between **08:00 and 20:45 campus time** *(default, safety: campus spots in daylight/open hours, matching the availability grid's 8–21)*. Lend: the meeting must be **before the return date**.
+- Confirming a plan whose time has already passed: 409 `MEETING_IN_PAST` (propose a new time).
+- A confirmed meeting is **not required** to mark the exchange started (online sessions are arranged outside the app).
+- Timeline events `meeting_proposed` / `meeting_confirmed` (status unchanged).
+- **Campus spots:** `GET /campus-spots` (signed in) lists active spots in display order. Managed with `npm run spots` (add / list / hide / show) until the admin screens (M6). None are seeded (answer 2).
+
 ---
 
 ## 9. Slices
@@ -160,7 +170,7 @@ Worked example (from CLAUDE.md): Ali requests Sara's SQL help → `pending`. Ali
 | M4a | API: `exchange_requests` + `exchange_events` tables; propose, list mine (sent/received), view one |
 | M4b | API: accept / reject / withdraw / cancel / started / confirm completion; archive cancels pending |
 | M4c | Web: "Request exchange" form on the listing page, **Exchanges** page (Received / Sent), exchange page (timeline, actions) |
-| M4d | API: `campus_spots` + admin script + `GET /campus-spots`; meeting plan (`PATCH …/meeting`, propose/confirm) |
+| M4d | API: `campus_spots` + admin script + `GET /campus-spots`; meeting plan (`PUT …/meeting` propose, `POST …/meeting/confirm`) |
 | M4e | Web: our accessible `DateTimePicker` + meeting card |
 | M4f | API: contact shares (WhatsApp / Instagram / uni email), mutual reveal, 7-day window, profile prefill |
 | M4g | Web: contact card, safety notice, WhatsApp button |

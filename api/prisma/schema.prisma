@@ -40,6 +40,7 @@ model Profile {
   sentRequests     ExchangeRequest[] @relation("ExchangeRequester")
   receivedRequests ExchangeRequest[] @relation("ExchangeOwner")
   exchangeEvents   ExchangeEvent[]
+  proposedMeetings ExchangeRequest[] @relation("MeetingProposer")
 
   @@map("profiles")
 }
@@ -223,6 +224,17 @@ model ExchangeRequest {
   acceptedAt           DateTime?       @map("accepted_at") @db.Timestamptz
   requesterConfirmedAt DateTime?       @map("requester_confirmed_at") @db.Timestamptz
   ownerConfirmedAt     DateTime?       @map("owner_confirmed_at") @db.Timestamptz
+  // Meeting plan (M4d). Either side proposes, the other confirms; a new proposal replaces
+  // the old one. All four proposal columns are set together or not at all (CHECK).
+  meetingFormat        MeetingFormat?  @map("meeting_format")
+  meetingSpotId        String?         @map("meeting_spot_id") @db.Uuid
+  meetingSpot          CampusSpot?     @relation(fields: [meetingSpotId], references: [id], onDelete: Restrict)
+  meetingAt            DateTime?       @map("meeting_at") @db.Timestamptz
+  meetingProposedById  String?         @map("meeting_proposed_by_id") @db.Uuid
+  meetingProposedBy    Profile?        @relation("MeetingProposer", fields: [meetingProposedById], references: [id], onDelete: Restrict)
+  // Identifies the proposal: confirm must name it, so nobody confirms a plan they never saw.
+  meetingProposedAt    DateTime?       @map("meeting_proposed_at") @db.Timestamptz
+  meetingConfirmedAt   DateTime?       @map("meeting_confirmed_at") @db.Timestamptz
   // When it reached rejected / cancelled / completed (contacts disappear 7 days after completion).
   endedAt              DateTime?       @map("ended_at") @db.Timestamptz
   createdAt            DateTime        @default(now()) @map("created_at") @db.Timestamptz
@@ -247,6 +259,8 @@ enum ExchangeEventType {
   confirmed // one side confirmed completion (status may stay in_progress)
   completed
   listing_archived // the owner archived the listing, which cancelled this pending request
+  meeting_proposed // a meeting plan was proposed (or replaced); status unchanged
+  meeting_confirmed // the other side confirmed it; status unchanged
 }
 
 model ExchangeEvent {
@@ -262,4 +276,26 @@ model ExchangeEvent {
 
   @@index([exchangeId, createdAt])
   @@map("exchange_events")
+}
+
+// In person at a campus spot, or online "arranged between you" (no link is stored, E7).
+enum MeetingFormat {
+  in_person
+  online_arranged
+}
+
+// Safe public places on campus where students meet (library entrance, cafeteria...).
+// Admin-managed: real places only, never invented; hidden with isActive = false, never
+// deleted (exchanges point to them). None are seeded: added with `npm run spots`.
+model CampusSpot {
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String            @unique @db.VarChar(60)
+  description String?           @db.VarChar(200)
+  isActive    Boolean           @default(true) @map("is_active")
+  sortOrder   Int               @default(0) @map("sort_order") @db.SmallInt
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+  meetings    ExchangeRequest[]
+
+  @@map("campus_spots")
 }

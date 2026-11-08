@@ -2,8 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   actionBlock,
   addDays,
+  campusClock,
   campusToday,
   confirmOutcome,
+  meetingBeforeReturnIssue,
+  meetingBlock,
+  meetingRuleIssues,
   requestRuleIssues,
   viewerCanFor,
   type ExchangeState,
@@ -27,6 +31,8 @@ describe("the state machine (who may do what, when)", () => {
       cancel: false,
       start: false,
       confirm: false,
+      proposeMeeting: false,
+      confirmMeeting: false,
     });
     expect(viewerCanFor(state(), "requester")).toEqual({
       accept: false,
@@ -35,6 +41,8 @@ describe("the state machine (who may do what, when)", () => {
       cancel: false,
       start: false,
       confirm: false,
+      proposeMeeting: false,
+      confirmMeeting: false,
     });
   });
 
@@ -111,5 +119,70 @@ describe("requestRuleIssues", () => {
     expect(requestRuleIssues({ mode: "lend", returnDueOn: addDays("2026-11-08", 120) }, now)).toEqual([]);
     expect(fields(requestRuleIssues({ mode: "lend", returnDueOn: addDays("2026-11-08", 121) }, now))).toEqual(["returnDueOn"]);
     expect(fields(requestRuleIssues({ mode: "give_away", returnDueOn: "2026-11-20" }, now))).toEqual(["returnDueOn"]);
+  });
+});
+
+describe("meeting plan rules", () => {
+  const accepted = state({ status: "accepted" });
+
+  it("lets either side propose, but only while accepted", () => {
+    expect(meetingBlock(accepted, "requester", "proposeMeeting")).toBeNull();
+    expect(meetingBlock(accepted, "owner", "proposeMeeting")).toBeNull();
+    for (const status of ["pending", "in_progress", "completed", "rejected", "cancelled"] as const) {
+      expect(meetingBlock(state({ status }), "owner", "proposeMeeting")).toBe("wrong_status");
+    }
+  });
+
+  it("lets only the OTHER side confirm an unconfirmed proposal", () => {
+    const proposedBySara = state({ status: "accepted", meeting: { proposedBy: "owner", confirmed: false } });
+    expect(meetingBlock(proposedBySara, "owner", "confirmMeeting")).toBe("own_proposal");
+    expect(meetingBlock(proposedBySara, "requester", "confirmMeeting")).toBeNull();
+    expect(meetingBlock(accepted, "requester", "confirmMeeting")).toBe("nothing_to_confirm");
+    expect(meetingBlock({ ...proposedBySara, meeting: { proposedBy: "owner", confirmed: true } }, "requester", "confirmMeeting")).toBe(
+      "nothing_to_confirm",
+    );
+    expect(viewerCanFor(proposedBySara, "requester")).toMatchObject({ proposeMeeting: true, confirmMeeting: true });
+    expect(viewerCanFor(proposedBySara, "owner")).toMatchObject({ proposeMeeting: true, confirmMeeting: false });
+  });
+});
+
+describe("meetingRuleIssues", () => {
+  const now = new Date("2026-11-08T05:00:00Z"); // 10:00 on campus
+  const SPOT = "2b3c4d5e-6f70-4812-9a3b-4c5d6e7f8091";
+  const fields = (issues: { field: string }[]) => issues.map((i) => i.field);
+
+  it("accepts an in-person plan at a spot during campus hours", () => {
+    expect(meetingRuleIssues({ format: "in_person", spotId: SPOT, startsAt: "2026-11-10T14:30:00+05:00" }, now)).toEqual([]);
+  });
+
+  it("needs a spot and a time in person; no spot online (time optional online)", () => {
+    expect(fields(meetingRuleIssues({ format: "in_person" }, now))).toEqual(["spotId", "startsAt"]);
+    expect(meetingRuleIssues({ format: "online_arranged" }, now)).toEqual([]);
+    expect(fields(meetingRuleIssues({ format: "online_arranged", spotId: SPOT }, now))).toEqual(["spotId"]);
+  });
+
+  it("only allows future times, up to 60 days ahead, on the quarter hour", () => {
+    const at = (startsAt: string) => fields(meetingRuleIssues({ format: "online_arranged", startsAt }, now));
+    expect(at("2026-11-08T09:45:00+05:00")).toEqual(["startsAt"]); // earlier today
+    expect(at("2027-01-08T10:00:00+05:00")).toEqual(["startsAt"]); // 61 days
+    expect(at("2026-11-10T14:10:00+05:00")).toEqual(["startsAt"]); // not a quarter hour
+    expect(at("2026-11-10T22:15:00+05:00")).toEqual([]); // online: late is fine
+  });
+
+  it("keeps in-person meetings within 08:00-20:45 campus time, whatever zone the client sends", () => {
+    const inPerson = (startsAt: string) => fields(meetingRuleIssues({ format: "in_person", spotId: SPOT, startsAt }, now));
+    expect(inPerson("2026-11-10T08:00:00+05:00")).toEqual([]);
+    expect(inPerson("2026-11-10T20:45:00+05:00")).toEqual([]);
+    expect(inPerson("2026-11-10T07:45:00+05:00")).toEqual(["startsAt"]);
+    expect(inPerson("2026-11-10T21:00:00+05:00")).toEqual(["startsAt"]);
+    expect(inPerson("2026-11-10T16:00:00Z")).toEqual(["startsAt"]); // = 21:00 on campus
+    expect(campusClock(new Date("2026-11-10T03:00:00Z"))).toBe("08:00");
+  });
+
+  it("puts a loan's handover before its return date (campus date)", () => {
+    expect(meetingBeforeReturnIssue(new Date("2026-11-30T10:00:00+05:00"), "2026-12-01")).toBeNull();
+    expect(meetingBeforeReturnIssue(new Date("2026-12-01T10:00:00+05:00"), "2026-12-01")).toMatchObject({ field: "startsAt" });
+    // 20:00 UTC on 30 Nov is already 1 Dec on campus:
+    expect(meetingBeforeReturnIssue(new Date("2026-11-30T20:00:00Z"), "2026-12-01")).toMatchObject({ field: "startsAt" });
   });
 });

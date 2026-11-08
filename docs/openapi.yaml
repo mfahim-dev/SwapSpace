@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: SwapSpace API
-  version: 0.14.0
+  version: 0.15.0
   description: |
     Campus exchange of resources and skills. JSON only.
     Protected endpoints need `Authorization: Bearer <Supabase access token>`.
@@ -422,7 +422,7 @@ components:
 
     ExchangeEventType:
       type: string
-      enum: [requested, accepted, rejected, withdrawn, cancelled, started, confirmed, completed, listing_archived]
+      enum: [requested, accepted, rejected, withdrawn, cancelled, started, confirmed, completed, listing_archived, meeting_proposed, meeting_confirmed]
 
     PersonSummary:
       type: object
@@ -455,7 +455,7 @@ components:
 
     ExchangeRequest:
       type: object
-      required: [id, status, mode, note, listing, offeredListing, returnDueOn, requester, owner, viewerRole, confirmations, acceptedAt, endedAt, viewerCan, createdAt, updatedAt]
+      required: [id, status, mode, note, listing, offeredListing, returnDueOn, requester, owner, viewerRole, confirmations, acceptedAt, endedAt, meeting, viewerCan, createdAt, updatedAt]
       properties:
         id: { type: string, format: uuid }
         status: { $ref: "#/components/schemas/ExchangeStatus" }
@@ -473,10 +473,11 @@ components:
           properties: { requester: { type: [string, "null"], format: date-time }, owner: { type: [string, "null"], format: date-time } }
         acceptedAt: { type: [string, "null"], format: date-time }
         endedAt: { type: [string, "null"], format: date-time, description: When it became completed/rejected/cancelled. }
+        meeting: { oneOf: [{ $ref: "#/components/schemas/Meeting" }, { type: "null" }] }
         viewerCan:
           type: object
           description: The actions the caller may take right now; clients show exactly these.
-          required: [accept, reject, withdraw, cancel, start, confirm]
+          required: [accept, reject, withdraw, cancel, start, confirm, proposeMeeting, confirmMeeting]
           properties:
             accept: { type: boolean }
             reject: { type: boolean }
@@ -484,6 +485,8 @@ components:
             cancel: { type: boolean }
             start: { type: boolean }
             confirm: { type: boolean }
+            proposeMeeting: { type: boolean }
+            confirmMeeting: { type: boolean, description: "True only for the participant who did NOT propose the current, unconfirmed plan." }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
         events:
@@ -516,6 +519,46 @@ components:
       required: [status]
       properties:
         status: { type: string, enum: [in_progress, completed, cancelled] }
+
+    CampusSpot:
+      type: object
+      required: [id, name, description]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, example: Library entrance }
+        description: { type: [string, "null"] }
+
+    Meeting:
+      type: object
+      description: The current meeting plan. `confirmedAt` null = waiting for the other participant.
+      required: [format, spot, startsAt, proposedBy, proposedAt, confirmedAt]
+      properties:
+        format: { type: string, enum: [in_person, online_arranged] }
+        spot: { oneOf: [{ $ref: "#/components/schemas/CampusSpot" }, { type: "null" }], description: In person only. }
+        startsAt: { type: [string, "null"], format: date-time, description: Required in person; optional online. }
+        proposedBy: { type: string, enum: [requester, owner] }
+        proposedAt: { type: string, format: date-time, description: Send this back to confirm exactly this plan. }
+        confirmedAt: { type: [string, "null"], format: date-time }
+
+    ProposeMeeting:
+      type: object
+      additionalProperties: false
+      required: [format]
+      description: |
+        `in_person`: `spotId` (an active campus spot) and `startsAt` required; start 08:00–20:45 campus time.
+        `online_arranged`: no `spotId`, no link; `startsAt` optional. Times: future, ≤ 60 days ahead, on a quarter hour,
+        with a time zone offset. Lend: before the return date.
+      properties:
+        format: { type: string, enum: [in_person, online_arranged] }
+        spotId: { type: string, format: uuid }
+        startsAt: { type: string, format: date-time, example: "2026-11-12T14:30:00+05:00" }
+
+    ConfirmMeeting:
+      type: object
+      additionalProperties: false
+      required: [proposedAt]
+      properties:
+        proposedAt: { type: string, format: date-time, description: The `meeting.proposedAt` of the plan on screen. }
 
     HealthReport:
       type: object
@@ -1083,3 +1126,49 @@ paths:
         "403": { description: "`FORBIDDEN`: you're a participant but not the one who may do this.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "404": { description: "`NOT_FOUND`: not a participant, or no such exchange.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "409": { $ref: "#/components/responses/ExchangeConflict" }
+
+  /api/v1/exchange-requests/{id}/meeting:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      summary: Propose (or replace) the meeting plan
+      description: Either participant, while accepted. Replaces any current plan (a counter-proposal) and clears its confirmation. Writes a `meeting_proposed` event.
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ProposeMeeting" } } } }
+      responses:
+        "200": { description: The exchange with the new `meeting`., content: { application/json: { schema: { $ref: "#/components/schemas/ExchangeRequest" } } } }
+        "400": { description: Invalid plan (time rules, unknown/hidden spot, after a loan's return date)., content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: "`NOT_FOUND`: not a participant.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`INVALID_TRANSITION`: not accepted.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/exchange-requests/{id}/meeting/confirm:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Confirm the proposed meeting (the other participant)
+      description: Confirms the plan identified by `proposedAt`. Writes a `meeting_confirmed` event.
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ConfirmMeeting" } } } }
+      responses:
+        "200": { description: "The exchange with `meeting.confirmedAt` set.", content: { application/json: { schema: { $ref: "#/components/schemas/ExchangeRequest" } } } }
+        "400": { description: Missing or malformed `proposedAt`., content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "`FORBIDDEN`: you proposed this plan.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "`NOT_FOUND`: not a participant.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409":
+          description: "`MEETING_CHANGED` (`details.proposedAt` = current plan), `NO_MEETING_TO_CONFIRM`, `MEETING_IN_PAST`, `INVALID_TRANSITION`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /api/v1/campus-spots:
+    get:
+      summary: Campus meeting places
+      description: Active spots in display order (admin-managed; may be empty). `Cache-Control: private, max-age=300`.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: "`{ items }`"
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/CampusSpot" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }

@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { ExchangeMode, ExchangeStatus } from "../generated/prisma/enums.js";
-import { EXCHANGE_LIMITS, requestRuleIssues } from "../services/exchangeRules.js";
+import { ExchangeMode, ExchangeStatus, MeetingFormat } from "../generated/prisma/enums.js";
+import { EXCHANGE_LIMITS, meetingRuleIssues, requestRuleIssues } from "../services/exchangeRules.js";
 import { queryList } from "./listing.schema.js";
 import { paginationFields } from "./pagination.js";
 import { CONTROL_CHARS, normaliseLineEndings } from "./text.js";
@@ -76,3 +76,38 @@ export const exchangeStatusChangeSchema = z.strictObject(
 );
 
 export type ExchangeStatusChangeInput = z.output<typeof exchangeStatusChangeSchema>;
+
+// PUT /api/v1/exchange-requests/:id/meeting: propose (or replace) the meeting plan.
+// startsAt must include its time zone offset, e.g. "2026-11-12T14:30:00+05:00" or "...Z",
+// so "14:30" can never be misread in another zone.
+const MEETING_RULE_FIELDS = new Set(["format", "spotId", "startsAt"]);
+
+export const proposeMeetingSchema = z
+  .strictObject(
+    {
+      format: z.enum(MeetingFormat, { error: "Choose in person or online" }),
+      spotId: z.uuid({ error: "Choose a campus meeting place" }).optional(),
+      startsAt: z.iso.datetime({ offset: true, error: "Time must be a date and time like 2026-11-12T14:30:00+05:00" }).optional(),
+    },
+    { error: "Request body must be a JSON object" },
+  )
+  .superRefine(
+    (meeting, ctx) => {
+      for (const issue of meetingRuleIssues(meeting)) {
+        ctx.addIssue({ code: "custom", path: [issue.field], message: issue.message });
+      }
+    },
+    { when: (payload) => !payload.issues.some((issue) => MEETING_RULE_FIELDS.has(String(issue.path?.[0]))) },
+  );
+
+export type ProposeMeetingInput = z.output<typeof proposeMeetingSchema>;
+
+// POST /api/v1/exchange-requests/:id/meeting/confirm
+// proposedAt = the `meeting.proposedAt` of the plan on the person's screen. If the plan was
+// replaced since, the API answers 409 MEETING_CHANGED instead of confirming something unseen.
+export const confirmMeetingSchema = z.strictObject(
+  { proposedAt: z.iso.datetime({ offset: true, error: "proposedAt must be the plan's proposedAt time" }) },
+  { error: "Request body must be a JSON object" },
+);
+
+export type ConfirmMeetingInput = z.output<typeof confirmMeetingSchema>;
