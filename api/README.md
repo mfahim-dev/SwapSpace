@@ -83,6 +83,12 @@ tests/             API tests
 | `PATCH /api/v1/listings/:id` | Owner only, active only. Partial body; `type` can't change. Rules checked on the merged listing. `400` / `403 FORBIDDEN` / `404` / `409 LISTING_ARCHIVED` |
 | `POST /api/v1/listings/:id/archive` | Owner only. `200` archived listing; `409 LISTING_ARCHIVED` if already archived |
 | `GET /api/v1/me/listings` | Signed in. `?status=active\|archived&page=1&limit=20` (max 50). `200 { items, page, limit, total, totalPages }`, newest first. `400` for bad paging values |
+| `GET /api/v1/needs` | Signed in. Browse open needs of active students; same filters as `GET /listings` (`type` = wanted types, `mode` = accepted modes) |
+| `POST /api/v1/needs` | Signed in. Body `{ categoryId, title, description, desiredTypes[], acceptableModes[], availability? }`; every mode must fit a desired type. `201` + `Location`; `400`; `409 PROFILE_INCOMPLETE` |
+| `GET /api/v1/needs/:id` | Signed in. Closed needs only for owner/staff, else `404` |
+| `PATCH /api/v1/needs/:id` | Owner, open only. `400` / `403` / `404` / `409 NEED_CLOSED` |
+| `POST /api/v1/needs/:id/close` | Owner. `200` closed need; `409 NEED_CLOSED` if already closed |
+| `GET /api/v1/me/needs` | Signed in. `?status=open\|closed&page=` |
 | `GET /api/v1/me` | Signed in. `200` own profile (created on first call). `401 UNAUTHENTICATED` / `INVALID_TOKEN` / `TOKEN_EXPIRED`, `403 EMAIL_DOMAIN_NOT_ALLOWED` |
 | `PATCH /api/v1/me` | Signed in. Body `{ displayName?, bio? }` (at least one). `200` updated profile. `400 VALIDATION_ERROR` with `details.issues[]` for invalid or unknown fields (e.g. `role`) |
 

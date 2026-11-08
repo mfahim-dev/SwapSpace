@@ -36,6 +36,7 @@ model Profile {
   createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz
   listings      Listing[]
+  needs         Need[]
 
   @@map("profiles")
 }
@@ -59,6 +60,7 @@ model Category {
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
   listings    Listing[]
+  needs       Need[]
 
   @@map("categories")
 }
@@ -146,4 +148,37 @@ model Listing {
   @@index([categoryId]) // filter by category
   @@index([status, createdAt]) // browse: newest active first
   @@map("listings")
+}
+
+enum NeedStatus {
+  open
+  closed // found it, or no longer needed; kept (suggestions and exchanges may point to it)
+}
+
+// What a student is LOOKING FOR ("Need help with SQL joins before Thursday").
+// Same vocabulary as listings, so matching (M5) can compare a need with offers:
+// category, desired types vs listing type, acceptable modes vs listing modes, availability.
+model Need {
+  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  // Always the signed-in user from the token, never from the request body.
+  ownerId         String         @map("owner_id") @db.Uuid
+  owner           Profile        @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  categoryId      String         @map("category_id") @db.Uuid
+  category        Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  title           String         @db.VarChar(80)
+  description     String         @db.VarChar(2000)
+  // Which kinds of offer would help (e.g. a textbook OR notes). At least one.
+  desiredTypes    ListingType[]  @map("desired_types")
+  // How the student is willing to exchange. Each must fit one of the desired types.
+  acceptableModes ExchangeMode[] @map("acceptable_modes")
+  availability    Availability[] @default([])
+  status          NeedStatus     @default(open)
+  closedAt        DateTime?      @map("closed_at") @db.Timestamptz
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([ownerId]) // "my needs"
+  @@index([categoryId]) // filter by category
+  @@index([status, createdAt]) // browse: newest open first
+  @@map("needs")
 }

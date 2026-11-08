@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: SwapSpace API
-  version: 0.11.0
+  version: 0.12.0
   description: |
     Campus exchange of resources and skills. JSON only.
     Protected endpoints need `Authorization: Bearer <Supabase access token>`.
@@ -334,6 +334,87 @@ components:
             descriptionMin: { type: integer, example: 20 }
             descriptionMax: { type: integer, example: 2000 }
 
+    NeedStatus:
+      type: string
+      enum: [open, closed]
+
+    CreateNeed:
+      type: object
+      description: |
+        What a student is looking for. Any other field (ownerId, status, closedAt...) is rejected with 400.
+        Every `acceptableModes` value must fit at least one of `desiredTypes` (same rules as listings,
+        see `GET /api/v1/listing-options`), e.g. `desiredTypes: [skill]` with `lend` is 400.
+        Same text limits as listings; lists are de-duplicated and returned in enum order.
+      additionalProperties: false
+      required: [categoryId, title, description, desiredTypes, acceptableModes]
+      properties:
+        categoryId: { type: string, format: uuid }
+        title: { type: string, minLength: 5, maxLength: 80, example: Need help with SQL joins }
+        description: { type: string, minLength: 20, maxLength: 2000 }
+        desiredTypes:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/ListingType" }
+          example: [skill]
+        acceptableModes:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/ExchangeMode" }
+          example: [free_help, skill_exchange]
+        availability:
+          type: array
+          items: { $ref: "#/components/schemas/Availability" }
+
+    UpdateNeed:
+      type: object
+      description: Send at least one field. The type/mode rule is checked on the need as it would be after the change.
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        categoryId: { type: string, format: uuid }
+        title: { type: string, minLength: 5, maxLength: 80 }
+        description: { type: string, minLength: 20, maxLength: 2000 }
+        desiredTypes: { type: array, minItems: 1, items: { $ref: "#/components/schemas/ListingType" } }
+        acceptableModes: { type: array, minItems: 1, items: { $ref: "#/components/schemas/ExchangeMode" } }
+        availability: { type: array, items: { $ref: "#/components/schemas/Availability" } }
+
+    Need:
+      type: object
+      required: [id, title, description, category, desiredTypes, acceptableModes, availability, status, closedAt, owner, viewerCan, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string }
+        category:
+          type: object
+          required: [id, slug, name]
+          properties: { id: { type: string, format: uuid }, slug: { type: string }, name: { type: string } }
+        desiredTypes: { type: array, items: { $ref: "#/components/schemas/ListingType" } }
+        acceptableModes: { type: array, items: { $ref: "#/components/schemas/ExchangeMode" } }
+        availability: { type: array, items: { $ref: "#/components/schemas/Availability" } }
+        status: { $ref: "#/components/schemas/NeedStatus" }
+        closedAt: { type: [string, "null"], format: date-time }
+        owner:
+          type: object
+          required: [id, displayName]
+          properties: { id: { type: string, format: uuid }, displayName: { type: [string, "null"] } }
+        viewerCan:
+          type: object
+          required: [edit, close]
+          properties: { edit: { type: boolean }, close: { type: boolean } }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    NeedPage:
+      type: object
+      required: [items, page, limit, total, totalPages]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Need" } }
+        page: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+        totalPages: { type: integer }
+
     HealthReport:
       type: object
       required: [status, database, uptimeSeconds, timestamp]
@@ -354,6 +435,16 @@ components:
       schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
 
   responses:
+    NeedNotFound:
+      description: "`NOT_FOUND`: no such need, a malformed id, or a closed need that isn't yours."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NeedClosed:
+      description: "`NEED_CLOSED`: the need is closed and can't be changed."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
     ListingNotFound:
       description: "`NOT_FOUND`: no such listing, a malformed id, or an archived listing that isn't yours."
       content:
@@ -691,3 +782,89 @@ paths:
               schema: { $ref: "#/components/schemas/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/EmailDomainNotAllowed" }
+
+  /api/v1/needs:
+    get:
+      summary: Browse, search and filter needs
+      description: |
+        Open needs of active students. Same query parameters and rules as `GET /api/v1/listings`
+        (`q`, `category`, `type`, `mode`, `availability`, `sort`, `page`, `limit`):
+        `type` matches needs wanting ANY of the types, `mode` needs accepting ANY of the modes.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: type, in: query, schema: { type: string } }
+        - { name: mode, in: query, schema: { type: string } }
+        - { name: availability, in: query, schema: { type: string } }
+        - { name: sort, in: query, schema: { type: string, enum: [newest, oldest] } }
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200": { description: A page of needs., content: { application/json: { schema: { $ref: "#/components/schemas/NeedPage" } } } }
+        "400": { description: Unknown filter value or category., content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/EmailDomainNotAllowed" }
+    post:
+      summary: Post a need
+      description: The caller becomes the owner. Requires a display name (409 `PROFILE_INCOMPLETE`).
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CreateNeed" } } } }
+      responses:
+        "201": { description: "Created; `Location: /api/v1/needs/{id}`.", content: { application/json: { schema: { $ref: "#/components/schemas/Need" } } } }
+        "400": { description: Invalid fields or a mode that fits none of the desired types., content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/EmailDomainNotAllowed" }
+        "409": { description: "`PROFILE_INCOMPLETE`", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/needs/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: Get one need
+      description: Open needs for every signed-in student; closed ones only for the owner and moderators/admins (others 404).
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: The need with `viewerCan`., content: { application/json: { schema: { $ref: "#/components/schemas/Need" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NeedNotFound" }
+    patch:
+      summary: Edit my need
+      description: Owner only, open needs only.
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/UpdateNeed" } } } }
+      responses:
+        "200": { description: The updated need., content: { application/json: { schema: { $ref: "#/components/schemas/Need" } } } }
+        "400": { description: Invalid or protected fields, or the merged need breaks the type/mode rule., content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "`FORBIDDEN`: not the owner.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { $ref: "#/components/responses/NeedNotFound" }
+        "409": { $ref: "#/components/responses/NeedClosed" }
+
+  /api/v1/needs/{id}/close:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Close my need
+      description: '"Found it" or "no longer needed". Owner only; the row is kept. Closing twice is 409.'
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: "The closed need (`status: closed`, `closedAt` set).", content: { application/json: { schema: { $ref: "#/components/schemas/Need" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "`FORBIDDEN`: not the owner.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { $ref: "#/components/responses/NeedNotFound" }
+        "409": { $ref: "#/components/responses/NeedClosed" }
+
+  /api/v1/me/needs:
+    get:
+      summary: My needs
+      description: The caller's own needs, newest first; without `status` both open and closed.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/NeedStatus" } }
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200": { description: A page of my needs., content: { application/json: { schema: { $ref: "#/components/schemas/NeedPage" } } } }
+        "400": { description: Invalid status or paging., content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
