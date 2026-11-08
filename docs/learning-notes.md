@@ -1275,3 +1275,35 @@ Prisma runs migrations **in folder-name order** (a timestamp prefix). For the av
 3. Why does `/status` reject `{ "status": "accepted" }`?
 4. Why does accept re-check the listing, when the request was valid when it was sent?
 5. Why does archiving use an interactive transaction while the transitions use the array form?
+
+---
+
+### M4d: Campus meeting places and the meeting plan (API)
+**Built:** a `campus_spots` table with an admin command (`npm run spots`), `GET /campus-spots`, and the meeting plan on each exchange: one side proposes a place and time, the other confirms. 25 new tests (336 API tests in total). No spots are seeded: I add the real places later (spec answer 2).
+
+**What happens:** Sara accepted Ali's request to borrow her textbook. Ali proposes *in person, Library entrance, Tuesday 14:30*. Sara prefers Wednesday 10:00 and proposes that instead (a counter-proposal replaces Ali's plan). Ali confirms Sara's plan. Timeline: requested › accepted › meeting proposed › meeting proposed › meeting confirmed.
+
+#### New concepts
+
+**PUT vs PATCH vs POST.** Proposing sends the *whole* plan and replaces the old one: that's **PUT** (replace a resource; sending the same plan twice gives the same result). Confirming is an *action* ("I agree"), not a replacement: **POST** to `…/meeting/confirm`. (The plan said `PATCH …/meeting`; I changed it because PATCH means "change some fields", which isn't what proposing does.)
+
+**Confirming what you actually saw.** Confirm must include the plan's `proposedAt`. Without it: Ali opens the page and sees "Tuesday 14:30"; meanwhile Sara changes it to Saturday; Ali clicks Confirm and has agreed to Saturday without ever seeing it. With it, the API compares the two and answers **409 `MEETING_CHANGED`** ("check the new plan"). This is the same compare-and-set idea as M4b, but this time the client provides the version it saw. (HTTP has a standard form of this, `If-Match` with ETags; a body field is simpler for a student project and for the Flutter client.)
+
+**Time zones done properly.** `startsAt` must include an offset (`2026-11-12T14:30:00+05:00` or `…Z`). A bare "14:30" means different moments in different places. The rule "in person between 08:00 and 20:45" is checked in **campus time**, so a client that sends UTC (`16:00Z` = 21:00 in Abbottabad) is still refused. A test pins exactly that.
+
+**Defaults are written down, not hidden.** Some rules weren't decided by the user (quarter-hour steps, 60 days ahead, campus hours, time optional online). I chose them and marked each *(default)* in the spec, so they're visible and easy to change, and the report can explain them.
+
+**A CHECK that mentions other columns.** `meeting_proposed_by_id IN (requester_id, owner_id)` makes the database itself refuse a "proposer" who isn't part of the exchange. Tested on the real database together with "a half-made plan" (an in-person meeting without a spot): both refused.
+
+**Admin data without an admin screen.** Spots are managed with a small command (like `account:set`). The service functions it calls (`addSpot`, `setSpotActive`) will be reused by the admin API in M6, so only the "front door" changes. Names are unique **regardless of letter case**, so "library entrance" can't sit next to "Library entrance".
+
+#### Lessons learned
+1. **A fake that ignored the test's setup.** One test failed because the fake database's `update` always started from the default row, not the row the test had set up with a meeting. The code was right; the fake was wrong. Now the fake builds on whatever row the test stored. Fakes are code too, and can have bugs.
+2. **No invented places, even for testing.** The real-database check used a spot named "TEST spot (delete me)" and deleted it afterwards; `npm run spots -- list` confirmed the table was empty again.
+
+#### Questions I should be able to answer
+1. Why must confirm send `proposedAt`, and what goes wrong without it?
+2. Why is proposing a PUT but confirming a POST?
+3. How does the API know 16:00Z is outside campus hours?
+4. What stops a meeting plan from being saved half-filled, even by buggy code?
+5. Why can't the proposer confirm their own plan?

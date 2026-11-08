@@ -4,7 +4,9 @@ import {
   createExchangeRequest,
   getExchangeRequest,
   listMyExchangeRequests,
+  confirmMeeting,
   performExchangeAction,
+  proposeMeeting,
   type ExchangeRequestView,
 } from "../src/services/exchange.service.js";
 import { AppError } from "../src/utils/AppError.js";
@@ -15,12 +17,16 @@ vi.mock("../src/services/exchange.service.js", () => ({
   getExchangeRequest: vi.fn(),
   listMyExchangeRequests: vi.fn(),
   performExchangeAction: vi.fn(),
+  proposeMeeting: vi.fn(),
+  confirmMeeting: vi.fn(),
 }));
 const mocks = {
   create: vi.mocked(createExchangeRequest),
   get: vi.mocked(getExchangeRequest),
   list: vi.mocked(listMyExchangeRequests),
   act: vi.mocked(performExchangeAction),
+  propose: vi.mocked(proposeMeeting),
+  confirm: vi.mocked(confirmMeeting),
 };
 
 let auth: Awaited<ReturnType<typeof createTestAuth>>;
@@ -46,6 +52,9 @@ describe("exchange request routes", () => {
     ["post", `/api/v1/exchange-requests/${EXCHANGE_ID}/reject`],
     ["post", `/api/v1/exchange-requests/${EXCHANGE_ID}/withdraw`],
     ["post", `/api/v1/exchange-requests/${EXCHANGE_ID}/status`],
+    ["put", `/api/v1/exchange-requests/${EXCHANGE_ID}/meeting`],
+    ["post", `/api/v1/exchange-requests/${EXCHANGE_ID}/meeting/confirm`],
+    ["get", "/api/v1/campus-spots"],
   ] as const)("%s %s needs a signed-in user (401)", async (method, path) => {
     const res = await request(auth.app)[method](path);
     expect(res.status).toBe(401);
@@ -155,5 +164,39 @@ describe("exchange request routes", () => {
     expect(res.body).toEqual({
       error: { code: "INVALID_TRANSITION", message: "This request is Accepted, so it can't be accepted.", details: { status: "accepted" } },
     });
+  });
+
+  it("PUT /:id/meeting validates the plan and passes it on", async () => {
+    vi.useFakeTimers({ now: new Date("2026-11-10T05:00:00Z"), toFake: ["Date"] });
+    mocks.propose.mockResolvedValue(view);
+    const plan = { format: "in_person", spotId: "2b3c4d5e-6f70-4812-9a3b-4c5d6e7f8091", startsAt: "2026-11-12T14:30:00+05:00" };
+
+    const ok = await request(auth.app).put(`/api/v1/exchange-requests/${EXCHANGE_ID}/meeting`).set("Authorization", await auth.bearer()).send(plan);
+    expect(ok.status).toBe(200);
+    expect(mocks.propose).toHaveBeenCalledWith(saraUser, EXCHANGE_ID, plan);
+
+    // 22:00 in person, a Zoom link, a time without a zone: all refused before the service.
+    for (const bad of [
+      { ...plan, startsAt: "2026-11-12T22:00:00+05:00" },
+      { ...plan, link: "https://zoom.us/j/123" },
+      { ...plan, startsAt: "2026-11-12T14:30:00" },
+    ]) {
+      const res = await request(auth.app).put(`/api/v1/exchange-requests/${EXCHANGE_ID}/meeting`).set("Authorization", await auth.bearer()).send(bad);
+      expect(res.status).toBe(400);
+    }
+    expect(mocks.propose).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it("POST /:id/meeting/confirm needs the proposedAt of the plan being confirmed", async () => {
+    mocks.confirm.mockResolvedValue(view);
+    const path = `/api/v1/exchange-requests/${EXCHANGE_ID}/meeting/confirm`;
+
+    const missing = await request(auth.app).post(path).set("Authorization", await auth.bearer()).send({});
+    expect(missing.status).toBe(400);
+
+    const ok = await request(auth.app).post(path).set("Authorization", await auth.bearer()).send({ proposedAt: "2026-11-09T08:00:00.000Z" });
+    expect(ok.status).toBe(200);
+    expect(mocks.confirm).toHaveBeenCalledWith(saraUser, EXCHANGE_ID, { proposedAt: "2026-11-09T08:00:00.000Z" });
   });
 });

@@ -1,4 +1,4 @@
-import type { ExchangeEventType, ExchangeMode, ExchangeStatus } from "../generated/prisma/enums.js";
+import type { ExchangeEventType, ExchangeMode, ExchangeStatus, MeetingFormat } from "../generated/prisma/enums.js";
 
 // The exchange rules in ONE place (spec: docs/exchange-flow.md §8). Used by the schema
 // (what a request must contain), the service (who may do what, when) and every response's
@@ -68,6 +68,12 @@ export interface ExchangeState {
   mode: ExchangeMode;
   requesterConfirmedAt: Date | null;
   ownerConfirmedAt: Date | null;
+  meeting?: MeetingState | null; // null/absent = no plan proposed yet
+}
+
+export interface MeetingState {
+  proposedBy: ExchangeParty;
+  confirmed: boolean;
 }
 
 // Give-away: nothing comes back, so the receiver (requester) saying "got it" is enough.
@@ -98,12 +104,100 @@ export function actionBlock(state: ExchangeState, party: ExchangeParty, action: 
   return null;
 }
 
-export type ExchangeViewerCan = Record<ExchangeAction, boolean>;
+export type ExchangeViewerCan = Record<ExchangeAction | MeetingAction, boolean>;
 
 // What the viewer can do right now: clients show exactly these buttons.
 export function viewerCanFor(state: ExchangeState, party: ExchangeParty): ExchangeViewerCan {
   const actions = Object.keys(EXCHANGE_ACTIONS) as ExchangeAction[];
-  return Object.fromEntries(actions.map((a) => [a, actionBlock(state, party, a) === null])) as ExchangeViewerCan;
+  return {
+    ...(Object.fromEntries(actions.map((a) => [a, actionBlock(state, party, a) === null])) as Record<ExchangeAction, boolean>),
+    proposeMeeting: meetingBlock(state, party, "proposeMeeting") === null,
+    confirmMeeting: meetingBlock(state, party, "confirmMeeting") === null,
+  };
+}
+
+// ---------------------------------------------------------------------------------------
+// Meeting plan (M4d): either side proposes, the other confirms, only while accepted
+// ---------------------------------------------------------------------------------------
+
+export type MeetingAction = "proposeMeeting" | "confirmMeeting";
+
+export type MeetingBlock = "wrong_status" | "nothing_to_confirm" | "own_proposal";
+
+export function meetingBlock(state: ExchangeState, party: ExchangeParty, action: MeetingAction): MeetingBlock | null {
+  if (state.status !== "accepted") return "wrong_status";
+  if (action === "confirmMeeting") {
+    if (!state.meeting || state.meeting.confirmed) return "nothing_to_confirm";
+    if (state.meeting.proposedBy === party) return "own_proposal"; // the OTHER side confirms
+  }
+  return null;
+}
+
+export const MEETING_LIMITS = {
+  maxDaysAhead: 60,
+  stepMinutes: 15, // times on a quarter hour, like the picker offers
+  // In person: campus hours, matching the availability grid (morning 8:00 ... evening ends 21:00).
+  earliestStart: "08:00",
+  latestStart: "20:45",
+} as const;
+
+// "HH:MM" on campus for a moment in time ("en-GB" + h23 gives "08:05", never "8:05 am").
+export function campusClock(moment: Date): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: CAMPUS_TIME_ZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(moment);
+}
+
+export interface MeetingShape {
+  format: MeetingFormat;
+  spotId?: string | undefined;
+  startsAt?: string | undefined; // ISO date-time with offset
+}
+
+// Rules that need no database. (The lend rule "before the return date" needs the exchange,
+// so the service checks it: meetingBeforeReturnIssue.)
+export function meetingRuleIssues(meeting: MeetingShape, now: Date = new Date()): RuleIssue[] {
+  const issues: RuleIssue[] = [];
+  const { format, spotId, startsAt } = meeting;
+
+  if (format === "in_person") {
+    if (!spotId) issues.push({ field: "spotId", message: "Choose a campus meeting place" });
+    if (!startsAt) issues.push({ field: "startsAt", message: "Choose a date and time to meet" });
+  } else if (spotId) {
+    issues.push({ field: "spotId", message: "An online session has no meeting place" });
+  }
+
+  if (startsAt) {
+    const moment = new Date(startsAt);
+    const latest = new Date(now.getTime() + MEETING_LIMITS.maxDaysAhead * 24 * 60 * 60 * 1000);
+    if (moment.getTime() <= now.getTime()) {
+      issues.push({ field: "startsAt", message: "Choose a time in the future" });
+    } else if (moment > latest) {
+      issues.push({ field: "startsAt", message: `Plan at most ${MEETING_LIMITS.maxDaysAhead} days ahead` });
+    } else if (moment.getUTCSeconds() !== 0 || moment.getUTCMilliseconds() !== 0 || moment.getUTCMinutes() % MEETING_LIMITS.stepMinutes !== 0) {
+      // Pakistan's offset is whole hours, so UTC minutes = campus minutes.
+      issues.push({ field: "startsAt", message: "Choose a time on the quarter hour (e.g. 14:00, 14:15)" });
+    } else if (format === "in_person") {
+      const clock = campusClock(moment); // "HH:MM" compares correctly as text
+      if (clock < MEETING_LIMITS.earliestStart || clock > MEETING_LIMITS.latestStart) {
+        issues.push({
+          field: "startsAt",
+          message: `Meet on campus between ${MEETING_LIMITS.earliestStart} and ${MEETING_LIMITS.latestStart} (campus time)`,
+        });
+      }
+    }
+  }
+  return issues;
+}
+
+// Lend: the item is handed over BEFORE it's due back.
+export function meetingBeforeReturnIssue(startsAt: Date, returnDueOn: string): RuleIssue | null {
+  return campusDate(startsAt) < returnDueOn
+    ? null
+    : { field: "startsAt", message: `Meet before the return date (${returnDueOn})` };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -121,9 +215,14 @@ export interface RuleIssue {
   message: string;
 }
 
-// Today's date on campus, "YYYY-MM-DD" ("en-CA" formats dates exactly like that).
+// The campus calendar date of a moment, "YYYY-MM-DD" ("en-CA" formats dates exactly like that).
+export function campusDate(moment: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: CAMPUS_TIME_ZONE }).format(moment);
+}
+
+// Today's date on campus.
 export function campusToday(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: CAMPUS_TIME_ZONE }).format(now);
+  return campusDate(now);
 }
 
 // "2026-11-30" + 2 days -> "2026-12-02" (pure calendar maths, no time zones involved).

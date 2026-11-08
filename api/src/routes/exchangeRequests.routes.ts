@@ -3,10 +3,12 @@ import {
   getExchangeRequestById,
   getExchangeRequests,
   postAccept,
+  postConfirmMeeting,
   postExchangeRequest,
   postReject,
   postStatus,
   postWithdraw,
+  putMeeting,
 } from "../controllers/exchangeRequests.controller.js";
 
 // Exchange requests (M4). Every route needs a signed-in campus user; the service makes sure
@@ -21,5 +23,7 @@ export function createExchangeRequestsRouter(requireAuth: RequestHandler) {
   router.post("/:id/reject", postReject); // owner
   router.post("/:id/withdraw", postWithdraw); // requester, while pending
   router.post("/:id/status", postStatus); // either: in_progress / completed / cancelled
+  router.put("/:id/meeting", putMeeting); // either, while accepted: propose or replace the plan
+  router.post("/:id/meeting/confirm", postConfirmMeeting); // the other side agrees
   return router;
 }

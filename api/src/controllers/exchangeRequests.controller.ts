@@ -1,15 +1,19 @@
 import type { RequestHandler } from "express";
 import {
+  confirmMeetingSchema,
   createExchangeRequestSchema,
   exchangeStatusChangeSchema,
   myExchangeRequestsQuerySchema,
+  proposeMeetingSchema,
   STATUS_ACTIONS,
 } from "../schemas/exchange.schema.js";
 import {
+  confirmMeeting,
   createExchangeRequest,
   getExchangeRequest,
   listMyExchangeRequests,
   performExchangeAction,
+  proposeMeeting,
 } from "../services/exchange.service.js";
 import type { ExchangeAction } from "../services/exchangeRules.js";
 import { currentUser } from "../utils/currentUser.js";
@@ -54,4 +58,18 @@ export const postStatus: RequestHandler<ExchangeParams> = async (req, res) => {
   const user = currentUser(req);
   const { status } = parseInput(exchangeStatusChangeSchema, req.body);
   res.status(200).json(await performExchangeAction(user, req.params.id, STATUS_ACTIONS[status]));
+};
+
+// PUT /api/v1/exchange-requests/:id/meeting  { format, spotId?, startsAt? }
+export const putMeeting: RequestHandler<ExchangeParams> = async (req, res) => {
+  const user = currentUser(req);
+  const input = parseInput(proposeMeetingSchema, req.body);
+  res.status(200).json(await proposeMeeting(user, req.params.id, input));
+};
+
+// POST /api/v1/exchange-requests/:id/meeting/confirm  { proposedAt }
+export const postConfirmMeeting: RequestHandler<ExchangeParams> = async (req, res) => {
+  const user = currentUser(req);
+  const input = parseInput(confirmMeetingSchema, req.body);
+  res.status(200).json(await confirmMeeting(user, req.params.id, input));
 };

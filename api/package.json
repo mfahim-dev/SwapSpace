@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "db:generate": "prisma generate",
     "account:set": "tsx scripts/set-account.ts",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "spots": "tsx scripts/campus-spots.ts"
   },
   "keywords": [],
   "author": "",
