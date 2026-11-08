@@ -2,8 +2,10 @@
 
 **What this is:** the complete list of screens for SwapSpace v1, with what each one shows, what you can do on it, and every state it must have. Build the Figma prototype from it. When the prototype is ready, hand it back and the screens get built from your designs.
 
+**Look and wording: [`DESIGN.md`](../DESIGN.md) wins** wherever this file differs (e.g. `rejected` is shown as **Declined**, no ratings, real photos only, our own date picker). This file still defines the screen list, IDs, states and flows.
+
 **Use together with:**
-- [`design-system.md`](design-system.md): colours (light and dark), type, spacing, components as built.
+- ~~`design-system.md`~~ (superseded by DESIGN.md).
 - [`exchange-flow.md`](exchange-flow.md): exchange rules. [`profile-photo.md`](profile-photo.md): photo rules. `openapi.yaml`: exact API fields.
 
 **Status when written (2026-11-08):** API built up to M4d (exchanges, transitions, meeting plans). Website built up to M3 (accounts, profile, listings, needs, browse). Everything below is specified; screens marked **NEW** don't exist on the site yet.
@@ -112,7 +114,7 @@ Signed in
     └── ADM-03 Campus spots (/admin/spots)                           NEW (admin)
 
 System: SYS-01 Account blocked · SYS-02 Page not found · SYS-03 Error / offline
-Optional: OPT-01 Saved · OPT-02 Notifications · OPT-03 Feedback · OPT-04 Accessibility preferences · OPT-05 Stats
+Optional: OPT-01 Saved · OPT-02 Notifications · ~~OPT-03 Feedback~~ (dropped: no ratings) · OPT-04 Accessibility preferences · OPT-05 Stats
 ```
 
 ### 3.2 Navigation (proposal; this is your design decision)
@@ -428,7 +430,7 @@ Programming & Software · Databases · Networks & Computer Systems · AI & Data 
 | **In progress** (nobody confirmed) | "Confirm once everything is done." · **Confirm it's done** | same |
 | **In progress** (I confirmed) | "You confirmed. Waiting for Sara to confirm." (no button) | mirror |
 | **In progress** (they confirmed) | "Sara confirmed. Confirm too to complete it." · **Confirm it's done** | mirror |
-| **Completed** | "Exchange completed 🎉 Contacts stay visible until *15 Nov*." · (OPT-03 Leave feedback) | same |
+| **Completed** | "Exchange completed. Contacts stay visible until *15 Nov*." | same |
 | **Rejected** | "Sara declined this request." · **Browse similar** | "You declined this request." |
 | **Cancelled** | "You withdrew this request." / "Sara cancelled the exchange." / "The listing was archived, so this request was cancelled." | matching text |
 
@@ -588,7 +590,7 @@ Programming & Software · Databases · Networks & Computer Systems · AI & Data 
 |---|---|---|
 | OPT-01 | **Saved listings** | A heart/bookmark on cards and the listing page; `/saved` page with the same cards; empty: "Save listings to find them later". |
 | OPT-02 | **Notifications** | Bell with a count in the header; a list: "Sara accepted your request", "Ali proposed a meeting", "Confirm the exchange is done"; read/unread; **Mark all as read**. |
-| OPT-03 | **Feedback after completion** | On EXC-03 after completion: 1–5 stars + optional comment + "Ratings are signals, not safety guarantees". Shown on the person card as an average, with the number of exchanges. |
+| ~~OPT-03~~ | ~~Feedback after completion~~ | **Dropped 2026-11-09: no ratings in v1** (DESIGN.md). |
 | OPT-04 | **Accessibility preferences** | In profile: theme (System / Light / Dark), larger text, reduce motion, high-contrast focus. |
 | OPT-05 | **Basic stats** (admin) | Counts: users, listings, needs, exchanges by status, completed this week. |
 | V2-01 | **Past papers (future work, not v1)** | Only as a concept for the report: browse by course / exam / term, upload with moderation. See `past-papers.md`. Label the frame "v2 concept". |

@@ -1,4 +1,6 @@
-# SwapSpace design system (as built, M1–M3)
+# SwapSpace design system (as built, M1–M3): SUPERSEDED
+
+> **Replaced on 2026-11-09 by [`DESIGN.md`](../DESIGN.md)** (the user's design: paper + forest green, flat, Fraunces + Atkinson Hyperlegible Next, real photos only). This file is kept as a record of the first code prototype (indigo gradients, glass, Geist/Bricolage) for the HCI report. Don't build new screens from it.
 
 This document describes the design system the website uses **today**, taken from the code (`web/src/styles/tokens.css`, `web/src/index.css`, `web/src/components/`). It's the starting point for the UI/UX design work (Figma) and for the HCI report. The honest order of events: the **code prototype came first**, and Figma screens will be made from it.
 
