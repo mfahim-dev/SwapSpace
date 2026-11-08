@@ -3,9 +3,9 @@ import type { IconName } from '../ui/Icon'
 // Presentation only: which picture goes with which listing type, and badge colours for
 // statuses. Meaning and labels come from the API; an unknown type just gets a tag icon.
 const TYPE_ICONS: Record<string, IconName> = {
-  physical_resource: 'calculator',
+  physical_resource: 'box',
   digital_resource: 'file',
-  skill: 'sparkles',
+  skill: 'lightbulb',
 }
 
 export function typeIcon(type: string): IconName {

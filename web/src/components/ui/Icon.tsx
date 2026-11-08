@@ -54,12 +54,6 @@ const paths = {
     </>
   ),
   swap: <path d="M7 4L3.5 7.5 7 11M3.5 7.5H17M17 13l3.5 3.5L17 20M20.5 16.5H7" />,
-  sparkles: (
-    <>
-      <path d="M12 3.5l1.8 4.7 4.7 1.8-4.7 1.8L12 16.5l-1.8-4.7L5.5 10l4.7-1.8L12 3.5z" />
-      <path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2z" />
-    </>
-  ),
   users: (
     <>
       <circle cx="9" cy="8" r="3.5" />
@@ -79,6 +73,32 @@ const paths = {
       <path d="M5.7 5.7l12.6 12.6" />
     </>
   ),
+  box: (
+    <>
+      <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
+      <path d="M4 7.5l8 4.5 8-4.5M12 12v9" />
+    </>
+  ),
+  lightbulb: (
+    <>
+      <path d="M9 18h6M10 21h4" />
+      <path d="M12 3a6 6 0 00-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0012 3z" />
+    </>
+  ),
+  gift: (
+    <>
+      <rect x="3.5" y="8" width="17" height="4" rx="1" />
+      <path d="M5 12v8h14v-8M12 8v12M12 8c-1.5-3.5-5.5-3.5-5.5-1S9.5 8 12 8zM12 8c1.5-3.5 5.5-3.5 5.5-1S14.5 8 12 8z" />
+    </>
+  ),
+  x: <path d="M6 6l12 12M18 6L6 18" />,
+  calendar: (
+    <>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2" />
+      <path d="M3.5 10h17M8 3v4M16 3v4" />
+    </>
+  ),
+  flag: <path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
   arrowRight: <path d="M5 12h14M13 6l6 6-6 6" />,
   sun: (
     <>
@@ -98,13 +118,6 @@ const paths = {
     <>
       <path d="M14.5 4.5h3a2 2 0 012 2v11a2 2 0 01-2 2h-3" />
       <path d="M10 16.5L5.5 12 10 7.5M5.5 12H15" />
-    </>
-  ),
-  coins: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M5.7 5.7l12.6 12.6" />
-      <path d="M10 9.5h3.2a1.8 1.8 0 010 3.6H10.8a1.8 1.8 0 000 3.6H14" />
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
@@ -168,7 +181,7 @@ export function Icon({ name, size = 20, label, ...rest }: IconProps) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.8}
+      strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden={label ? undefined : true}
@@ -182,17 +195,12 @@ export function Icon({ name, size = 20, label, ...rest }: IconProps) {
   )
 }
 
-// The SwapSpace mark: two arrows exchanging inside a rounded square.
+// The SwapSpace mark: two arrows exchanging inside a solid circle in the brand colour
+// (currentColor, set by .brand__mark), so it follows the theme. Flat: no gradient.
 export function LogoMark({ size = 32 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false" className="brand__mark">
-      <defs>
-        <linearGradient id="ss-mark" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#4338ca" />
-          <stop offset="1" stopColor="#0f766e" />
-        </linearGradient>
-      </defs>
-      <rect width="32" height="32" rx="9" fill="url(#ss-mark)" />
+      <circle cx="16" cy="16" r="16" fill="currentColor" />
       <path
         d="M10 12.5h11.5m0 0L18 9m3.5 3.5L18 16M22 19.5H10.5m0 0L14 16m-3.5 3.5L14 23"
         stroke="#fff"

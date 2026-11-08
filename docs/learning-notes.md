@@ -1347,3 +1347,29 @@ The next run showed a second problem: the queued transaction **timed out**. Each
 3. What is a deadlock, and how does a consistent lock order prevent it?
 4. Why did a 5-second timeout fail even though each transaction took only ~2 s?
 5. What's the difference between hiding contacts and deleting them, and where does SwapSpace do each?
+
+---
+
+### Reskin: the website in the new design (DESIGN.md)
+**Built:** the whole existing site (landing, sign up and log in, home, browse, listing and need pages, forms, My posts, profile) restyled to my own design prototype ("Web Prototype v2" and DESIGN.md): paper and forest green, flat surfaces, Fraunces headings, Atkinson Hyperlegible Next for everything else. Behaviour didn't change; 176 website tests pass (2 new).
+
+#### New concepts
+
+**Design tokens make a reskin cheap.** Every colour, size and radius was already a variable in `tokens.css`, and components only used those variables. So most of the reskin was changing the values in one file, then removing the old decorations (gradients, glows, glass, dot grids) from the stylesheet. No component logic had to change.
+
+**Keep the class names, change the rules.** I rewrote `index.css` from scratch but kept every class name the components use. A small script listed all 245 class names in the JSX and checked each one existed in the new stylesheet. That way nothing silently lost its styling.
+
+**Accessibility as a font choice.** Atkinson Hyperlegible Next was designed by the Braille Institute so similar characters look different (I l 1, O 0). That's why "10:00" shows a slashed zero. On a site full of registration numbers, dates and times, that's a real usability gain, and it's measurable in a usability test.
+
+**Real photos only, with honest fallbacks.** There's no campus photo yet, so the landing shows a plain panel with an example exchange that is clearly labelled as an example, rather than a stock picture or an illustration. Cards have a slot for the owner's photo and show a calm strip with the type icon until uploads exist.
+
+#### Lessons learned
+1. **Run formatters with the project's settings.** I ran Prettier without options and it rewrote five files with double quotes and semicolons, including a test file my edit then didn't match. The fix was to find the options that reproduce the existing style (`--single-quote --no-semi --print-width 120`) by checking them against untouched files.
+2. **Screenshots catch what tests can't.** All tests passed after the first pass, but the screenshots showed card footers wrapping (the date was too long) and hints under the inputs instead of under the labels. Both were fixed, and a unit test now pins the short date format.
+3. **Checking signed-in screens without logging in.** A temporary preview page rendered the real components with fictional test data in both themes, then was deleted. It's cheap and honest, because it's the same components the app uses.
+
+#### Questions I should be able to answer
+1. Why did the reskin need almost no changes to React components?
+2. Why Atkinson Hyperlegible Next instead of Inter?
+3. Why is there no photo on the landing page yet, and what's shown instead?
+4. How did you check dark theme and narrow screens?

@@ -139,7 +139,7 @@ Two families, self-hosted with `@fontsource` (no requests to Google at runtime):
 | Place | Photo | Until a real photo exists |
 |---|---|---|
 | Landing hero | A real photo of the campus (e.g. a recognisable building or the library), taken by the team or used with the university's permission | Plain surface-muted panel with the tagline; no illustration |
-| Listing cards and listing page (physical items, digital notes) | The **owner's own photo** of the item, uploaded with the listing (same upload pipeline as profile photos) | Neutral surface-muted block with the type icon, same size |
+| Listing cards and listing page (physical items, digital notes) | The **owner's own photo** of the item, uploaded with the listing (same upload pipeline as profile photos) | Cards: an 84px surface-muted strip with the type icon + type pill (same height as the skill strip, so a grid without photos still looks calm). Listing page: no image block at all |
 | Skills and needs | **No photo by design**: skill = primary-soft strip (84px) with owner avatar + "Skill or help" pill; need = need-soft strip (56px) with "Need" | – |
 | Avatars | Approved profile photo (§5) | Initials |
 | Campus meeting places (later, optional) | A photo of the spot, so students recognise it ("Library entrance") | Name + description only |
@@ -217,6 +217,14 @@ Not yet designed: profile (incl. photo upload and crop), post-a-listing form (in
   - Labels and limits come from the API.
   - "Contact details" wording.
   - Tokens renamed from gradient to flat (`--color-brand`).
+- **2026-11-09, during the reskin (Claude):**
+  - Cards without a photo get an 84px strip, not a full-size empty block (§6).
+  - Card dates are short ("Posted 8 Nov").
+  - Field hints sit between the label and the input (§5).
+  - The browser-tab icon is the flat SwapSpace mark.
+  - Until a campus photo exists, the landing shows a plain panel with a clearly labelled example exchange.
+  - Header and footer only link to pages that exist.
+  - Atkinson's slashed zero ("10:00") is kept on purpose: it can't be confused with the letter O.
 - **Prototype rendering fixes to carry over** (not design changes):
   - White text on brand buttons.
   - The overlaps on the Landing heading, the Request heading, the Exchange title and the History rows.

@@ -169,7 +169,7 @@ export function ListingForm({
 
   return (
     <div className="editor-layout">
-      <div className="card card--elevated">
+      <div className="card">
         {submit.kind === 'error' && (
           <Alert tone="error" title={mode === 'create' ? "Couldn't publish your listing" : "Couldn't save your changes"}>
             <p>{submit.message}</p>

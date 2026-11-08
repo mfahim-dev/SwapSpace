@@ -1,4 +1,5 @@
-import { Link } from 'react-router'
+import { useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router'
 import type { MyProfile } from '../api/me'
 import { useAuth } from '../auth/AuthContext'
 import { RequireSignedIn } from '../auth/RequireSignedIn'
@@ -16,82 +17,78 @@ export function HomePage() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Signed out: what SwapSpace is, and how to join                      */
+/* Signed out: what SwapSpace is, and how to join (DESIGN.md PUB-01)    */
 /* ------------------------------------------------------------------ */
 
+// A real photo of the campus goes here once we have one we may use (DESIGN.md §6: real
+// photos only). Put the file in web/public/images/ and set the path, e.g. '/images/campus.webp'.
+const CAMPUS_PHOTO: { src: string; alt: string } | null = null
+
 const STEPS = [
-  { title: 'Post what you have or need', text: 'A book, your notes, an hour of tutoring. Or ask for exactly what you’re looking for.' },
-  { title: 'See suggestions that fit', text: 'SwapSpace suggests matches and tells you why each one fits your need.' },
-  { title: 'Exchange step by step', text: 'Propose, accept, hand over. Every exchange shows its status until it’s completed.' },
+  {
+    title: 'List what you can offer',
+    text: 'Add a short description, say how you would exchange it, and set when you are usually free.',
+  },
+  {
+    title: 'Browse, or get suggestions that explain themselves',
+    text: 'Every suggestion says why it fits, such as a matching category or a need that lines up with an offer.',
+  },
+  {
+    title: 'Agree a meeting, then exchange',
+    text: 'Once the owner accepts, agree a time and a public place on campus, and follow the status until it is done.',
+  },
 ]
 
 const PROMISES: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'shield', title: 'Campus members only', text: 'Every account is a confirmed university email, so you’re always swapping with fellow students.' },
-  { icon: 'lock', title: 'Private by default', text: 'Your email and contact details are never shown publicly. You decide what to share.' },
-  { icon: 'coins', title: 'No money, ever', text: 'No payments, bidding or wallets. Swap, lend, give away, or trade skills.' },
+  {
+    icon: 'shield',
+    title: 'Campus members only',
+    text: 'Only students with a verified university email can join, post and request.',
+  },
+  {
+    icon: 'lock',
+    title: 'Private by default',
+    text: 'Your contact details stay hidden until you and the other person both choose to share them.',
+  },
+  {
+    icon: 'ban',
+    title: 'No money, ever',
+    text: 'Swap, lend, give away or help for free. Nothing is bought or sold on SwapSpace.',
+  },
 ]
 
-const LIFECYCLE: { label: string; state: 'done' | 'current' | 'todo' }[] = [
-  { label: 'Pending', state: 'done' },
-  { label: 'Accepted', state: 'done' },
-  { label: 'In progress', state: 'current' },
-  { label: 'Completed', state: 'todo' },
-]
-
-// An example exchange and an example suggestion (fictional), showing the two ideas that make
-// SwapSpace different: a visible exchange lifecycle and suggestions that explain themselves.
-// Decorative only, so it's hidden from screen readers (the text around it says the same).
-function Showcase() {
+// The hero picture. Until a real campus photo exists: a plain panel with an example of an
+// agreed handover, clearly labelled as an example (never an illustration or stock image).
+function HeroPicture() {
+  if (CAMPUS_PHOTO) {
+    return (
+      <figure className="hero-photo">
+        <img src={CAMPUS_PHOTO.src} alt={CAMPUS_PHOTO.alt} width={1600} height={1200} />
+      </figure>
+    )
+  }
   return (
-    <div className="showcase" aria-hidden="true">
-      <div className="mock-card">
-        <div className="mock-exchange__head">
-          <span className="mock-label">Exchange</span>
-          <span className="badge badge--info">
-            <span className="badge__dot" />
-            In progress
-          </span>
-        </div>
-        <div className="mock-exchange__people">
-          <div className="person">
-            <span className="avatar">AK</span>
-            <div>
-              <p className="person__name">Ali K.</p>
-              <p className="person__item">Database Systems textbook</p>
-            </div>
-          </div>
-          <span className="swap-icon">
-            <Icon name="swap" size={18} />
-          </span>
-          <div className="person person--end">
-            <span className="avatar avatar--teal">SK</span>
-            <div>
-              <p className="person__name">Sara K.</p>
-              <p className="person__item">1 hour of Python help</p>
-            </div>
-          </div>
-        </div>
-        <ol className="stepper">
-          {LIFECYCLE.map((step) => (
-            <li key={step.label} className={step.state === 'todo' ? undefined : `is-${step.state}`}>
-              <span className="stepper__dot">{step.state === 'done' && <Icon name="check" size={12} strokeWidth={3} />}</span>
-              {step.label}
-            </li>
-          ))}
-        </ol>
-      </div>
-
-      <div className="mock-card mock-suggestion">
-        <span className="mock-suggestion__icon">
-          <Icon name="sparkles" size={20} />
+    <figure className="hero-photo">
+      <div className="hero-photo__card">
+        <span className="feature__icon" style={{ margin: 0 }}>
+          <Icon name="mapPin" size={20} />
         </span>
-        <div className="mock-suggestion__body">
-          <p className="mock-suggestion__title">Suggested for you · SQL help</p>
-          <p className="mock-suggestion__reason">“Matches your need for database tutoring”</p>
+        <div>
+          <p className="hero-photo__meta">Handover agreed</p>
+          <p className="hero-photo__title">A public spot on campus · Wed 10:00</p>
         </div>
-        <span className="score">99</span>
       </div>
-    </div>
+      <div className="hero-photo__card">
+        <span className="feature__icon" style={{ margin: 0 }}>
+          <Icon name="box" size={20} />
+        </span>
+        <div>
+          <p className="hero-photo__title">Casio fx-991ES calculator</p>
+          <p className="hero-photo__meta">Lend · between two students</p>
+        </div>
+      </div>
+      <figcaption>Example of an exchange on SwapSpace</figcaption>
+    </figure>
   )
 }
 
@@ -99,102 +96,114 @@ function Landing() {
   useDocumentTitle('')
   return (
     <>
-      <section className="hero" aria-labelledby="hero-heading">
-        <div className="container hero__inner">
+      <section className="landing-hero" aria-labelledby="hero-heading">
+        <div className="container landing-hero__inner">
           <div>
-            <p className="eyebrow">
-              <span className="eyebrow__tag">New</span>
-              The campus exchange, for students
+            <h1 id="hero-heading">Share what you know. Exchange what you need.</h1>
+            <p className="landing-hero__lead">
+              Lend a calculator, trade SQL help for design feedback, pass on last semester's notes. No money changes
+              hands, and everything stays between students on your campus.
             </p>
-            <h1 id="hero-heading">
-              Share what you <span className="serif-accent">know</span>.{' '}
-              <span className="gradient-text">Exchange what you need.</span>
-            </h1>
-            <p className="hero__lead">
-              Textbooks, calculators, notes and skills, swapped between students on your campus. No money, just people
-              helping each other.
-            </p>
-            <div className="hero__actions">
-              <Link to="/signup" className="button button--lg">
-                Create your account
+            <div className="landing-hero__actions">
+              <Link to="/listings" className="button button--lg">
+                Browse resources
                 <Icon name="arrowRight" size={18} />
               </Link>
-              <Link to="/login" className="button button--lg button--secondary">
-                Log in
+              <Link to="/post" className="button button--lg button--outline">
+                <Icon name="plus" size={18} />
+                Offer something
               </Link>
             </div>
-            <ul className="hero__note">
+            <ul className="check-list">
               <li>
-                <Icon name="checkCircle" size={16} />
-                University email only
+                <Icon name="check" size={16} />
+                Free, always
               </li>
               <li>
-                <Icon name="checkCircle" size={16} />
-                Free, no payments
+                <Icon name="check" size={16} />
+                Campus students only
               </li>
               <li>
-                <Icon name="checkCircle" size={16} />
-                Private by default
+                <Icon name="check" size={16} />
+                Contact details stay private
               </li>
             </ul>
           </div>
-          <Showcase />
+          <HeroPicture />
         </div>
       </section>
 
-      <section className="section" aria-labelledby="how-heading">
-        <div className="container">
-          <div className="section__header">
-            <span className="section__kicker gradient-text">How it works</span>
-            <h2 id="how-heading">
-              From “I need this” to “thanks, <span className="serif-accent">got it</span>”
-            </h2>
-            <p>Three simple steps, with the status visible the whole way.</p>
-          </div>
-          <ol className="grid-3" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-            {STEPS.map((step, index) => (
-              <li key={step.title} className="card card--interactive feature">
-                <span className="step-number" aria-hidden="true">
-                  {index + 1}
-                </span>
-                <h3>{step.title}</h3>
-                <p>{step.text}</p>
-              </li>
-            ))}
-          </ol>
+      <section className="container landing-panels" aria-label="What you can exchange">
+        <div className="landing-panel">
+          <span className="eyebrow">Resources</span>
+          <h2>Things to lend, swap or give away</h2>
+          <p>Textbooks, scientific calculators, lab kits, your own notes, a spare charger.</p>
+          <Link to="/listings?type=physical_resource,digital_resource" className="text-link">
+            Browse listings
+            <Icon name="arrowRight" size={16} />
+          </Link>
+        </div>
+        <div className="landing-panel landing-panel--soft">
+          <span className="eyebrow">Skills</span>
+          <h2>An hour of what you know for an hour of what you don't</h2>
+          <p>Tutoring, design feedback, code reviews, language practice, interview prep.</p>
+          <Link to="/listings?type=skill" className="text-link">
+            Browse skills and help
+            <Icon name="arrowRight" size={16} />
+          </Link>
         </div>
       </section>
 
-      <section className="section" aria-labelledby="trust-heading" style={{ paddingTop: 0 }}>
-        <div className="container">
-          <div className="section__header">
-            <span className="section__kicker gradient-text">Built on trust</span>
-            <h2 id="trust-heading">A safe, simple place to help each other out</h2>
+      <section id="how" className="container section" aria-labelledby="how-heading">
+        <div className="section__header">
+          <h2 id="how-heading">How a swap works</h2>
+        </div>
+        <ol className="steps">
+          {STEPS.map((step, index) => (
+            <li key={step.title}>
+              <span className="steps__number" aria-hidden="true">
+                {index + 1}
+              </span>
+              <h3>{step.title}</h3>
+              <p>{step.text}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section id="trust" className="trust-band" aria-labelledby="trust-heading">
+        <div className="container trust-band__inner">
+          <div className="trust-band__intro">
+            <h2 id="trust-heading">Campus members only. Private by default. No money, ever.</h2>
+            <p>
+              Campus membership and the other checks here are signals, not guarantees. Meet in a public place on campus,
+              check the item, and use your own judgement.
+            </p>
           </div>
-          <div className="grid-3">
+          <ul className="trust-band__list">
             {PROMISES.map((promise) => (
-              <div key={promise.title} className="card card--interactive feature">
-                <span className="feature__icon">
-                  <Icon name={promise.icon} size={22} />
-                </span>
+              <li key={promise.title}>
+                <Icon name={promise.icon} size={22} />
                 <h3>{promise.title}</h3>
                 <p>{promise.text}</p>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       </section>
 
-      <section className="section" style={{ paddingTop: 0 }}>
-        <div className="container">
-          <div className="cta-band">
-            <h2>
-              Ready to <span className="serif-accent">swap</span>?
-            </h2>
-            <p>Create your account with your university email. It takes less than a minute.</p>
-            <Link to="/signup" className="button button--lg button--light">
-              Get started
-              <Icon name="arrowRight" size={18} />
+      <section className="container section" aria-labelledby="start-heading">
+        <div className="closing-cta">
+          <div>
+            <h2 id="start-heading">Start with one thing you could lend this week.</h2>
+            <p>A textbook, a calculator or an hour of your time. It takes about a minute to post.</p>
+          </div>
+          <div className="closing-cta__actions">
+            <Link to="/signup" className="button button--lg">
+              Join with campus email
+            </Link>
+            <Link to="/listings" className="button button--lg button--secondary">
+              Browse first
             </Link>
           </div>
         </div>
@@ -204,34 +213,81 @@ function Landing() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Signed in: your starting point                                      */
+/* Signed in: your starting point (DESIGN.md HOME-01)                   */
+/* "Needs your action" and "Suggested for you" arrive with the exchange */
+/* screens (M4c) and matching (M5).                                     */
 /* ------------------------------------------------------------------ */
 
-const COMING_SOON: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'shield', title: 'Reporting', text: 'Report a listing or a user; moderators review every report.' },
-  { icon: 'sparkles', title: 'Suggestions', text: 'See listings that fit your needs, with the reason for each match.' },
-  { icon: 'swap', title: 'Exchanges', text: 'Send proposals and follow each one from pending to completed.' },
+const TILES: { to: string; icon: IconName; title: string; sub: string }[] = [
+  {
+    to: '/listings?type=physical_resource,digital_resource',
+    icon: 'box',
+    title: 'Resources',
+    sub: 'Books, notes, equipment',
+  },
+  {
+    to: '/listings?type=skill',
+    icon: 'lightbulb',
+    title: 'Skills and help',
+    sub: 'Tutoring, reviews, lessons',
+  },
+  {
+    to: '/me/listings',
+    icon: 'list',
+    title: 'My posts',
+    sub: 'Edit, archive or close them',
+  },
 ]
 
 function Dashboard({ profile }: { profile: MyProfile }) {
   useDocumentTitle('Home')
+  const navigate = useNavigate()
+  const [query, setQuery] = useState('')
   const name = profile.displayName ?? emailName(profile.email)
 
+  function search(event: FormEvent) {
+    event.preventDefault()
+    const q = query.trim()
+    void navigate(q ? `/listings?q=${encodeURIComponent(q)}` : '/listings')
+  }
+
   return (
-    <div className="container page">
-      <section className="welcome" aria-labelledby="welcome-heading">
+    <div className="container page page--home">
+      <section className="home-head" aria-labelledby="welcome-heading">
         <span className="avatar avatar--lg" aria-hidden="true">
           {initials(profile.displayName, emailName(profile.email))}
         </span>
-        <div className="welcome__text">
+        <div className="home-head__text">
           <h1 id="welcome-heading">Welcome, {name}</h1>
           {/* Just the email (registration number in capitals), no "Signed in as" label. */}
-          <p className="welcome__email">{displayEmail(profile.email)}</p>
+          <p>{displayEmail(profile.email)}</p>
         </div>
+        <Link to="/post" className="button button--lg">
+          <Icon name="plus" size={18} />
+          Post something
+        </Link>
       </section>
 
+      <form className="search-box search-box--home" role="search" onSubmit={search}>
+        <label htmlFor="home-search" className="visually-hidden">
+          Search listings and needs
+        </label>
+        <Icon name="search" size={20} className="search-box__icon" />
+        <input
+          id="home-search"
+          className="input search-box__input"
+          type="search"
+          placeholder="Search for a book, a skill, a calculator"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        <button type="submit" className="button button--lg">
+          Search
+        </button>
+      </form>
+
       {!profile.displayName && (
-        <section className="card card--elevated setup-card" aria-labelledby="setup-heading">
+        <section className="card setup-card" aria-labelledby="setup-heading" style={{ marginTop: 'var(--space-6)' }}>
           <div className="setup-card__text">
             <span className="feature__icon">
               <Icon name="user" size={22} />
@@ -243,67 +299,23 @@ function Dashboard({ profile }: { profile: MyProfile }) {
           </div>
           <Link to="/profile" className="button">
             Set up profile
-            <Icon name="arrowRight" size={18} />
           </Link>
         </section>
       )}
 
-      <div className="section-title">
-        <h2>Get started</h2>
-      </div>
-      <div className="quick-actions">
-        <Link to="/listings" className="card card--interactive quick-action">
-          <span className="feature__icon">
-            <Icon name="search" size={22} />
-          </span>
-          <span>
-            <span className="quick-action__title">Browse</span>
-            <span className="quick-action__text">What students offer, and what they're looking for.</span>
-          </span>
-          <Icon name="arrowRight" size={18} className="quick-action__arrow" />
-        </Link>
-        <Link to="/post" className="card card--interactive quick-action">
-          <span className="feature__icon">
-            <Icon name="plus" size={22} />
-          </span>
-          <span>
-            <span className="quick-action__title">Post</span>
-            <span className="quick-action__text">Offer something, or ask for what you need.</span>
-          </span>
-          <Icon name="arrowRight" size={18} className="quick-action__arrow" />
-        </Link>
-        <Link to="/me/listings" className="card card--interactive quick-action">
-          <span className="feature__icon">
-            <Icon name="list" size={22} />
-          </span>
-          <span>
-            <span className="quick-action__title">My posts</span>
-            <span className="quick-action__text">Your listings and needs: edit, archive or close them.</span>
-          </span>
-          <Icon name="arrowRight" size={18} className="quick-action__arrow" />
-        </Link>
-      </div>
-
-      <div className="section-title">
-        <h2>Coming next</h2>
-        <span className="small muted">Arriving in the next milestones</span>
-      </div>
-      <div className="grid-3">
-        {COMING_SOON.map((item) => (
-          <div key={item.title} className="card coming-soon">
+      <nav className="home-tiles" aria-label="Start here">
+        {TILES.map((tile) => (
+          <Link key={tile.title} to={tile.to} className="card card--interactive home-tile">
             <span className="feature__icon">
-              <Icon name={item.icon} size={22} />
+              <Icon name={tile.icon} size={22} />
             </span>
-            <h3>
-              {item.title}
-              <span className="badge badge--neutral">Coming soon</span>
-            </h3>
-            <p className="muted" style={{ margin: 0 }}>
-              {item.text}
-            </p>
-          </div>
+            <span className="home-tile__text">
+              <span className="home-tile__title">{tile.title}</span>
+              <span className="home-tile__sub">{tile.sub}</span>
+            </span>
+          </Link>
         ))}
-      </div>
+      </nav>
     </div>
   )
 }

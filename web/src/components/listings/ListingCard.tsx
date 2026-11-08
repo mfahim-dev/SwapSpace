@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { labelFor, type Listing, type ListingOptions } from '../../api/listings'
-import { formatDate } from '../../lib/format'
+import { formatShortDate } from '../../lib/format'
 import { initials } from '../../lib/initials'
 import { Icon } from '../ui/Icon'
 import { statusBadge, typeIcon } from './listingDisplay'
@@ -30,55 +30,75 @@ export function ListingCard({
 }: ListingCardProps) {
   const archived = listing.status === 'archived'
   const badge = statusBadge(listing.status)
+  const isSkill = listing.type === 'skill'
 
   return (
-    <article className={`card listing-card${href ? ' card--interactive' : ''}${archived ? ' listing-card--archived' : ''}`}>
-      <div className="listing-card__meta">
-        <span className={`type-pill type-pill--${listing.type}`}>
-          <Icon name={typeIcon(listing.type)} size={15} />
-          {listing.type ? labelFor(options.types, listing.type) : 'Type not chosen yet'}
-        </span>
-        <span className="listing-card__category">{listing.category?.name ?? 'No category yet'}</span>
-        {archived && <span className={`badge badge--${badge.tone} listing-card__status`}>{badge.label}</span>}
-      </div>
-
-      <Heading className="listing-card__title">
-        {/* "Stretched link": the whole card is clickable, but only the title is the link,
-            so screen readers hear one clear link name instead of the whole card's text. */}
-        {href ? (
-          <Link to={href} state={linkState} className="listing-card__link">
-            {listing.title}
-          </Link>
+    <article
+      className={`card listing-card${href ? ' card--interactive' : ''}${archived ? ' listing-card--archived' : ''}`}
+    >
+      {/* Media strip (DESIGN.md §6). Items will show the owner's photo once uploads exist;
+          until then a neutral strip with the type icon. Skills never have a photo: their
+          strip shows the owner, so the treatment itself tells the type. */}
+      <div className={`listing-card__media${isSkill ? ' listing-card__media--skill' : ''}`}>
+        {isSkill ? (
+          <span className="avatar" aria-hidden="true">
+            {initials(listing.owner.displayName, 'S')}
+          </span>
         ) : (
-          listing.title
-        )}
-      </Heading>
-
-      <p className="listing-card__description">{listing.description}</p>
-
-      {(listing.exchangeModes.length > 0 || listing.condition) && (
-        <ul className="tag-list" aria-label="Exchange details">
-          {listing.exchangeModes.map((mode) => (
-            <li key={mode} className="tag">
-              {labelFor(options.exchangeModes, mode)}
-            </li>
-          ))}
-          {listing.condition && (
-            <li className="tag tag--quiet">Condition: {labelFor(options.conditions, listing.condition)}</li>
-          )}
-        </ul>
-      )}
-
-      <div className="listing-card__footer">
-        {showOwner && (
-          <span className="listing-card__owner">
-            <span className="avatar avatar--sm" aria-hidden="true">
-              {initials(listing.owner.displayName, 'S')}
-            </span>
-            {listing.owner.displayName ?? 'SwapSpace member'}
+          <span className="listing-card__media-icon" aria-hidden="true">
+            <Icon name={typeIcon(listing.type)} size={22} />
           </span>
         )}
-        <span className="small muted">Posted {formatDate(listing.createdAt)}</span>
+        <span className={`type-pill type-pill--${listing.type}`}>
+          <Icon name={typeIcon(listing.type)} size={14} />
+          {listing.type ? labelFor(options.types, listing.type) : 'Type not chosen yet'}
+        </span>
+      </div>
+
+      <div className="listing-card__body">
+        <div className="listing-card__meta">
+          <span className="listing-card__category">{listing.category?.name ?? 'No category yet'}</span>
+          {archived && <span className={`badge badge--${badge.tone} listing-card__status`}>{badge.label}</span>}
+        </div>
+
+        <Heading className="listing-card__title">
+          {/* "Stretched link": the whole card is clickable, but only the title is the link,
+            so screen readers hear one clear link name instead of the whole card's text. */}
+          {href ? (
+            <Link to={href} state={linkState} className="listing-card__link">
+              {listing.title}
+            </Link>
+          ) : (
+            listing.title
+          )}
+        </Heading>
+
+        <p className="listing-card__description">{listing.description}</p>
+
+        {(listing.exchangeModes.length > 0 || listing.condition) && (
+          <ul className="tag-list" aria-label="Exchange details">
+            {listing.exchangeModes.map((mode) => (
+              <li key={mode} className="tag">
+                {labelFor(options.exchangeModes, mode)}
+              </li>
+            ))}
+            {listing.condition && (
+              <li className="tag tag--quiet">Condition: {labelFor(options.conditions, listing.condition)}</li>
+            )}
+          </ul>
+        )}
+
+        <div className="listing-card__footer">
+          {showOwner && (
+            <span className="listing-card__owner">
+              <span className="avatar avatar--sm" aria-hidden="true">
+                {initials(listing.owner.displayName, 'S')}
+              </span>
+              {listing.owner.displayName ?? 'SwapSpace member'}
+            </span>
+          )}
+          <span className="small muted">Posted {formatShortDate(listing.createdAt)}</span>
+        </div>
       </div>
     </article>
   )

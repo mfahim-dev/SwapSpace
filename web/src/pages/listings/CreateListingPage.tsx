@@ -38,7 +38,7 @@ export function CreateListingPage() {
           {/* The API refuses listings without a display name (409 PROFILE_INCOMPLETE).
               Saying so up front saves the user from filling in the whole form first. */}
           {!profile.displayName ? (
-            <section className="card card--elevated setup-card" aria-labelledby="name-needed-heading">
+            <section className="card setup-card" aria-labelledby="name-needed-heading">
               <div className="setup-card__text">
                 <span className="feature__icon">
                   <Icon name="user" size={22} />
