@@ -27,3 +27,12 @@ export function parseInput<Schema extends z.ZodType>(schema: Schema, input: unkn
     issues: toIssues(result.error),
   });
 }
+
+// A 400 about one field that only the service can check (e.g. "that category doesn't
+// exist" needs the database). Same shape as parseInput's errors, so clients handle both
+// the same way.
+export function fieldError(field: string, message: string): AppError {
+  return new AppError(400, "VALIDATION_ERROR", "Some fields are invalid", {
+    issues: [{ field, message }] satisfies ValidationIssue[],
+  });
+}

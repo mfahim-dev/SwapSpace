@@ -1,16 +1,14 @@
 import { z } from "zod";
+import { collapseWhitespace, CONTROL_CHARS, normaliseLineEndings } from "./text.js";
 
 // Letters from any language (so Urdu names work), combining marks, digits,
 // spaces and . ' - _   Nothing else, so no emoji walls or invisible characters.
 const DISPLAY_NAME_PATTERN = /^[\p{L}\p{M}\p{N} .'_-]+$/u;
 
-// Control characters other than tab and newline (e.g. NUL, backspace, escape codes).
-const CONTROL_CHARS = /[\u0000-\u0008\u000B-\u001F\u007F]/;
-
 const displayName = z
   .string({ error: "Display name must be text" })
   .trim()
-  .overwrite((value) => value.replace(/\s+/g, " ")) // "Sara    K." -> "Sara K."
+  .overwrite(collapseWhitespace) // "Sara    K." -> "Sara K."
   // abort: stop at the first problem, so the user sees one clear message per field
   .min(2, { error: "Display name must be at least 2 characters", abort: true })
   .max(50, { error: "Display name can be at most 50 characters", abort: true })
@@ -18,7 +16,7 @@ const displayName = z
 
 const bio = z
   .string({ error: "Bio must be text or null" })
-  .overwrite((value) => value.replace(/\r\n?/g, "\n")) // Windows line endings -> \n
+  .overwrite(normaliseLineEndings)
   .trim()
   .max(300, { error: "Bio can be at most 300 characters", abort: true })
   .refine((value) => !CONTROL_CHARS.test(value), "Bio contains characters that aren't allowed")

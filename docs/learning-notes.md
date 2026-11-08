@@ -158,7 +158,7 @@ await prisma.listing.findMany({ where: { ownerId: userId } });
 
 ## 5. The database
 
-**Status (M3 in progress):** `profiles` (id = Supabase user id, private email, display name, bio, `role`, `account_status`) and `categories` (subject areas such as Databases or Physics, shared by offers and needs), both with Row Level Security on. `listings` and `needs` are next.
+**Status (M3 in progress):** `profiles` (id = Supabase user id, private email, display name, bio, `role`, `account_status`) and `categories` (subject areas such as Databases or Physics, shared by offers and needs), both with Row Level Security on. and `listings` (offers: physical items, digital notes, skills). `needs` is next.
 
 ### Two connection strings
 
@@ -170,7 +170,7 @@ await prisma.listing.findMany({ where: { ownerId: userId } });
 ### Tables: built (✅) and planned
 
 ```
-profiles ✅ ──owns──> listings ──category──> categories ✅
+profiles ✅ ──owns──> listings ✅ ──category──> categories ✅
    │                  │
    └─creates─> needs  └─is about─> exchange_requests ──< exchange_events
 reports ─── about a listing or user
@@ -764,3 +764,94 @@ GET /api/v1/categories   (no token needed)
 1. `cd api && npm run dev`, then open `http://localhost:4000/api/v1/categories` in a browser. No login is needed.
 2. In Supabase's Table Editor, set `is_active = false` on "Physics", then reload (with DevTools → Network → "Disable cache" ticked, because of the 5-minute cache). Physics disappears. Set it back to `true`.
 3. In Supabase's SQL editor, try `INSERT INTO categories (slug, name, updated_at) VALUES ('Bad Slug', 'Test', now());` and read the `categories_slug_format` error.
+
+---
+
+### M3b: Listings table + create a listing (`POST /api/v1/listings`)
+**Built:** the `listings` table, `POST /api/v1/listings` (signed in), and a public `GET /api/v1/listing-options` that tells clients the labels and rules. 42 new tests (134 API tests in total).
+
+**Example (Sara offers SQL help):**
+```
+POST /api/v1/listings   Authorization: Bearer <Sara's token>
+{ "type": "skill", "categoryId": "818a…", "title": "SQL help for beginners",
+  "description": "I can explain joins, GROUP BY and subqueries with practice queries.",
+  "exchangeModes": ["skill_exchange", "free_help"], "availability": ["weekday_evenings"] }
+
+→ 201   Location: /api/v1/listings/3f9a…
+{ "id": "3f9a…", "type": "skill", "title": "SQL help for beginners", …,
+  "category": { "slug": "databases", "name": "Databases", … },
+  "condition": null, "rightsDeclared": false, "status": "active",
+  "owner": { "id": "0b6f…", "displayName": "Sara K." }, … }
+
+Same body with "exchangeModes": ["lend"]
+→ 400 { "error": { "code": "VALIDATION_ERROR", "details": { "issues": [
+        { "field": "exchangeModes", "message": "Skill or help can be offered as: Skill exchange, Free help" } ] } } }
+
+Same body with "ownerId": "<Ali's id>"           → 400  ownerId: "This field can't be set here"
+Sara has no display name yet                     → 409  PROFILE_INCOMPLETE
+No token                                         → 401  UNAUTHENTICATED
+```
+
+#### The table
+
+| Column | Why it's there |
+|---|---|
+| `owner_id` → `profiles` | Who offers it. **Always from the token**, never the body |
+| `category_id` → `categories` | Subject; matching compares this with a need's category |
+| `type` | `physical_resource`, `digital_resource` or `skill` |
+| `exchange_modes` (array) | A textbook can be "swap **or** lend", so it's a list, not one value |
+| `condition` | Physical items only (new … worn), so people know what they'll get |
+| `availability` (array) | Weekday mornings/afternoons/evenings, weekends. Coarse on purpose, so M5 can compare it |
+| `rights_declared_at` | Digital notes only: *when* the owner confirmed they may share them |
+| `status`, `archived_at` | `active` / `archived` (archive, never delete; M3c) |
+
+**Why needs are a separate table (not a 4th type).** An offer and a need hold different information: an offer has a condition, a rights declaration and modes it *offers*; a need says what's *wanted* (which type, which modes are acceptable). Matching (M5) is "needs × offers", which is clearest as two tables. One table with half the columns empty for each kind would need many "only if type = …" rules.
+
+#### New concepts
+
+**Postgres arrays and enums.** `exchange_modes` is an `ExchangeMode[]` column, a list of enum values in one cell. In MySQL you'd use a separate `listing_modes` table (or a `SET` column). An array works here because the list is tiny, fixed and always loaded with the listing. An enum means the database refuses `'sell'`.
+
+**Rules that depend on another field.** Which modes are allowed depends on `type` (you can't *lend* a skill or a digital copy). Zod's `.superRefine` runs after every field is valid on its own, compares fields, and reports each problem **on the field the user must fix** (`exchangeModes`, `condition`, `rightsDeclaration`), so the website can show it in the right place.
+
+**One source of truth for rules: `listingRules.ts`.** The allowed-modes table is used by the validator **and** sent to clients by `GET /listing-options`. The website will build its form from that response (only showing "Lend" for physical items), so React never contains the rule. This is architecture rule 1, and it means a Flutter app would get the same rules for free. The tables are typed `Record<ListingType, …>`, so if someone adds a new type to the Prisma enum, TypeScript won't compile until it has a label and rules.
+
+**Defence in depth, part 2: CHECK constraints across columns.** The migration adds 8 database rules, e.g.:
+```sql
+CHECK (("type" = 'physical_resource') = ("condition" IS NOT NULL))
+```
+This reads as "it's a physical item **exactly when** it has a condition". Comparing two booleans with `=` covers both directions in one line. I tried inserting 7 impossible rows straight into the real database (bypassing the API); every one was refused by the right constraint, and deleting a category that listings use was refused by the foreign key (`ON DELETE RESTRICT`). The trade-off: the allowed-modes table now exists in two places (TypeScript and SQL), so changing it means changing both. That's acceptable for a rule this important, and the comment in each place says so.
+
+**Mass assignment, again.** `strictObject` rejects `ownerId`, `status`, `archivedAt`… with 400, and the service writes every column by name. Even if the schema were broken, the owner could only be the token's user. A test sends Ali's id as `ownerId` and expects 400.
+
+**Status code choices.**
+- `201 Created` + a `Location` header (where the new listing lives) is the REST convention for "a new resource was made".
+- `400` for a missing/inactive category, as a field error on `categoryId`, so the form highlights the category picker. It is *not* 404: the URL `/listings` exists; it's one field in the body that's wrong.
+- `409 PROFILE_INCOMPLETE` when the owner has no display name: the request itself is fine, but the **current state** of the account doesn't allow it yet. Why the rule? A listing shows its owner's name, and anonymous offers are harder to trust (HCI: trust).
+
+**Recording *when*, not just *whether*.** `rights_declared_at` is a timestamp, not a boolean. If someone reports a pirated PDF later (M6), moderators can see that the owner explicitly declared their rights, and when. Clients only see `rightsDeclared: true/false`.
+
+**Running lookups in parallel.** The service needs the owner's display name and the category. They don't depend on each other, so `Promise.all` runs both queries at the same time (roughly halving the wait). C# comparison: `await Task.WhenAll(a, b)`.
+
+**Breaking a rule on purpose.** I added `"lend"` to the skill rules: 2 tests failed (the schema test and the HTTP test). I put it back and all passed. A test that has never failed might not be testing anything.
+
+#### Lesson learned
+My first manual check after this slice returned `404` for both new routes. The cause: the test server from M3a was **still running** on the same port with the old code. Stopping it had only killed the `npx` wrapper, not the Node process inside it. **Takeaway:** when a result makes no sense, check what's actually running (`lsof -i :4099`) before debugging the code.
+
+#### Questions I should be able to answer
+1. *Why can't a student post a listing as someone else?* The owner comes only from the verified token. `ownerId` in the body is rejected (400), and the service sets `ownerId: auth.userId` explicitly.
+2. *Where does the rule "skills can't be lent" live? Is it in the website?* In `api/src/services/listingRules.ts`, enforced by the Zod schema and mirrored by a database CHECK constraint. The website only reads the rules from `GET /listing-options`.
+3. *Why use an array column for exchange modes instead of a join table?* The list is tiny, fixed, always read with the listing, and constrained by an enum and a CHECK. A join table adds a second table and joins with no benefit here. If modes ever needed their own data (e.g. a lending period per mode), I'd switch to a table.
+4. *Why both Zod validation and CHECK constraints?* Zod gives friendly, per-field messages. CHECK constraints guarantee the data is valid no matter which code (or bug, or future script) writes it.
+5. *Why 409 for a missing display name, not 400 or 403?* The body is valid (not 400) and the user is allowed to post (not 403). Their profile's current state conflicts with the request until they add a name.
+
+**Try it** (token: see M2a "Try it"):
+1. `curl http://localhost:4000/api/v1/listing-options` and see which modes each type allows.
+2. Get a category id from `/api/v1/categories`, then:
+   ```bash
+   curl -i -X POST http://localhost:4000/api/v1/listings \
+     -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+     -d '{"type":"skill","categoryId":"<id>","title":"SQL help for beginners","description":"I can explain joins and GROUP BY with practice queries.","exchangeModes":["free_help"]}'
+   ```
+   You get `201`; check the new row in Supabase's Table Editor.
+3. Change `exchangeModes` to `["lend"]`, then add `"ownerId":"…"`, then remove your display name on `/profile`, and read each error.
+4. In Supabase's SQL editor, try to insert a skill with `ARRAY['lend']::"ExchangeMode"[]` and read the `listings_modes_fit_type` error.
