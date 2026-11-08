@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CreateListingInput } from "../src/schemas/listing.schema.js";
-import { createListing } from "../src/services/listing.service.js";
+import type { SignedInUser } from "../src/lib/auth/types.js";
+import { archiveListing, createListing, getListing, updateListing } from "../src/services/listing.service.js";
 import { AppError } from "../src/utils/AppError.js";
 
 // Fake Prisma client: only the methods the service uses.
@@ -8,7 +9,7 @@ const { db } = vi.hoisted(() => ({
   db: {
     profile: { findUnique: vi.fn() },
     category: { findFirst: vi.fn() },
-    listing: { create: vi.fn() },
+    listing: { create: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
   },
 }));
 vi.mock("../src/lib/prisma.js", () => ({ prisma: db }));
@@ -52,6 +53,10 @@ beforeEach(() => {
   db.profile.findUnique.mockReset().mockResolvedValue({ displayName: "Sara K." });
   db.category.findFirst.mockReset().mockResolvedValue({ id: CATEGORY_ID });
   db.listing.create.mockReset().mockResolvedValue(rowFor());
+  db.listing.findUnique.mockReset().mockResolvedValue(rowFor());
+  db.listing.update.mockReset().mockImplementation(async ({ data }: { data: Record<string, unknown> }) =>
+    rowFor(Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined))),
+  );
 });
 
 describe("createListing", () => {
@@ -142,11 +147,203 @@ describe("createListing", () => {
       availability: ["weekends"],
       rightsDeclared: false,
       status: "active",
+      archivedAt: null,
       owner: { id: auth.userId, displayName: "Sara K." },
+      viewerCan: { edit: true, archive: true },
       createdAt: "2026-11-08T10:00:00.000Z",
       updatedAt: "2026-11-08T10:00:00.000Z",
     });
+    // Internal columns stay internal (archivedAt IS shown: the owner sees when they archived).
     expect(view).not.toHaveProperty("ownerId");
-    expect(view).not.toHaveProperty("archivedAt");
+    expect(view).not.toHaveProperty("categoryId");
+    expect(view).not.toHaveProperty("rightsDeclaredAt");
+  });
+});
+
+// Viewers for the read/edit/archive rules (all fictional).
+const sara: SignedInUser = { ...auth, role: "member" }; // the owner
+const bilal: SignedInUser = { userId: "5c2e8f1a-3b4d-4a6e-8f9a-1b2c3d4e5f60", email: "bilal.test@cuiatd.edu.pk", role: "member" };
+const moderator: SignedInUser = { userId: "9d8c7b6a-5f4e-4d3c-8b2a-0f1e2d3c4b5a", email: "mod.test@cuiatd.edu.pk", role: "moderator" };
+const LISTING_ID = "3f9a1c7e-5b2d-4e8f-9a6c-0d1e2f3a4b5c";
+const archivedRow = () => rowFor({ status: "archived", archivedAt: new Date("2026-11-09T09:00:00Z") });
+
+describe("getListing (who can see what)", () => {
+  it("shows an active listing to any signed-in student, without edit rights", async () => {
+    const view = await getListing(bilal, LISTING_ID);
+
+    expect(view.id).toBe(LISTING_ID);
+    expect(view.viewerCan).toEqual({ edit: false, archive: false });
+  });
+
+  it("gives the owner edit and archive rights on an active listing", async () => {
+    expect((await getListing(sara, LISTING_ID)).viewerCan).toEqual({ edit: true, archive: true });
+  });
+
+  it("hides an archived listing from other students (404, not 403)", async () => {
+    db.listing.findUnique.mockResolvedValue(archivedRow());
+
+    await expect(getListing(bilal, LISTING_ID)).rejects.toMatchObject({ statusCode: 404, code: "NOT_FOUND" });
+  });
+
+  it("still shows an archived listing to its owner (no edit rights) and to moderators", async () => {
+    db.listing.findUnique.mockResolvedValue(archivedRow());
+
+    const ownerView = await getListing(sara, LISTING_ID);
+    expect(ownerView.status).toBe("archived");
+    expect(ownerView.archivedAt).toBe("2026-11-09T09:00:00.000Z");
+    expect(ownerView.viewerCan).toEqual({ edit: false, archive: false });
+    expect((await getListing(moderator, LISTING_ID)).status).toBe("archived");
+  });
+
+  it("returns 404 for a missing listing", async () => {
+    db.listing.findUnique.mockResolvedValue(null);
+
+    await expect(getListing(sara, LISTING_ID)).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  it("returns 404 for a malformed id without asking the database", async () => {
+    await expect(getListing(sara, "1 OR 1=1")).rejects.toMatchObject({ statusCode: 404 });
+    expect(db.listing.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateListing", () => {
+  it("updates only the sent fields, only on the owner's still-active listing", async () => {
+    await updateListing(sara, LISTING_ID, { title: "SQL and joins help" });
+
+    expect(db.listing.update).toHaveBeenCalledWith({
+      where: { id: LISTING_ID, ownerId: sara.userId, status: "active" },
+      data: {
+        categoryId: undefined,
+        title: "SQL and joins help",
+        description: undefined,
+        exchangeModes: undefined,
+        condition: undefined,
+        availability: undefined,
+      },
+      include: expect.any(Object),
+    });
+  });
+
+  it("returns 403 to another student, and changes nothing", async () => {
+    await expect(updateListing(bilal, LISTING_ID, { title: "Hijacked title" })).rejects.toMatchObject({
+      statusCode: 403,
+      code: "FORBIDDEN",
+    });
+    expect(db.listing.update).not.toHaveBeenCalled();
+  });
+
+  it("returns 403 to a moderator for now (moderator edits + audit log come in M6)", async () => {
+    await expect(updateListing(moderator, LISTING_ID, { title: "Moderated title" })).rejects.toMatchObject({
+      statusCode: 403,
+    });
+  });
+
+  it("returns 409 LISTING_ARCHIVED when the owner edits an archived listing", async () => {
+    db.listing.findUnique.mockResolvedValue(archivedRow());
+
+    await expect(updateListing(sara, LISTING_ID, { title: "Too late now" })).rejects.toMatchObject({
+      statusCode: 409,
+      code: "LISTING_ARCHIVED",
+    });
+  });
+
+  it("returns 404 (not 403) to another student for an archived listing", async () => {
+    db.listing.findUnique.mockResolvedValue(archivedRow());
+
+    await expect(updateListing(bilal, LISTING_ID, { title: "Probing" })).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  it("checks the rules on the MERGED listing: a skill can't be switched to lend", async () => {
+    await expect(updateListing(sara, LISTING_ID, { exchangeModes: ["lend"] })).rejects.toMatchObject({
+      statusCode: 400,
+      details: {
+        issues: [{ field: "exchangeModes", message: "Skill or help can be offered as: Skill exchange, Free help" }],
+      },
+    });
+    expect(db.listing.update).not.toHaveBeenCalled();
+  });
+
+  it("won't let a physical item's condition be cleared", async () => {
+    db.listing.findUnique.mockResolvedValue(rowFor({ type: "physical_resource", exchangeModes: ["lend"], condition: "good" }));
+
+    await expect(updateListing(sara, LISTING_ID, { condition: null })).rejects.toMatchObject({
+      details: { issues: [{ field: "condition", message: "Choose the item's condition" }] },
+    });
+  });
+
+  it("lets a physical item's condition change", async () => {
+    db.listing.findUnique.mockResolvedValue(rowFor({ type: "physical_resource", exchangeModes: ["lend"], condition: "good" }));
+
+    const view = await updateListing(sara, LISTING_ID, { condition: "fair" });
+
+    expect(view.condition).toBe("fair");
+  });
+
+  it("requires a NEW category to be active", async () => {
+    db.category.findFirst.mockResolvedValue(null);
+
+    await expect(
+      updateListing(sara, LISTING_ID, { categoryId: "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d" }),
+    ).rejects.toMatchObject({ statusCode: 400, details: { issues: [{ field: "categoryId" }] } });
+  });
+
+  it("doesn't re-check the category when it isn't changing (even if it was hidden since)", async () => {
+    await updateListing(sara, LISTING_ID, { categoryId: CATEGORY_ID, title: "Same category" });
+
+    expect(db.category.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("returns 409 if the listing was archived between the check and the update (race)", async () => {
+    db.listing.update.mockRejectedValue(Object.assign(new Error("Record not found"), { code: "P2025" }));
+
+    await expect(updateListing(sara, LISTING_ID, { title: "Other tab won" })).rejects.toMatchObject({
+      statusCode: 409,
+      code: "LISTING_ARCHIVED",
+    });
+  });
+});
+
+describe("archiveListing", () => {
+  it("archives the owner's active listing and records when", async () => {
+    vi.useFakeTimers({ now: new Date("2026-11-09T09:00:00Z") });
+
+    const view = await archiveListing(sara, LISTING_ID);
+
+    expect(db.listing.update).toHaveBeenCalledWith({
+      where: { id: LISTING_ID, ownerId: sara.userId, status: "active" },
+      data: { status: "archived", archivedAt: new Date("2026-11-09T09:00:00Z") },
+      include: expect.any(Object),
+    });
+    expect(view).toMatchObject({
+      status: "archived",
+      archivedAt: "2026-11-09T09:00:00.000Z",
+      viewerCan: { edit: false, archive: false },
+    });
+    vi.useRealTimers();
+  });
+
+  it("returns 403 to another student and to a moderator (for now)", async () => {
+    await expect(archiveListing(bilal, LISTING_ID)).rejects.toMatchObject({ statusCode: 403 });
+    await expect(archiveListing(moderator, LISTING_ID)).rejects.toMatchObject({ statusCode: 403 });
+    expect(db.listing.update).not.toHaveBeenCalled();
+  });
+
+  it("returns 409 when it's already archived", async () => {
+    db.listing.findUnique.mockResolvedValue(archivedRow());
+
+    await expect(archiveListing(sara, LISTING_ID)).rejects.toMatchObject({ statusCode: 409, code: "LISTING_ARCHIVED" });
+  });
+
+  it("returns 409 when two archive clicks race and the other one won", async () => {
+    db.listing.update.mockRejectedValue(Object.assign(new Error("Record not found"), { code: "P2025" }));
+
+    await expect(archiveListing(sara, LISTING_ID)).rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  it("doesn't hide unexpected database errors as 409", async () => {
+    db.listing.update.mockRejectedValue(new Error("connection lost"));
+
+    await expect(archiveListing(sara, LISTING_ID)).rejects.toThrow("connection lost");
   });
 });

@@ -17,7 +17,7 @@ export function createApiV1Router({ requireAuth, allowedEmailDomains }: ApiV1Dep
   router.use("/auth", createAuthRouter(allowedEmailDomains)); // public
   router.use("/categories", createCategoriesRouter()); // public
   router.use("/listing-options", createListingOptionsRouter()); // public
-  router.use("/listings", createListingsRouter(requireAuth)); // auth per route
+  router.use("/listings", createListingsRouter(requireAuth)); // signed in
   router.use("/me", createMeRouter(requireAuth));
   return router;
 }
