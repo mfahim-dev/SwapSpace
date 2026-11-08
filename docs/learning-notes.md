@@ -1373,3 +1373,39 @@ The next run showed a second problem: the queued transaction **timed out**. Each
 2. Why Atkinson Hyperlegible Next instead of Inter?
 3. Why is there no photo on the landing page yet, and what's shown instead?
 4. How did you check dark theme and narrow screens?
+
+---
+
+### M4h: API support for the exchange screens
+**Built:** the extra API pieces the design needs before its exchange screens can be built:
+- reasons for declining (optional) and cancelling (required);
+- "Declined" as the label for `rejected`;
+- a `nextStep` on every exchange saying who has to act now;
+- a summary endpoint (header badge, "Needs your action", activity counts);
+- a public options endpoint with every label, reason and limit;
+- A–Z sorting;
+- the owner's listing count on the listing page.
+
+29 new tests (409 API tests in total).
+
+**What happens:**
+1. Sara has two requests waiting. Her summary says `needsAction: 2` and each item's `nextStep` is "Accept or decline this request".
+2. She declines one with the reason "The timing doesn't work for me" and accepts the other.
+3. Ali's summary now shows one item, "Agree where and when to meet".
+4. He cancels with the reason "We couldn't agree a time". History shows *requested › accepted › cancelled (Reason: We couldn't agree a time)*.
+
+#### New concepts
+
+**Business rules about the UI still belong in the API.** "Whose move is it?" sounds like a screen question, but it depends on the status, who proposed the meeting, who already confirmed, and the mode (a give-away needs only the receiver). If the website worked this out itself, a future Flutter app would have to copy it, and the two could drift apart. So `nextStepFor` lives next to the state machine, and the badge, the "Your move" line and the "What's next" panel all read the same answer. The badge can never say "1 needs your action" while the page says "Waiting for Sara".
+
+**Codes, not free text, for reasons.** A reason is one of a few fixed codes ("not_needed", "no_reply"…) with a label. Free text would need moderation and could leak private details. Codes are also countable later ("most cancels are because nobody could agree a time": real evidence for the HCI report).
+
+**Route order matters.** `GET /exchange-requests/summary` has to be registered *before* `GET /exchange-requests/:id`, or Express would treat "summary" as an exchange id (and answer 404). A test checks this.
+
+**Options endpoints keep clients thin.** `/exchange-options` returns status labels, timeline wording with a `{name}` placeholder, reason lists and every limit (10–500 characters, 120 days, 08:00–20:45, 15-minute steps). Help text like "At least 10 characters" can't go stale when a rule changes.
+
+#### Questions I should be able to answer
+1. Why does the API, not the website, decide whose move it is?
+2. Why are cancel reasons fixed codes instead of a text box?
+3. Why must `/summary` be registered before `/:id`?
+4. What does `/exchange-options` contain, and why is it public?

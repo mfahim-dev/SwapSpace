@@ -3,6 +3,7 @@ import {
   deleteContact,
   getExchangeRequestById,
   getExchangeRequests,
+  getSummary,
   postAccept,
   postConfirmMeeting,
   postExchangeRequest,
@@ -20,6 +21,7 @@ export function createExchangeRequestsRouter(requireAuth: RequestHandler) {
   router.use(requireAuth);
   router.get("/", getExchangeRequests);
   router.post("/", postExchangeRequest);
+  router.get("/summary", getSummary); // before "/:id", or "summary" would be read as an id
   router.get("/:id", getExchangeRequestById);
   router.post("/:id/accept", postAccept); // owner
   router.post("/:id/reject", postReject); // owner

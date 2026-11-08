@@ -8,6 +8,9 @@ import {
   meetingBeforeReturnIssue,
   meetingBlock,
   meetingRuleIssues,
+  nextStepFor,
+  reasonLabel,
+  EXCHANGE_STATUS_LABELS,
   requestRuleIssues,
   viewerCanFor,
   type ExchangeState,
@@ -203,5 +206,53 @@ describe("contact sharing rules", () => {
         removeContact: false,
       });
     }
+  });
+});
+
+describe("nextStepFor (who has to act now)", () => {
+  const who = (st: ExchangeState) => [nextStepFor(st, "requester"), nextStepFor(st, "owner")].map((n) => `${n.who}:${n.code}`);
+  const meeting = (proposedBy: "requester" | "owner", confirmed: boolean) => ({ proposedBy, confirmed });
+
+  it("pending: the owner answers, the requester waits", () => {
+    expect(who(state())).toEqual(["them:awaiting_answer", "you:answer"]);
+  });
+
+  it("accepted: both plan; then the OTHER side confirms; then both meet and hand over", () => {
+    expect(who(state({ status: "accepted" }))).toEqual(["you:plan_meeting", "you:plan_meeting"]);
+    expect(who(state({ status: "accepted", meeting: meeting("requester", false) }))).toEqual([
+      "them:awaiting_meeting_confirmation",
+      "you:confirm_meeting",
+    ]);
+    expect(who(state({ status: "accepted", meeting: meeting("requester", true) }))).toEqual(["you:hand_over", "you:hand_over"]);
+  });
+
+  it("in progress: whoever still has to confirm; a give-away only needs the receiver", () => {
+    expect(who(state({ status: "in_progress" }))).toEqual(["you:confirm_done", "you:confirm_done"]);
+    expect(who(state({ status: "in_progress", ownerConfirmedAt: yesterday }))).toEqual(["you:confirm_done", "them:awaiting_confirmation"]);
+    expect(who(state({ status: "in_progress", mode: "give_away" }))).toEqual(["you:confirm_done", "them:awaiting_confirmation"]);
+  });
+
+  it("finished: nobody", () => {
+    expect(who(state({ status: "completed" }))).toEqual(["nobody:done", "nobody:done"]);
+    expect(who(state({ status: "rejected" }))).toEqual(["nobody:ended", "nobody:ended"]);
+    expect(who(state({ status: "cancelled" }))).toEqual(["nobody:ended", "nobody:ended"]);
+  });
+
+  it("always comes with a readable label", () => {
+    expect(nextStepFor(state(), "owner").label).toBe("Accept or decline this request");
+  });
+});
+
+describe("reasons and labels", () => {
+  it("labels a decline or cancel reason only for its own event type", () => {
+    expect(reasonLabel("rejected", "timing")).toBe("The timing doesn't work for me");
+    expect(reasonLabel("cancelled", "no_reply")).toBe("The other person stopped replying");
+    expect(reasonLabel("cancelled", "timing")).toBeNull(); // a decline code on a cancel
+    expect(reasonLabel("accepted", "other")).toBeNull();
+    expect(reasonLabel("rejected", null)).toBeNull();
+  });
+
+  it("calls a rejected request Declined (DESIGN.md)", () => {
+    expect(EXCHANGE_STATUS_LABELS.rejected).toBe("Declined");
   });
 });

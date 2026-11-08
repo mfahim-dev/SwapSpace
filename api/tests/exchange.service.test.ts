@@ -6,6 +6,7 @@ import {
   getExchangeRequest,
   listMyExchangeRequests,
   confirmMeeting,
+  getExchangeSummary,
   performExchangeAction,
   proposeMeeting,
   purgeExpiredContactShares,
@@ -24,6 +25,7 @@ const { db } = vi.hoisted(() => ({
       findMany: vi.fn(),
       update: vi.fn(),
       findUniqueOrThrow: vi.fn(),
+      groupBy: vi.fn(),
     },
     exchangeEvent: { create: vi.fn() },
     campusSpot: { findFirst: vi.fn(), count: vi.fn() },
@@ -253,7 +255,7 @@ describe("performExchangeAction: the CLAUDE.md worked example", () => {
     vi.useRealTimers();
 
     expect(db.exchangeEvent.create).toHaveBeenCalledWith({
-      data: { exchangeId: EXCHANGE_ID, actorId: sara.userId, type: "accepted", fromStatus: "pending", toStatus: "accepted" },
+      data: { exchangeId: EXCHANGE_ID, actorId: sara.userId, type: "accepted", fromStatus: "pending", toStatus: "accepted", reason: null },
     });
     expect(db.exchangeRequest.update).toHaveBeenCalledWith({
       where: { id: EXCHANGE_ID, status: "pending" }, // only if still pending
@@ -722,6 +724,61 @@ describe("shareContact / removeContact", () => {
           ],
         },
       },
+    });
+  });
+});
+
+describe("reasons (decline optional, cancel required)", () => {
+  it("stores the reason code on the timeline event and shows its label in History", async () => {
+    await performExchangeAction(sara, EXCHANGE_ID, "reject", "timing");
+    expect(db.exchangeEvent.create.mock.calls[0]![0].data).toMatchObject({ type: "rejected", reason: "timing" });
+
+    stored({ status: "rejected", endedAt: new Date() });
+    db.exchangeRequest.findUnique.mockResolvedValue({
+      ...current,
+      events: [
+        { id: "e1", type: "rejected", fromStatus: "pending", toStatus: "rejected", reason: "timing", createdAt: new Date(), actor: { id: sara.userId, displayName: "Sara K." } },
+        { id: "e2", type: "requested", fromStatus: null, toStatus: "pending", reason: null, createdAt: new Date(), actor: { id: ali.userId, displayName: "Ali R." } },
+      ],
+    });
+    const view = await getExchangeRequest(ali, EXCHANGE_ID);
+    expect(view.events?.map((e) => e.reason)).toEqual([{ code: "timing", label: "The timing doesn't work for me" }, null]);
+  });
+
+  it("passes a cancel reason through", async () => {
+    stored({ status: "accepted", acceptedAt: new Date() });
+    await performExchangeAction(ali, EXCHANGE_ID, "cancel", "not_needed");
+    expect(db.exchangeEvent.create.mock.calls[0]![0].data).toMatchObject({ type: "cancelled", reason: "not_needed" });
+  });
+
+  it("every exchange says who acts next", async () => {
+    expect((await getExchangeRequest(sara, EXCHANGE_ID)).nextStep).toEqual({ who: "you", code: "answer", label: "Accept or decline this request" });
+    expect((await getExchangeRequest(ali, EXCHANGE_ID)).nextStep).toMatchObject({ who: "them", code: "awaiting_answer" });
+  });
+});
+
+describe("getExchangeSummary", () => {
+  it("counts what needs MY action (by side), lists the 5 latest, and counts statuses per side", async () => {
+    const accepted = { status: "accepted", acceptedAt: new Date() };
+    db.exchangeRequest.findMany.mockResolvedValue([
+      exchangeRow({ id: "p1" }), // Ali sent it, pending: Sara answers -> not Ali's move
+      exchangeRow({ id: "a1", ...accepted }), // accepted, no meeting: Ali plans -> his move
+      exchangeRow({ id: "r1", requesterId: bilal.userId, ownerId: ali.userId }), // Ali received it, pending -> his move
+    ]);
+    db.exchangeRequest.groupBy
+      .mockResolvedValueOnce([{ status: "pending", _count: { _all: 1 } }]) // received
+      .mockResolvedValueOnce([{ status: "pending", _count: { _all: 1 } }, { status: "accepted", _count: { _all: 1 } }]); // sent
+
+    const summary = await getExchangeSummary(ali);
+
+    expect(summary.needsAction).toEqual({ total: 2, received: 1, sent: 1 });
+    expect(summary.items.map((i) => i.id)).toEqual(["a1", "r1"]);
+    expect(summary.counts.received).toEqual({ pending: 1, accepted: 0, in_progress: 0, completed: 0, rejected: 0, cancelled: 0 });
+    expect(summary.counts.sent).toMatchObject({ pending: 1, accepted: 1 });
+    // Only open exchanges are loaded for "needs action", only mine.
+    expect(db.exchangeRequest.findMany.mock.calls[0]![0].where).toEqual({
+      status: { in: ["pending", "accepted", "in_progress"] },
+      OR: [{ requesterId: ali.userId }, { ownerId: ali.userId }],
     });
   });
 });

@@ -9,7 +9,7 @@ import { AppError } from "../utils/AppError.js";
 import { fieldError } from "../utils/validation.js";
 import { needRuleIssues } from "./listingRules.js";
 import { requireDatabase } from "./profile.service.js";
-import { isRecordNotFound, isStaff, searchWordConditions } from "./serviceHelpers.js";
+import { browseOrder, isRecordNotFound, isStaff, searchWordConditions } from "./serviceHelpers.js";
 
 // Needs follow the same patterns as listings (see listing.service.ts): owner from the token,
 // public view only, viewerCan, 404 for things you may not see, race-safe updates.
@@ -221,6 +221,5 @@ export async function browseNeeds(viewer: SignedInUser, query: BrowseListingsQue
     ...(query.availability ? { availability: { hasSome: query.availability } } : {}),
     AND: searchWordConditions(query.q),
   };
-  const direction = query.sort === "oldest" ? "asc" : "desc";
-  return pageOfNeeds(viewer, where, [{ createdAt: direction }, { id: direction }], query.page, query.limit);
+  return pageOfNeeds(viewer, where, browseOrder(query.sort), query.page, query.limit);
 }

@@ -1,6 +1,7 @@
 import type { RequestHandler } from "express";
 import {
   AVAILABILITY_DAYS,
+  BROWSE_SORTS,
   AVAILABILITY_PARTS,
   AVAILABILITY_SLOTS,
   CONDITION_LABELS,
@@ -23,6 +24,7 @@ const listingOptions = {
   availabilityDays: AVAILABILITY_DAYS, // grid rows
   availabilityParts: AVAILABILITY_PARTS, // grid columns
   limits: LISTING_LIMITS,
+  sorts: Object.entries(BROWSE_SORTS).map(([value, label]) => ({ value, label })),
 };
 
 // GET /api/v1/listing-options (public)

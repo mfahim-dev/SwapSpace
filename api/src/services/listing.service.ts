@@ -14,7 +14,7 @@ import { fieldError } from "../utils/validation.js";
 import { cancelPendingRequestsForListing, EXCHANGE_TRANSACTION_OPTIONS } from "./exchange.service.js";
 import { listingRuleIssues } from "./listingRules.js";
 import { requireDatabase } from "./profile.service.js";
-import { isRecordNotFound, isStaff, searchWordConditions } from "./serviceHelpers.js";
+import { browseOrder, isRecordNotFound, isStaff, searchWordConditions } from "./serviceHelpers.js";
 
 // Kept exported from here too (tests and older imports use it).
 export { escapeLike } from "./serviceHelpers.js";
@@ -41,7 +41,7 @@ export interface ListingView {
   rightsDeclared: boolean; // shown as "Owner confirmed these are their own notes"
   status: ListingRow["status"];
   archivedAt: string | null;
-  owner: { id: string; displayName: string | null };
+  owner: { id: string; displayName: string | null; activeListings?: number }; // count only on GET /listings/:id
   // What the person asking may do with it, decided HERE so clients never re-implement
   // the rule (the website just shows or hides the Edit/Archive buttons).
   viewerCan: { edit: boolean; archive: boolean };
@@ -160,8 +160,13 @@ async function findOwnActiveListing(id: string, viewer: SignedInUser): Promise<L
 }
 
 // GET /listings/:id
+// The listing page also says how many active listings the owner has ("2 active listings",
+// DESIGN.md BRW-02 owner card). Only on this endpoint, not on every card in a list.
 export async function getListing(viewer: SignedInUser, id: string): Promise<ListingView> {
-  return toListingView(await findVisibleListing(id, viewer), viewer);
+  const row = await findVisibleListing(id, viewer);
+  const activeListings = await requireDatabase().listing.count({ where: { ownerId: row.ownerId, status: "active" } });
+  const view = toListingView(row, viewer);
+  return { ...view, owner: { ...view.owner, activeListings } };
 }
 
 // PATCH /listings/:id
@@ -306,11 +311,10 @@ export async function browseListings(viewer: SignedInUser, query: BrowseListings
     AND: searchWordConditions(query.q), // every word, in the title or description
   };
 
-  const direction = query.sort === "oldest" ? "asc" : "desc";
   const [rows, total] = await db.$transaction([
     db.listing.findMany({
       where,
-      orderBy: [{ createdAt: direction }, { id: direction }], // id: stable order across pages
+      orderBy: browseOrder(query.sort), // newest / oldest / A to Z, then id (stable across pages)
       skip: (query.page - 1) * query.limit,
       take: query.limit,
       include: listingInclude,

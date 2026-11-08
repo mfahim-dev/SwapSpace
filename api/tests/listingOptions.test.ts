@@ -31,6 +31,15 @@ describe("GET /api/v1/listing-options", () => {
     });
   });
 
+  it("lists the browse sort orders with labels (A to Z included)", async () => {
+    const res = await request(app).get("/api/v1/listing-options");
+    expect(res.body.sorts).toEqual([
+      { value: "newest", label: "Newest first" },
+      { value: "oldest", label: "Oldest first" },
+      { value: "title", label: "A to Z" },
+    ]);
+  });
+
   it("labels every exchange mode the database knows", async () => {
     const res = await request(app).get("/api/v1/listing-options");
 

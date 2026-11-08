@@ -15,6 +15,9 @@ import {
   actionBlock,
   confirmOutcome,
   contactBlock,
+  nextStepFor,
+  reasonLabel,
+  type NextStep,
   EXCHANGE_ACTION_VERBS,
   EXCHANGE_ACTIONS,
   EXCHANGE_LIMITS,
@@ -73,7 +76,7 @@ const exchangeDetailInclude = {
   },
   events: {
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: { id: true, type: true, fromStatus: true, toStatus: true, createdAt: true, actor: personSummary },
+    select: { id: true, type: true, fromStatus: true, toStatus: true, reason: true, createdAt: true, actor: personSummary },
   },
 } satisfies Prisma.ExchangeRequestInclude;
 
@@ -88,6 +91,7 @@ export interface ExchangeEventView {
   type: ExchangeDetailRow["events"][number]["type"];
   fromStatus: ExchangeRow["status"] | null;
   toStatus: ExchangeRow["status"];
+  reason: { code: string; label: string } | null; // declined (optional) or cancelled (required)
   actor: PersonSummary;
   createdAt: string;
 }
@@ -108,6 +112,7 @@ export interface ExchangeRequestView {
   endedAt: string | null;
   meeting: MeetingView | null;
   contacts?: ContactsView; // only on the detail (GET /:id and every change)
+  nextStep: NextStep; // who acts now and what (drives "What's next" and "Needs your action")
   viewerCan: ExchangeViewerCan;
   createdAt: string;
   updatedAt: string;
@@ -215,12 +220,16 @@ function toExchangeView(row: ExchangeRow | ExchangeDetailRow, party: ExchangePar
     acceptedAt: iso(row.acceptedAt),
     endedAt: iso(row.endedAt),
     meeting: meetingOf(row),
+    nextStep: nextStepFor(stateOf(row), party),
     viewerCan: viewerCanFor(stateOf(row), party),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
   if ("events" in row) {
-    view.events = row.events.map((event) => ({ ...event, createdAt: event.createdAt.toISOString() }));
+    view.events = row.events.map(({ reason, ...event }) => {
+      const label = reasonLabel(event.type, reason);
+      return { ...event, reason: reason && label ? { code: reason, label } : null, createdAt: event.createdAt.toISOString() };
+    });
     view.contacts = contactsOf(row, party);
   }
   return view;
@@ -451,6 +460,7 @@ export async function performExchangeAction(
   viewer: SignedInUser,
   id: string,
   action: ExchangeAction,
+  reason: string | null = null, // decline (optional) / cancel (required); validated by the schema
   attempt = 1,
 ): Promise<ExchangeRequestView> {
   const db = requireDatabase();
@@ -501,14 +511,14 @@ export async function performExchangeAction(
     const updated = await changeExchange(db, row.id, {
       where,
       data,
-      event: { actorId: viewer.userId, type: eventType, fromStatus: row.status, toStatus },
+      event: { actorId: viewer.userId, type: eventType, fromStatus: row.status, toStatus, reason },
       // Cancelling hides shared contacts at once by DELETING them (E6), in the same
       // transaction: if the cancel fails, the contacts stay.
       also: toStatus === "cancelled" ? [db.contactShare.deleteMany({ where: { exchangeId: row.id } })] : [],
     });
     return toExchangeView(updated, party);
   } catch (err) {
-    if (isRecordNotFound(err) && attempt < 3) return performExchangeAction(viewer, id, action, attempt + 1);
+    if (isRecordNotFound(err) && attempt < 3) return performExchangeAction(viewer, id, action, reason, attempt + 1);
     if (isRecordNotFound(err)) {
       throw new AppError(409, "INVALID_TRANSITION", "This request just changed. Reload it and try again.");
     }
@@ -730,6 +740,64 @@ export async function purgeExpiredContactShares(now: Date = new Date()): Promise
     },
   });
   return count;
+}
+
+// ---------------------------------------------------------------------------------------
+// Summary (M4h): the header badge, Home's "Needs your action" and "Your activity", tab counts
+// ---------------------------------------------------------------------------------------
+
+type StatusCounts = Record<ExchangeRow["status"], number>;
+
+export interface ExchangeSummary {
+  needsAction: { total: number; received: number; sent: number };
+  items: ExchangeRequestView[]; // the 5 most recently changed exchanges waiting for me
+  counts: { received: StatusCounts; sent: StatusCounts };
+}
+
+const NEEDS_ACTION_ITEMS = 5;
+const ALL_STATUSES: ExchangeRow["status"][] = ["pending", "accepted", "in_progress", "completed", "rejected", "cancelled"];
+
+function countsFrom(groups: { status: ExchangeRow["status"]; _count: { _all: number } }[]): StatusCounts {
+  const counts = Object.fromEntries(ALL_STATUSES.map((status) => [status, 0])) as StatusCounts;
+  for (const group of groups) counts[group.status] = group._count._all;
+  return counts;
+}
+
+// GET /exchange-requests/summary. "Needs my action" uses the same nextStepFor as every
+// exchange page, so the badge and the pages can never disagree. Only OPEN exchanges can
+// need action, and a student has few at a time (at most 20 pending sent), so they're
+// loaded and checked here rather than in SQL.
+export async function getExchangeSummary(viewer: SignedInUser): Promise<ExchangeSummary> {
+  const db = requireDatabase();
+  const [open, receivedGroups, sentGroups] = await db.$transaction([
+    db.exchangeRequest.findMany({
+      where: {
+        status: { in: [...OPEN_STATUSES] },
+        OR: [{ requesterId: viewer.userId }, { ownerId: viewer.userId }],
+      },
+      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+      take: 200, // safety cap; far above what one student can have open
+      include: exchangeInclude,
+    }),
+    db.exchangeRequest.groupBy({ by: ["status"], where: { ownerId: viewer.userId }, orderBy: { status: "asc" }, _count: { _all: true } }),
+    db.exchangeRequest.groupBy({ by: ["status"], where: { requesterId: viewer.userId }, orderBy: { status: "asc" }, _count: { _all: true } }),
+  ]);
+
+  const waiting = open
+    .map((row) => toExchangeView(row, partyOf(row, viewer)!))
+    .filter((view) => view.nextStep.who === "you");
+  return {
+    needsAction: {
+      total: waiting.length,
+      received: waiting.filter((view) => view.viewerRole === "owner").length,
+      sent: waiting.filter((view) => view.viewerRole === "requester").length,
+    },
+    items: waiting.slice(0, NEEDS_ACTION_ITEMS),
+    counts: {
+      received: countsFrom(receivedGroups as { status: ExchangeRow["status"]; _count: { _all: number } }[]),
+      sent: countsFrom(sentGroups as { status: ExchangeRow["status"]; _count: { _all: number } }[]),
+    },
+  };
 }
 
 // Archiving a listing cancels its PENDING requests (inside the archive's transaction);

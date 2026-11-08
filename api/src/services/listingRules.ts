@@ -187,3 +187,10 @@ export function needRuleIssues(need: NeedShape): RuleIssue[] {
   const modes = [...allowed].map((mode) => EXCHANGE_MODE_LABELS[mode].label).join(", ");
   return [{ field: "acceptableModes", message: `For ${types}, choose from: ${modes}` }];
 }
+
+// Browse sort orders, with their labels (GET /listing-options). Order = display order.
+export const BROWSE_SORTS = {
+  newest: "Newest first",
+  oldest: "Oldest first",
+  title: "A to Z",
+} as const;
