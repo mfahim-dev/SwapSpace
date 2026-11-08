@@ -16,7 +16,7 @@ A campus platform where students offer and request **resources** (books, notes, 
 |---|---|
 | M1 Skeleton (API `/health`, database, website) | ✅ Done |
 | M2 Auth, profile, roles | ✅ Done |
-| M3 Listings and needs, search/filter | 🚧 In progress (categories ✅, create listing ✅) |
+| M3 Listings and needs, search/filter | 🚧 In progress (categories ✅, create ✅, view/edit/archive ✅) |
 | M4 Exchange workflow | Planned |
 | M5 Matching with reasons | Planned |
 | M6 Reports and moderation | Planned |

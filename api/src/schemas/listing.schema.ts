@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Availability, ExchangeMode, ItemCondition, ListingType } from "../generated/prisma/enums.js";
-import { allowedModesMessage, LISTING_LIMITS, LISTING_TYPE_RULES } from "../services/listingRules.js";
+import { LISTING_LIMITS, listingRuleIssues } from "../services/listingRules.js";
 import { collapseWhitespace, CONTROL_CHARS, normaliseLineEndings } from "./text.js";
 
 const { titleMin, titleMax, descriptionMin, descriptionMax } = LISTING_LIMITS;
@@ -61,36 +61,46 @@ export const createListingSchema = z
     },
     { error: "Request body must be a JSON object" },
   )
-  // Rules that compare fields with each other. Only run once every field is valid on its
-  // own, and each problem is reported on the field the user has to fix.
+  // Rules that compare fields with each other (shared with edit, see listingRules.ts).
+  // Only run once every field is valid on its own; each problem is reported on the field
+  // the user has to fix.
   .superRefine((listing, ctx) => {
-    const rule = LISTING_TYPE_RULES[listing.type];
-
-    if (!listing.exchangeModes.every((mode) => rule.allowedExchangeModes.includes(mode))) {
-      ctx.addIssue({ code: "custom", path: ["exchangeModes"], message: allowedModesMessage(listing.type) });
-    }
-
-    if (rule.requiresCondition && !listing.condition) {
-      ctx.addIssue({ code: "custom", path: ["condition"], message: "Choose the item's condition" });
-    }
-    if (!rule.requiresCondition && listing.condition) {
-      ctx.addIssue({ code: "custom", path: ["condition"], message: "Condition only applies to physical items" });
-    }
-
-    if (rule.requiresRightsDeclaration && listing.rightsDeclaration !== true) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["rightsDeclaration"],
-        message: "Confirm these are your own materials or that you have the right to share them",
-      });
-    }
-    if (!rule.requiresRightsDeclaration && listing.rightsDeclaration === true) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["rightsDeclaration"],
-        message: "The rights declaration only applies to digital notes",
-      });
+    const issues = listingRuleIssues({
+      type: listing.type,
+      exchangeModes: listing.exchangeModes,
+      condition: listing.condition,
+      rightsDeclared: listing.rightsDeclaration === true,
+    });
+    for (const issue of issues) {
+      ctx.addIssue({ code: "custom", path: [issue.field], message: issue.message });
     }
   });
 
 export type CreateListingInput = z.output<typeof createListingSchema>;
+
+// PATCH /api/v1/listings/:id. Send only the fields to change.
+// Rules between fields (e.g. modes that fit the type) can't be checked here, because they
+// depend on the listing as it is now; the service checks them on the merged result.
+export const updateListingSchema = z
+  .strictObject(
+    {
+      // A listing can't change what it IS: a skill turning into a textbook would make its
+      // condition, rights declaration and any exchange history meaningless.
+      type: z.never({ error: "A listing's type can't be changed. Archive it and create a new one." }).optional(),
+      categoryId: z.uuid({ error: "Choose a category" }).optional(),
+      title: title.optional(),
+      description: description.optional(),
+      exchangeModes: exchangeModes.optional(),
+      condition: z.enum(ItemCondition, { error: "Choose the item's condition" }).nullable().optional(),
+      availability: availability.optional(),
+    },
+    { error: "Request body must be a JSON object" },
+  )
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "Send at least one field to change: categoryId, title, description, exchangeModes, condition, availability",
+    // Only when nothing else is wrong: a body of only forbidden fields ({ "role": "admin" })
+    // should get just "This field can't be set here", not a second, confusing message.
+    when: (payload) => payload.issues.length === 0,
+  });
+
+export type UpdateListingInput = z.output<typeof updateListingSchema>;

@@ -116,6 +116,13 @@ describe("PATCH /api/v1/me: users cannot change protected fields", () => {
     });
     expect(updateMyProfileMock).not.toHaveBeenCalled();
   });
+
+  it("gives exactly one message for a body of only a protected field (no extra 'send at least one field')", async () => {
+    const res = await patchMe({ role: "admin" });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.details.issues).toEqual([{ field: "role", message: "This field can't be set here" }]);
+  });
 });
 
 describe("PATCH /api/v1/me: invalid input returns 400 with a field message", () => {

@@ -1,10 +1,20 @@
 import { Router, type RequestHandler } from "express";
-import { postListing } from "../controllers/listings.controller.js";
+import {
+  getListingById,
+  patchListing,
+  postArchiveListing,
+  postListing,
+} from "../controllers/listings.controller.js";
 
-// requireAuth is added per route, not to the whole router: browsing and reading a
-// listing (M3c/M3d) will be public, while creating and editing need a signed-in user.
+// Every listing route needs a signed-in campus user, including reading: listings show a
+// student's name and when they're free, which shouldn't be visible to the whole internet.
+// (Categories and listing options stay public: they contain nothing about people.)
 export function createListingsRouter(requireAuth: RequestHandler) {
   const router = Router();
-  router.post("/", requireAuth, postListing);
+  router.use(requireAuth);
+  router.post("/", postListing);
+  router.get("/:id", getListingById);
+  router.patch("/:id", patchListing);
+  router.post("/:id/archive", postArchiveListing);
   return router;
 }

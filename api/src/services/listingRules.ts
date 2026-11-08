@@ -88,3 +88,49 @@ export function allowedModesMessage(type: ListingType): string {
   const names = rule.allowedExchangeModes.map((mode) => EXCHANGE_MODE_LABELS[mode].label);
   return `${rule.label} can be offered as: ${names.join(", ")}`;
 }
+
+// The rules that compare fields with each other, as a list of problems (empty = valid).
+// Used for create (on the request body) AND edit (on the listing as it WOULD be after
+// the change), so a partial edit can never sneak a listing into an invalid state.
+export interface ListingShape {
+  type: ListingType;
+  exchangeModes: readonly ExchangeMode[];
+  condition: ItemCondition | null | undefined;
+  rightsDeclared: boolean;
+}
+
+export interface RuleIssue {
+  field: string;
+  message: string;
+}
+
+export function listingRuleIssues(listing: ListingShape): RuleIssue[] {
+  const rule = LISTING_TYPE_RULES[listing.type];
+  const issues: RuleIssue[] = [];
+
+  if (!listing.exchangeModes.every((mode) => rule.allowedExchangeModes.includes(mode))) {
+    issues.push({ field: "exchangeModes", message: allowedModesMessage(listing.type) });
+  }
+
+  if (rule.requiresCondition && !listing.condition) {
+    issues.push({ field: "condition", message: "Choose the item's condition" });
+  }
+  if (!rule.requiresCondition && listing.condition) {
+    issues.push({ field: "condition", message: "Condition only applies to physical items" });
+  }
+
+  if (rule.requiresRightsDeclaration && !listing.rightsDeclared) {
+    issues.push({
+      field: "rightsDeclaration",
+      message: "Confirm these are your own materials or that you have the right to share them",
+    });
+  }
+  if (!rule.requiresRightsDeclaration && listing.rightsDeclared) {
+    issues.push({
+      field: "rightsDeclaration",
+      message: "The rights declaration only applies to digital notes",
+    });
+  }
+
+  return issues;
+}

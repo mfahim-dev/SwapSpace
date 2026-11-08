@@ -1,8 +1,11 @@
+import { z } from "zod";
 import type { Prisma } from "../generated/prisma/client.js";
 import type { AuthUser } from "../lib/auth/tokenVerifier.js";
-import type { CreateListingInput } from "../schemas/listing.schema.js";
+import type { SignedInUser } from "../lib/auth/types.js";
+import type { CreateListingInput, UpdateListingInput } from "../schemas/listing.schema.js";
 import { AppError } from "../utils/AppError.js";
 import { fieldError } from "../utils/validation.js";
+import { listingRuleIssues } from "./listingRules.js";
 import { requireDatabase } from "./profile.service.js";
 
 // Related rows loaded with every listing. Only the owner's PUBLIC fields are selected
@@ -26,12 +29,17 @@ export interface ListingView {
   availability: ListingRow["availability"];
   rightsDeclared: boolean; // shown as "Owner confirmed these are their own notes"
   status: ListingRow["status"];
+  archivedAt: string | null;
   owner: { id: string; displayName: string | null };
+  // What the person asking may do with it, decided HERE so clients never re-implement
+  // the rule (the website just shows or hides the Edit/Archive buttons).
+  viewerCan: { edit: boolean; archive: boolean };
   createdAt: string;
   updatedAt: string;
 }
 
-function toListingView(row: ListingRow): ListingView {
+function toListingView(row: ListingRow, viewer: AuthUser): ListingView {
+  const ownerActive = row.ownerId === viewer.userId && row.status === "active";
   return {
     id: row.id,
     type: row.type,
@@ -43,7 +51,9 @@ function toListingView(row: ListingRow): ListingView {
     availability: row.availability,
     rightsDeclared: row.rightsDeclaredAt !== null,
     status: row.status,
+    archivedAt: row.archivedAt?.toISOString() ?? null,
     owner: row.owner,
+    viewerCan: { edit: ownerActive, archive: ownerActive },
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -92,5 +102,139 @@ export async function createListing(auth: AuthUser, input: CreateListingInput): 
     include: listingInclude,
   });
 
-  return toListingView(listing);
+  return toListingView(listing, auth);
+}
+
+// ---------------------------------------------------------------------------------------
+// Reading, editing and archiving one listing
+// ---------------------------------------------------------------------------------------
+
+function isStaff(viewer: SignedInUser): boolean {
+  return viewer.role === "moderator" || viewer.role === "admin";
+}
+
+// Active listings are visible to every signed-in student. Archived ones only to their
+// owner and to moderators/admins (who review reports in M6).
+function canSee(row: ListingRow, viewer: SignedInUser): boolean {
+  return row.status === "active" || row.ownerId === viewer.userId || isStaff(viewer);
+}
+
+// Same answer for "doesn't exist", "malformed id" and "exists but you may not see it",
+// so nobody can probe which archived listings exist.
+function listingNotFound(): AppError {
+  return new AppError(404, "NOT_FOUND", "Listing not found");
+}
+
+function listingArchived(): AppError {
+  return new AppError(409, "LISTING_ARCHIVED", "This listing is archived and can't be changed");
+}
+
+// P2025 = Prisma's "the row to update wasn't found" (here: it matched no ACTIVE listing).
+function isRecordNotFound(err: unknown): boolean {
+  return typeof err === "object" && err !== null && "code" in err && err.code === "P2025";
+}
+
+// Loads a listing the viewer is allowed to see, or throws 404.
+async function findVisibleListing(id: string, viewer: SignedInUser): Promise<ListingRow> {
+  // Checked first: Postgres would reject a non-UUID with an error (a 500), not "not found".
+  if (!z.uuid().safeParse(id).success) throw listingNotFound();
+
+  const row = await requireDatabase().listing.findUnique({ where: { id }, include: listingInclude });
+  if (!row || !canSee(row, viewer)) throw listingNotFound();
+  return row;
+}
+
+// Edit and archive: only the owner, only while active. Order matters:
+//   404 (can't see it) -> 403 (can see it, not yours) -> 409 (yours, but archived).
+// Moderators editing/archiving other people's listings arrives in M6, together with the
+// audit log every moderator action must write.
+async function findOwnActiveListing(id: string, viewer: SignedInUser): Promise<ListingRow> {
+  const row = await findVisibleListing(id, viewer);
+  if (row.ownerId !== viewer.userId) {
+    throw new AppError(403, "FORBIDDEN", "Only the owner can change this listing");
+  }
+  if (row.status !== "active") throw listingArchived();
+  return row;
+}
+
+// GET /listings/:id
+export async function getListing(viewer: SignedInUser, id: string): Promise<ListingView> {
+  return toListingView(await findVisibleListing(id, viewer), viewer);
+}
+
+// PATCH /listings/:id
+export async function updateListing(
+  viewer: SignedInUser,
+  id: string,
+  input: UpdateListingInput,
+): Promise<ListingView> {
+  const db = requireDatabase();
+  const current = await findOwnActiveListing(id, viewer);
+
+  // Check the cross-field rules on the listing as it WOULD be after this edit. Example:
+  // a skill offered as free_help; the owner sends only { exchangeModes: ["lend"] }.
+  // That field is fine on its own, but the merged listing breaks the rules -> 400.
+  const issues = listingRuleIssues({
+    type: current.type,
+    exchangeModes: input.exchangeModes ?? current.exchangeModes,
+    condition: input.condition !== undefined ? input.condition : current.condition,
+    rightsDeclared: current.rightsDeclaredAt !== null,
+  });
+  if (issues.length > 0) {
+    throw new AppError(400, "VALIDATION_ERROR", "Some fields are invalid", { issues });
+  }
+
+  // Only a NEW category has to be active. Keeping a category that an admin has hidden
+  // since the listing was created is fine (the listing stays where it was).
+  if (input.categoryId !== undefined && input.categoryId !== current.categoryId) {
+    const category = await db.category.findFirst({
+      where: { id: input.categoryId, isActive: true },
+      select: { id: true },
+    });
+    if (!category) throw fieldError("categoryId", "Choose one of the available categories");
+  }
+
+  try {
+    const updated = await db.listing.update({
+      // The conditions are repeated in the UPDATE itself, so if the listing was archived
+      // between our check and this line (another tab), nothing is changed.
+      where: { id: current.id, ownerId: viewer.userId, status: "active" },
+      // Field by field: type, owner, status and rights can never be changed here.
+      // Prisma skips undefined, so unsent fields keep their values.
+      data: {
+        categoryId: input.categoryId,
+        title: input.title,
+        description: input.description,
+        exchangeModes: input.exchangeModes,
+        condition: input.condition,
+        availability: input.availability,
+      },
+      include: listingInclude,
+    });
+    return toListingView(updated, viewer);
+  } catch (err) {
+    if (isRecordNotFound(err)) throw listingArchived();
+    throw err;
+  }
+}
+
+// POST /listings/:id/archive
+// Hides the listing from browsing but keeps the row (exchanges will point to it in M4).
+export async function archiveListing(viewer: SignedInUser, id: string): Promise<ListingView> {
+  const db = requireDatabase();
+  const current = await findOwnActiveListing(id, viewer);
+
+  try {
+    const archived = await db.listing.update({
+      // "Only if still active" is part of the UPDATE, so two archive clicks at once can't
+      // both succeed: the second one matches no row and gets 409.
+      where: { id: current.id, ownerId: viewer.userId, status: "active" },
+      data: { status: "archived", archivedAt: new Date() },
+      include: listingInclude,
+    });
+    return toListingView(archived, viewer);
+  } catch (err) {
+    if (isRecordNotFound(err)) throw listingArchived();
+    throw err;
+  }
 }
