@@ -1205,3 +1205,35 @@ Prisma runs migrations **in folder-name order** (a timestamp prefix). For the av
 
 **Still to do:** the visual check of all M3 screens at 390 / 768 / 1366 / 1920 px in both themes.
 
+
+---
+
+### M4a: Exchange requests (API: propose, list, view)
+**Built:** two tables (`exchange_requests`, `exchange_events`), the exchange **state machine as a table** (`exchangeRules.ts`), and three endpoints: propose an exchange on a listing, list my sent/received requests, and view one request with its timeline. 37 new tests (276 API tests in total). Decisions from the user first: uni email becomes a third contact option, no campus spots seeded yet, contacts stay visible 7 days after completion, M4 is listings only.
+
+**What happens:** Ali opens Sara's "Database Systems textbook" and sends `POST /exchange-requests` with `{ mode: "lend", note: "Need it for Thursday's quiz", returnDueOn: "2026-12-01" }`. The API saves the request as `pending` **and** a timeline event `requested` (by Ali) in one go. Sara's `GET /exchange-requests?role=received` now shows it, with `viewerCan.accept: true`. Ali's copy says `viewerCan.withdraw: true`. Bilal opening the same id gets **404**, as if it didn't exist.
+
+#### New concepts
+
+**A state machine written as data.** Instead of `if` chains scattered through the code, each allowed arrow is one row: `accept: { from: "pending", who: ["owner"], to: "accepted" }`. One function (`actionBlock`) reads the table and answers *why not*: wrong person → **403**, wrong moment → **409**. The same table produces `viewerCan`, so the buttons a client shows can never disagree with what the API accepts. Adding a transition later means adding a row, not hunting through handlers.
+
+**An event log (audit trail) next to the current state.** `exchange_requests.status` says where it is *now*; `exchange_events` says *how it got there* (who, from, to, when). Events are only ever inserted, never updated. This is what the timeline on the exchange page will draw (HCI: visibility of status), and what a moderator would read in a dispute.
+
+**Nested create = one transaction.** `create({ data: { ..., events: { create: {...} } } })` makes Prisma insert the request and its first event atomically. If the event insert failed, the request would be rolled back too (architecture rule 6), without writing `$transaction` by hand.
+
+**A partial unique index.** "One open request per student per listing" can't be a normal `UNIQUE(listing_id, requester_id)`, because after a rejection you may ask again. A **partial** index adds `WHERE status IN ('pending','accepted','in_progress')`, so only open rows count. Prisma's schema language can't express it, so it's hand-written in the migration. The service checks first (to return the existing request's id), and the index catches the race when two clicks arrive at once: Postgres refuses the second insert, Prisma reports `P2002`, and we return the same 409.
+
+**Dates vs timestamps.** A return date is a *calendar day* ("return by 1 December"), not a moment, so it's stored as `DATE`, not `TIMESTAMPTZ`. "Tomorrow" is computed in **campus time** (`Asia/Karachi`): at 00:30 in Abbottabad it's still the previous day in UTC, and a server in another country would get "today" wrong. A test pins this exact edge (19:00 UTC = midnight on campus).
+
+**Copying the owner onto the request.** `owner_id` is copied from the listing when the request is made. Listings can't change owner, so it's safe, and "requests I received" becomes a simple indexed filter instead of a join through listings.
+
+#### Lessons learned
+1. **Zod skips guarded rules after an explicit abort.** The cross-field rule ("a loan needs a return date") ran even when the date was unparseable (`"1 Dec"`), adding a second, confusing message. I added a `when` guard: skip the rule if one of *its* fields already failed. Then a different test failed: a too-short note also silenced the rule. Reading Zod's source showed why: if any field used `abort: true`, every `when`-guarded check is skipped. Removing `abort` from the note's (cheap) checks fixed it, so both messages now appear together. Two tests caught two different bugs.
+2. **Testing the database rules on the real database.** A script inserted fictional rows and tried every impossible case (own listing, loan without a date, "completed" without confirmations, a second open request). All were refused, and the duplicate surfaced as `P2002`, confirming the service's race fallback works with Prisma 7's driver adapter. Then the real service functions ran against the database end to end. Test rows were deleted afterwards.
+
+#### Questions I should be able to answer
+1. Why does Ali get 403 for accepting, but Sara gets 409 for confirming too early? (Wrong person vs right person at the wrong moment.)
+2. Why is the "one open request" rule both in the service and in a partial unique index?
+3. Why do even admins get 404 on someone else's exchange for now? (Privacy by default; moderator access comes in M6 with an audit log.)
+4. Why is `returnDueOn` a `DATE` and checked in `Asia/Karachi`?
+5. What's in `exchange_events`, and why is it never updated?

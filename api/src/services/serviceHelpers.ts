@@ -34,3 +34,9 @@ export function searchWordConditions(q: string | undefined) {
     };
   });
 }
+
+// P2002 = a unique constraint/index refused the row (e.g. a second open request for the
+// same listing that slipped past our check at the same moment).
+export function isUniqueViolation(err: unknown): boolean {
+  return typeof err === "object" && err !== null && "code" in err && err.code === "P2002";
+}
