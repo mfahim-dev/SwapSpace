@@ -171,9 +171,12 @@ await prisma.listing.findMany({ where: { ownerId: userId } });
 
 ```
 profiles ✅ ──owns──> listings ✅ ──category──> categories ✅
-   │                  │
+   │                  │                              ▲
    └─creates─> needs  └─is about─> exchange_requests ──< exchange_events
-reports ─── about a listing or user
+   │                                                 │ category
+   └─uploads─> past_papers (M7) ──course──> courses ─┘
+reports ─── about a listing, user or past paper
+moderation_actions ─── audit log of every moderator action
 ```
 
 | Design decision | Why |

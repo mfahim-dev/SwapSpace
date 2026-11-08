@@ -2,13 +2,13 @@
 
 *Share what you know. Exchange what you need.*
 
-A campus platform where students offer and request **resources** (books, notes, calculators) and **skills** (tutoring, programming help), then exchange them through a tracked lifecycle. No money involved. Coursework project (HCI + App Development), piloted on one campus (`@cuiatd.edu.pk` emails only).
+A campus platform where students offer and request **resources** (books, notes, calculators) and **skills** (tutoring, programming help), then exchange them through a tracked lifecycle. No money involved. A separate **Past Papers** section lets students share and find past exam papers by course, exam and term ([spec](docs/past-papers.md)). Coursework project (HCI + App Development), piloted on one campus (`@cuiatd.edu.pk` emails only).
 
 | Folder | What |
 |---|---|
 | [`api/`](api/) | Express + TypeScript REST API, Prisma, PostgreSQL (Supabase) |
 | [`web/`](web/) | React + Vite + TypeScript website |
-| [`docs/`](docs/) | API contract ([`openapi.yaml`](docs/openapi.yaml)), [learning notes](docs/learning-notes.md), HCI evidence |
+| [`docs/`](docs/) | API contract ([`openapi.yaml`](docs/openapi.yaml)), [learning notes](docs/learning-notes.md), [past papers spec](docs/past-papers.md), HCI evidence |
 
 ## Progress
 
@@ -16,12 +16,13 @@ A campus platform where students offer and request **resources** (books, notes, 
 |---|---|
 | M1 Skeleton (API `/health`, database, website) | ✅ Done |
 | M2 Auth, profile, roles | ✅ Done |
-| M3 Listings and needs, search/filter | ⏭ Next |
+| M3 Listings and needs, search/filter | 🚧 In progress (categories ✅, create listing ✅) |
 | M4 Exchange workflow | Planned |
 | M5 Matching with reasons | Planned |
 | M6 Reports and moderation | Planned |
-| M7 HCI refinement | Planned |
-| M8 Release | Planned |
+| M7 Past papers ([spec](docs/past-papers.md)) | Planned |
+| M8 HCI refinement | Planned |
+| M9 Release | Planned |
 
 **Working today:** sign up with a campus email + email confirmation, log in/out, profile (display name, bio, live preview), roles (member/moderator/admin) and account suspension, light/dark themes, responsive from phone to large monitor.
 
