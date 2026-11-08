@@ -15,7 +15,8 @@ export function SiteHeader() {
       <div className="container site-header__inner">
         <Link to="/" className="brand" aria-label="SwapSpace home">
           <LogoMark />
-          <span>SwapSpace</span>
+          {/* Logo only on narrow phones, so the navigation fits without overflowing. */}
+          <span className="brand__name">SwapSpace</span>
         </Link>
 
         <nav className="site-nav" aria-label="Main">
@@ -24,6 +25,15 @@ export function SiteHeader() {
               {/* Icon-only below 1024px (the header would overflow on tablets otherwise);
                   aria-label keeps the same name as the visible text. "My listings" is left
                   out below 768px and reached from the home dashboard instead. */}
+              <Link
+                to="/listings"
+                className="button button--ghost button--sm"
+                aria-label="Browse listings"
+                aria-current={pathname === '/listings' ? 'page' : undefined}
+              >
+                <Icon name="search" size={18} />
+                <span className="nav-label-desktop">Browse</span>
+              </Link>
               <Link
                 to="/me/listings"
                 className="button button--ghost button--sm nav-from-tablet"

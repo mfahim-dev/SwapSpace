@@ -1058,3 +1058,38 @@ Rule of thumb: inside one filter = **OR** ("any of"); between filters = **AND**.
 2. `?q=%`: only listings that literally contain a % sign.
 3. `?mode=sell` and `?category=astrology`: read the 400 messages.
 
+---
+
+### M3f: The Browse page (`/listings`)
+**Built:** the page where students find things: a search box, filters (category, type, exchange, "free at certain times", sort), results with pages, and good empty and error states. A **Browse** link joined the header and the dashboard. 26 new website tests (151 in total).
+
+**What a student does:** types "calculator" and presses Search, ticks *Physical item* and *Lend*, opens a result, then uses **Back to results** to return to the same filtered list.
+
+#### New concepts
+
+**The URL is the state.** Every filter lives in the address: `/listings?q=calculator&type=physical_resource&mode=lend&page=2`. The page reads its filters *from* the URL and changes them by changing the URL. Benefits: refresh keeps everything, links can be shared ("look at these"), and the browser's back button works. One helper (`browseQuery`) builds the query string for **both** the page URL and the API call, and a test checks that reading it back gives the same filters (a "round trip").
+
+**Push vs replace in history.** Searching and changing page **push** a new history entry (Back undoes them). Ticking a chip **replaces** the current entry; otherwise Back would step through every chip you clicked before leaving the page.
+
+**Search on submit, filters at once.** Searching on every keystroke would send a request per letter and jump the results around while typing. Search runs on Enter or the Search button; chips and dropdowns apply immediately because each click is one deliberate choice. Any change starts again at page 1, because page 3 of the old results means nothing for the new ones.
+
+**Filters that follow the rules.** With *Skill or help* ticked, the Exchange chips show only *Skill exchange* and *Free help*, the modes the API allows for skills (from `/listing-options`). Choosing a type drops modes that no longer fit, so nobody ends up filtering for "lend a skill" and wondering why nothing comes back. The rule still lives in the API; the page only reads it.
+
+**Keeping old results while loading.** Instead of flashing a spinner on every filter click, the previous results stay on screen, dimmed, with `aria-busy="true"`, until the new ones arrive. `useLoader` now exposes `previousData` for this; a test proves a slow, outdated answer can never overwrite newer results.
+
+**Responsive filters.** On desktop the filters are a sticky sidebar. Below 1024px they collapse behind a **Filters (1)** button with `aria-expanded`, so phones show results first. The number counts active filters.
+
+**Errors that suggest the right fix.** A network error offers *Try again*. A 400 (e.g. an old link to a removed category) explains that the link's filters aren't valid any more and offers *Clear search and filters*, because retrying the same bad link would never work.
+
+**A header that can't overflow.** Adding Browse meant re-measuring. On phones the logo shows without the "SwapSpace" text; nav buttons never shrink; the profile name is the **only** thing allowed to shrink (with "…"). A very long display name now truncates instead of pushing the header off the screen, which my earlier width sums had missed for long names.
+
+#### Questions I should be able to answer
+1. *Why put filters in the URL instead of React state?* Refresh, sharing and the back button all keep working, and pager buttons can be plain links.
+2. *Why doesn't search run on every keystroke?* One request per letter, results jumping while typing, and wasted server work. Submit-to-search is calmer; debouncing would be the alternative.
+3. *How does the page know which exchange modes to offer for a type?* From `GET /listing-options` (`allowedExchangeModes`). The rule exists only in the API.
+4. *What happens when results are loading?* The previous results stay visible but dimmed (`aria-busy`), and answers to outdated requests are ignored.
+
+**Try it:** open **Browse** from the header, search, tick filters, and watch the address bar change. Copy the URL into a new tab: same results. Open a result and use **Back to results**. Narrow the window below 1024px to see the Filters button.
+
+**Visual check still to do** at 390 / 768 / 1366 / 1920 px in both themes (screenshots are blocked in my sessions).
+

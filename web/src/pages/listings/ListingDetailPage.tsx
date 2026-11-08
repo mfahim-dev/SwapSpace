@@ -38,8 +38,11 @@ function ListingDetail({ meta }: { meta: ListingMeta }) {
   const navigate = useNavigate()
   const { state, reload, setData } = useLoader(`listing:${id}`, () => getListing(id))
 
-  // A one-time message passed by the page we came from ("Your listing is live").
-  const [flash, setFlash] = useState<Flash | null>((location.state as { flash?: Flash } | null)?.flash ?? null)
+  // Passed by the page we came from: a one-time message ("Your listing is live"), and/or
+  // the browse URL to go "Back to results" to (with its search and filters).
+  const passed = location.state as { flash?: Flash; from?: string } | null
+  const [flash, setFlash] = useState<Flash | null>(passed?.flash ?? null)
+  const [backTo] = useState<string | null>(passed?.from?.startsWith('/listings') ? passed.from : null)
   useEffect(() => {
     // Forget it in the browser history, so a refresh doesn't show it again.
     if (location.state) navigate(location.pathname, { replace: true, state: null })
@@ -56,8 +59,8 @@ function ListingDetail({ meta }: { meta: ListingMeta }) {
             icon="tag"
             title="Listing not found"
             action={
-              <Link to="/" className="button button--secondary">
-                Go home
+              <Link to="/listings" className="button button--secondary">
+                Browse listings
               </Link>
             }
           >
@@ -75,6 +78,7 @@ function ListingDetail({ meta }: { meta: ListingMeta }) {
       listing={state.data}
       meta={meta}
       flash={flash}
+      backTo={backTo}
       onArchived={(updated) => {
         setData(updated)
         setFlash('archived')
@@ -87,10 +91,11 @@ interface ListingViewProps {
   listing: Listing
   meta: ListingMeta
   flash: Flash | null
+  backTo: string | null
   onArchived: (listing: Listing) => void
 }
 
-function ListingView({ listing, meta, flash, onArchived }: ListingViewProps) {
+function ListingView({ listing, meta, flash, backTo, onArchived }: ListingViewProps) {
   const { options } = meta
   const [confirming, setConfirming] = useState(false)
   const [archiving, setArchiving] = useState(false)
@@ -117,9 +122,9 @@ function ListingView({ listing, meta, flash, onArchived }: ListingViewProps) {
 
   return (
     <div className="container page">
-      <Link to={isMine ? '/me/listings' : '/'} className="back-link">
+      <Link to={backTo ?? (isMine ? '/me/listings' : '/listings')} className="back-link">
         <Icon name="arrowLeft" size={16} />
-        {isMine ? 'My listings' : 'Home'}
+        {backTo ? 'Back to results' : isMine ? 'My listings' : 'Browse listings'}
       </Link>
 
       {flash && (

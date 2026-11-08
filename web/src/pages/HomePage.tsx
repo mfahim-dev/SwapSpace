@@ -208,7 +208,7 @@ function Landing() {
 /* ------------------------------------------------------------------ */
 
 const COMING_SOON: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'book', title: 'Needs and browsing', text: "Ask for what you need and browse what other students offer." },
+  { icon: 'book', title: 'Needs', text: 'Ask for what you need, and let others find your request.' },
   { icon: 'sparkles', title: 'Suggestions', text: 'See listings that fit your needs, with the reason for each match.' },
   { icon: 'swap', title: 'Exchanges', text: 'Send proposals and follow each one from pending to completed.' },
 ]
@@ -251,6 +251,16 @@ function Dashboard({ profile }: { profile: MyProfile }) {
         <h2>Your listings</h2>
       </div>
       <div className="quick-actions">
+        <Link to="/listings" className="card card--interactive quick-action">
+          <span className="feature__icon">
+            <Icon name="search" size={22} />
+          </span>
+          <span>
+            <span className="quick-action__title">Browse listings</span>
+            <span className="quick-action__text">Find books, notes and help from other students.</span>
+          </span>
+          <Icon name="arrowRight" size={18} className="quick-action__arrow" />
+        </Link>
         <Link to="/listings/new" className="card card--interactive quick-action">
           <span className="feature__icon">
             <Icon name="plus" size={22} />

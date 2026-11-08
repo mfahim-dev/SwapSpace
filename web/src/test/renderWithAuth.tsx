@@ -27,7 +27,7 @@ function LocationProbe() {
 }
 
 interface Options {
-  route?: string // the URL to start on
+  route?: string | { pathname: string; search?: string; state?: unknown } // the URL (and history state) to start on
   path?: string // the route pattern the element is mounted at
   session?: SessionState
   account?: AccountState

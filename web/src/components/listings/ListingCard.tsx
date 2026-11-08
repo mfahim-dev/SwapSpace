@@ -15,11 +15,19 @@ interface ListingCardProps {
   listing: ListingCardData
   options: ListingOptions
   href?: string // without it the card isn't a link (e.g. the preview)
+  linkState?: unknown // passed to the next page (e.g. where "Back to results" should go)
   showOwner?: boolean
   headingLevel?: 'h2' | 'h3'
 }
 
-export function ListingCard({ listing, options, href, showOwner = true, headingLevel: Heading = 'h3' }: ListingCardProps) {
+export function ListingCard({
+  listing,
+  options,
+  href,
+  linkState,
+  showOwner = true,
+  headingLevel: Heading = 'h3',
+}: ListingCardProps) {
   const archived = listing.status === 'archived'
   const badge = statusBadge(listing.status)
 
@@ -38,7 +46,7 @@ export function ListingCard({ listing, options, href, showOwner = true, headingL
         {/* "Stretched link": the whole card is clickable, but only the title is the link,
             so screen readers hear one clear link name instead of the whole card's text. */}
         {href ? (
-          <Link to={href} className="listing-card__link">
+          <Link to={href} state={linkState} className="listing-card__link">
             {listing.title}
           </Link>
         ) : (

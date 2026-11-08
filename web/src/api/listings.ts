@@ -104,6 +104,36 @@ export function archiveListing(id: string): Promise<Listing> {
   return apiFetch(`/api/v1/listings/${encodeURIComponent(id)}/archive`, { method: 'POST', auth: true })
 }
 
+// Browse filters, named exactly like GET /api/v1/listings' query parameters.
+export interface BrowseFilters {
+  q?: string
+  category?: string // a category slug
+  type: string[]
+  mode: string[]
+  availability: string[]
+  sort: 'newest' | 'oldest'
+  page: number
+}
+
+// The query string for a set of filters, leaving out defaults so URLs stay short.
+// Used both for the API call and for the website's own URL (/listings?...).
+export function browseQuery(filters: BrowseFilters): string {
+  const query = new URLSearchParams()
+  if (filters.q) query.set('q', filters.q)
+  if (filters.category) query.set('category', filters.category)
+  if (filters.type.length > 0) query.set('type', filters.type.join(','))
+  if (filters.mode.length > 0) query.set('mode', filters.mode.join(','))
+  if (filters.availability.length > 0) query.set('availability', filters.availability.join(','))
+  if (filters.sort !== 'newest') query.set('sort', filters.sort)
+  if (filters.page > 1) query.set('page', String(filters.page))
+  return query.toString()
+}
+
+export function getListings(filters: BrowseFilters): Promise<Page<Listing>> {
+  const qs = browseQuery(filters)
+  return apiFetch(`/api/v1/listings${qs ? `?${qs}` : ''}`, { auth: true })
+}
+
 export function getMyListings(params: { status?: string; page?: number } = {}): Promise<Page<Listing>> {
   const query = new URLSearchParams()
   if (params.status) query.set('status', params.status)

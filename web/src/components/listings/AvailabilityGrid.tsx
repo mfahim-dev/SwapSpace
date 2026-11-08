@@ -15,6 +15,7 @@ interface AvailabilityGridProps {
   legend: string
   hint?: string
   error?: string
+  emptyText?: string // what "nothing ticked" means here
 }
 
 // "When are you usually free?" as a weekly timetable: days are rows, parts of the day are
@@ -24,7 +25,15 @@ interface AvailabilityGridProps {
 // Accessibility: a real <table> with row and column headers, and every cell is a real
 // checkbox named after its slot ("Tuesday morning"), so screen readers and keyboards work
 // as usual. The day and part headers are buttons that fill or clear a whole row/column.
-export function AvailabilityGrid({ options, value, onChange, legend, hint, error }: AvailabilityGridProps) {
+export function AvailabilityGrid({
+  options,
+  value,
+  onChange,
+  legend,
+  hint,
+  error,
+  emptyText = 'Nothing ticked: shown as "Flexible".',
+}: AvailabilityGridProps) {
   const id = useId()
   const selected = new Set(value)
   const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(' ') || undefined
@@ -138,7 +147,7 @@ export function AvailabilityGrid({ options, value, onChange, legend, hint, error
       </table>
 
       <p className="small muted availability__summary" aria-live="polite">
-        {value.length === 0 ? 'Nothing ticked: shown as "Flexible".' : `${value.length} of ${options.availability.length} times ticked`}
+        {value.length === 0 ? emptyText : `${value.length} of ${options.availability.length} times ticked`}
       </p>
 
       {error && (
