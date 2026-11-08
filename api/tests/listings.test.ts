@@ -2,6 +2,7 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   archiveListing,
+  browseListings,
   createListing,
   getListing,
   updateListing,
@@ -13,6 +14,7 @@ import { createTestAuth, SARA_EMAIL, SARA_ID } from "./helpers/testAuth.js";
 // Route-level tests: the database part is faked; tokens, validation and errors are real.
 vi.mock("../src/services/listing.service.js", () => ({
   createListing: vi.fn(),
+  browseListings: vi.fn(),
   getListing: vi.fn(),
   updateListing: vi.fn(),
   archiveListing: vi.fn(),
@@ -21,6 +23,7 @@ const createListingMock = vi.mocked(createListing);
 const getListingMock = vi.mocked(getListing);
 const updateListingMock = vi.mocked(updateListing);
 const archiveListingMock = vi.mocked(archiveListing);
+const browseListingsMock = vi.mocked(browseListings);
 
 let auth: Awaited<ReturnType<typeof createTestAuth>>;
 
@@ -33,6 +36,7 @@ beforeEach(() => {
   getListingMock.mockReset();
   updateListingMock.mockReset();
   archiveListingMock.mockReset();
+  browseListingsMock.mockReset().mockResolvedValue({ items: [], page: 1, limit: 20, total: 0, totalPages: 1 });
   auth.resetAccounts();
 });
 
@@ -296,5 +300,49 @@ describe("POST /api/v1/listings/:id/archive", () => {
       .set("Authorization", await auth.bearer());
 
     expect(res.status).toBe(409);
+  });
+});
+
+describe("GET /api/v1/listings (browse)", () => {
+  it("returns 401 without a token", async () => {
+    const res = await request(auth.app).get("/api/v1/listings");
+
+    expect(res.status).toBe(401);
+    expect(browseListingsMock).not.toHaveBeenCalled();
+  });
+
+  it("passes the parsed filters to the service and returns the page", async () => {
+    const res = await request(auth.app)
+      .get("/api/v1/listings?q=sql%20joins&category=databases&type=skill&mode=free_help,skill_exchange&page=2")
+      .set("Authorization", await auth.bearer());
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ items: [], page: 1, limit: 20, total: 0, totalPages: 1 });
+    expect(browseListingsMock).toHaveBeenCalledWith(saraUser, {
+      q: "sql joins",
+      category: "databases",
+      type: ["skill"],
+      mode: ["skill_exchange", "free_help"],
+      sort: "newest",
+      page: 2,
+      limit: 20,
+    });
+  });
+
+  it("returns 400 with the field for an unknown filter value", async () => {
+    const res = await request(auth.app).get("/api/v1/listings?mode=sell").set("Authorization", await auth.bearer());
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.details.issues).toEqual([{ field: "mode.0", message: "Unknown exchange mode" }]);
+    expect(browseListingsMock).not.toHaveBeenCalled();
+  });
+
+  it("doesn't confuse /listings with /listings/:id", async () => {
+    getListingMock.mockResolvedValue(created);
+
+    await request(auth.app).get(`/api/v1/listings/${LISTING_ID}`).set("Authorization", await auth.bearer());
+
+    expect(getListingMock).toHaveBeenCalled();
+    expect(browseListingsMock).not.toHaveBeenCalled();
   });
 });

@@ -1,7 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CreateListingInput } from "../src/schemas/listing.schema.js";
 import type { SignedInUser } from "../src/lib/auth/types.js";
-import { archiveListing, createListing, getListing, listMyListings, updateListing } from "../src/services/listing.service.js";
+import {
+  archiveListing,
+  browseListings,
+  createListing,
+  escapeLike,
+  getListing,
+  listMyListings,
+  updateListing,
+} from "../src/services/listing.service.js";
 import { AppError } from "../src/utils/AppError.js";
 
 // Fake Prisma client: only the methods the service uses.
@@ -377,5 +385,92 @@ describe("listMyListings", () => {
 
     expect(db.listing.findMany.mock.calls[0]![0].where).toEqual({ ownerId: sara.userId, status: "archived" });
     expect(page).toEqual({ items: [], page: 1, limit: 20, total: 0, totalPages: 1 });
+  });
+});
+
+describe("escapeLike", () => {
+  it("makes LIKE wildcards match literally (Prisma doesn't escape them)", () => {
+    expect(escapeLike("100%")).toBe("100\\%");
+    expect(escapeLike("c_programming")).toBe("c\\_programming");
+    expect(escapeLike("a\\b")).toBe("a\\\\b");
+    expect(escapeLike("sql")).toBe("sql");
+  });
+});
+
+describe("browseListings", () => {
+  const defaults = { sort: "newest" as const, page: 1, limit: 20 };
+
+  beforeEach(() => {
+    db.listing.findMany.mockReset().mockResolvedValue([rowFor()]);
+    db.listing.count.mockReset().mockResolvedValue(1);
+  });
+
+  it("without filters: only active listings of active owners, newest first", async () => {
+    const page = await browseListings(bilal, defaults);
+
+    expect(db.listing.findMany).toHaveBeenCalledWith({
+      where: { status: "active", owner: { accountStatus: "active" }, AND: [] },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: 0,
+      take: 20,
+      include: expect.any(Object),
+    });
+    expect(page.total).toBe(1);
+    // Bilal isn't the owner, so no edit rights in the results.
+    expect(page.items[0]!.viewerCan).toEqual({ edit: false, archive: false });
+  });
+
+  it("every search word must appear in the title or description", async () => {
+    await browseListings(bilal, { ...defaults, q: "sql 100%" });
+
+    expect(db.listing.findMany.mock.calls[0]![0].where.AND).toEqual([
+      { OR: [{ title: { contains: "sql", mode: "insensitive" } }, { description: { contains: "sql", mode: "insensitive" } }] },
+      {
+        OR: [
+          { title: { contains: "100\\%", mode: "insensitive" } },
+          { description: { contains: "100\\%", mode: "insensitive" } },
+        ],
+      },
+    ]);
+  });
+
+  it("combines filters: category (by slug), type, modes and times (any of)", async () => {
+    await browseListings(bilal, {
+      ...defaults,
+      category: "databases",
+      type: ["skill"],
+      mode: ["free_help"],
+      availability: ["tue_morning", "tue_afternoon"],
+      sort: "oldest",
+      page: 2,
+    });
+
+    expect(db.category.findFirst).toHaveBeenCalledWith({ where: { slug: "databases", isActive: true }, select: { id: true } });
+    const call = db.listing.findMany.mock.calls[0]![0];
+    expect(call.where).toMatchObject({
+      categoryId: CATEGORY_ID,
+      type: { in: ["skill"] },
+      exchangeModes: { hasSome: ["free_help"] },
+      availability: { hasSome: ["tue_morning", "tue_afternoon"] },
+    });
+    expect(call.orderBy).toEqual([{ createdAt: "asc" }, { id: "asc" }]);
+    expect(call.skip).toBe(20);
+    expect(db.listing.count).toHaveBeenCalledWith({ where: call.where }); // total uses the same filters
+  });
+
+  it("returns 400 on category for an unknown or hidden category", async () => {
+    db.category.findFirst.mockResolvedValue(null);
+
+    await expect(browseListings(bilal, { ...defaults, category: "astrology" })).rejects.toMatchObject({
+      statusCode: 400,
+      details: { issues: [{ field: "category", message: "Unknown category" }] },
+    });
+    expect(db.listing.findMany).not.toHaveBeenCalled();
+  });
+
+  it("uses at most 6 search words", async () => {
+    await browseListings(bilal, { ...defaults, q: "a b c d e f g h" });
+
+    expect(db.listing.findMany.mock.calls[0]![0].where.AND).toHaveLength(6);
   });
 });
