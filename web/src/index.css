@@ -1505,3 +1505,46 @@ code {
 @media (min-width: 48rem) { .listing-grid--browse { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .listing-grid.is-stale { opacity: 0.55; transition: opacity 150ms ease; }
 @media (prefers-reduced-motion: reduce) { .listing-grid.is-stale { transition: none; } }
+
+/* =====================================================================
+   Needs (M3h)
+   ===================================================================== */
+.type-pill--need { background: var(--color-warning-bg); color: var(--color-warning-text); }
+.tag--with-icon { display: inline-flex; align-items: center; gap: var(--space-1); }
+
+/* Segmented control: Listings | Needs */
+.segmented {
+  display: inline-flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  margin-bottom: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-muted);
+}
+.segmented__item {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-full);
+  color: var(--color-text-muted);
+  font-weight: 600;
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+.segmented__item:hover { color: var(--color-text); }
+.segmented__item[aria-current='page'] { background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-sm); }
+/* Two rows of choices on My posts: the segmented control sits closer to the status tabs. */
+.segmented + .tabs { margin-top: calc(-1 * var(--space-2)); }
+
+/* Post chooser */
+.post-choices { display: grid; gap: var(--space-5); }
+@media (min-width: 40rem) { .post-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.post-choice { display: grid; align-content: start; gap: var(--space-3); color: var(--color-text); text-decoration: none; }
+.post-choice:hover { color: var(--color-text); }
+.post-choice .feature__icon { margin: 0; }
+.post-choice--need .feature__icon { background: var(--color-warning-bg); color: var(--color-warning-text); }
+.post-choice__title { font-family: var(--font-display); font-weight: 700; font-size: var(--text-xl); }
+.post-choice__text { color: var(--color-text-muted); }
+.post-choice__cta { display: inline-flex; align-items: center; gap: var(--space-2); margin-top: var(--space-2); color: var(--color-primary); font-weight: 650; }

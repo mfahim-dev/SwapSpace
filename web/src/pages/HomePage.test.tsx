@@ -26,4 +26,14 @@ describe('HomePage', () => {
     expect(screen.getByRole('heading', { name: 'Welcome, Sara K.' })).toBeInTheDocument()
     expect(screen.queryByText('Finish setting up your profile')).not.toBeInTheDocument()
   })
+
+  it('shows just the email under the welcome (registration numbers in capitals), no "Signed in as"', () => {
+    renderWithAuth(<HomePage />, {
+      session: SIGNED_IN,
+      account: { status: 'ready', profile: { ...SARA, email: 'fa23-bcs-084@cuiatd.edu.pk', displayName: 'Sara K.' } },
+    })
+
+    expect(screen.getByText('FA23-BCS-084@cuiatd.edu.pk')).toBeInTheDocument()
+    expect(screen.queryByText(/Signed in as/)).not.toBeInTheDocument()
+  })
 })

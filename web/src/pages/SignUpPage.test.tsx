@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { signUp } from '../auth/authActions'
@@ -70,7 +70,9 @@ describe('SignUpPage', () => {
     await fill('Sara.Test@cuiatd.edu.pk', 'long-enough-1')
 
     expect(signUpMock).toHaveBeenCalledWith('Sara.Test@cuiatd.edu.pk', 'long-enough-1')
-    expect(screen.getByTestId('location')).toHaveTextContent('/signup/check-email')
+    // Navigation happens after the (mocked) sign-up resolves, so wait for it instead of
+    // checking straight away (that race made this test fail now and then on a busy machine).
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/signup/check-email'))
   })
 
   it('shows Supabase errors in an alert', async () => {

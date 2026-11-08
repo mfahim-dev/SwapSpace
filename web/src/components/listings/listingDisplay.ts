@@ -16,6 +16,8 @@ export function typeIcon(type: string): IconName {
 const STATUS_BADGES: Record<string, { label: string; tone: string }> = {
   active: { label: 'Active', tone: 'success' },
   archived: { label: 'Archived', tone: 'neutral' },
+  open: { label: 'Open', tone: 'success' }, // needs
+  closed: { label: 'Closed', tone: 'neutral' }, // needs
 }
 
 export function statusBadge(status: string): { label: string; tone: string } {

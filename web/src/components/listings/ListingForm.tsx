@@ -5,6 +5,7 @@ import type { ListingMeta } from '../../api/listings'
 import { validationIssues } from '../../api/me'
 import { Alert, Spinner } from '../ui/Feedback'
 import { ChoiceGroup } from '../ui/ChoiceGroup'
+import { Counter } from '../ui/Counter'
 import { CheckboxField, TextAreaField, TextField } from '../ui/FormFields'
 import { Icon } from '../ui/Icon'
 import { SelectMenu } from '../ui/SelectMenu'
@@ -29,16 +30,6 @@ interface ListingFormProps {
 }
 
 type SubmitState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'error'; message: ReactNode }
-
-function Counter({ length, limit }: { length: number; limit: number }) {
-  const over = length > limit
-  return (
-    <span className={`small ${over ? 'error-text' : 'muted'}`} aria-live={over ? 'polite' : 'off'}>
-      {length}/{limit}
-      {over && <span className="visually-hidden"> characters, too long</span>}
-    </span>
-  )
-}
 
 function sameValues(a: ListingFormValues, b: ListingFormValues): boolean {
   return FIELD_NAMES.every((name) => JSON.stringify(a[name]) === JSON.stringify(b[name]))

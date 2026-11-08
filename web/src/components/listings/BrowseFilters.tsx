@@ -9,6 +9,7 @@ interface BrowseFiltersProps {
   id: string
   meta: ListingMeta
   filters: Filters
+  typeLegend?: string // "Type" for listings, "Looking for" for needs
   open: boolean // only matters below the desktop breakpoint (CSS shows it always on desktop)
   onChange: (changes: Partial<Filters>) => void
   onClear: () => void
@@ -21,7 +22,7 @@ const SORT_OPTIONS = [
 
 // The filter panel of the browse page. Every control changes the URL straight away
 // (the page reloads results); all labels and rules come from the API.
-export function BrowseFilters({ id, meta, filters, open, onChange, onClear }: BrowseFiltersProps) {
+export function BrowseFilters({ id, meta, filters, typeLegend = 'Type', open, onChange, onClear }: BrowseFiltersProps) {
   const { options, categories } = meta
 
   // Only show exchange modes that fit the chosen types (from the API's rules), so nobody
@@ -60,7 +61,7 @@ export function BrowseFilters({ id, meta, filters, open, onChange, onClear }: Br
       />
 
       <ChoiceGroup
-        legend="Type"
+        legend={typeLegend}
         name="type"
         multiple
         choices={options.types.map((t) => ({ value: t.value, label: t.label, icon: typeIcon(t.value) }))}

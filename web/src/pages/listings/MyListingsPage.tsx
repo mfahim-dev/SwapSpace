@@ -3,6 +3,7 @@ import { getMyListings, type ListingMeta } from '../../api/listings'
 import { RequireSignedIn } from '../../auth/RequireSignedIn'
 import { ListingCard } from '../../components/listings/ListingCard'
 import { ListingMetaGate } from '../../components/listings/ListingMetaGate'
+import { MyPostsHeader } from '../../components/listings/MyPostsHeader'
 import { Spinner } from '../../components/ui/Feedback'
 import { Icon } from '../../components/ui/Icon'
 import { Pagination } from '../../components/ui/Pagination'
@@ -16,7 +17,7 @@ const TABS = [
 ] as const
 
 export function MyListingsPage() {
-  useDocumentTitle('My listings')
+  useDocumentTitle('My posts')
   return (
     <RequireSignedIn>{() => <ListingMetaGate>{(meta) => <MyListings meta={meta} />}</ListingMetaGate>}</RequireSignedIn>
   )
@@ -39,16 +40,7 @@ function MyListings({ meta }: { meta: ListingMeta }) {
 
   return (
     <div className="container page">
-      <div className="page-header page-header--with-action">
-        <div>
-          <h1>My listings</h1>
-          <p className="muted">Everything you've offered. Archived listings are hidden from other students.</p>
-        </div>
-        <Link to="/listings/new" className="button">
-          <Icon name="plus" size={18} />
-          Post a listing
-        </Link>
-      </div>
+      <MyPostsHeader current="listings" />
 
       <nav className="tabs" aria-label="Listing status">
         {TABS.map((tab) => (

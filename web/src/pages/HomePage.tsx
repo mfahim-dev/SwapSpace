@@ -208,7 +208,7 @@ function Landing() {
 /* ------------------------------------------------------------------ */
 
 const COMING_SOON: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'book', title: 'Needs', text: 'Ask for what you need, and let others find your request.' },
+  { icon: 'shield', title: 'Reporting', text: 'Report a listing or a user; moderators review every report.' },
   { icon: 'sparkles', title: 'Suggestions', text: 'See listings that fit your needs, with the reason for each match.' },
   { icon: 'swap', title: 'Exchanges', text: 'Send proposals and follow each one from pending to completed.' },
 ]
@@ -225,7 +225,8 @@ function Dashboard({ profile }: { profile: MyProfile }) {
         </span>
         <div className="welcome__text">
           <h1 id="welcome-heading">Welcome, {name}</h1>
-          <p>Signed in as {displayEmail(profile.email)}</p>
+          {/* Just the email (registration number in capitals), no "Signed in as" label. */}
+          <p className="welcome__email">{displayEmail(profile.email)}</p>
         </div>
       </section>
 
@@ -248,7 +249,7 @@ function Dashboard({ profile }: { profile: MyProfile }) {
       )}
 
       <div className="section-title">
-        <h2>Your listings</h2>
+        <h2>Get started</h2>
       </div>
       <div className="quick-actions">
         <Link to="/listings" className="card card--interactive quick-action">
@@ -256,18 +257,18 @@ function Dashboard({ profile }: { profile: MyProfile }) {
             <Icon name="search" size={22} />
           </span>
           <span>
-            <span className="quick-action__title">Browse listings</span>
-            <span className="quick-action__text">Find books, notes and help from other students.</span>
+            <span className="quick-action__title">Browse</span>
+            <span className="quick-action__text">What students offer, and what they're looking for.</span>
           </span>
           <Icon name="arrowRight" size={18} className="quick-action__arrow" />
         </Link>
-        <Link to="/listings/new" className="card card--interactive quick-action">
+        <Link to="/post" className="card card--interactive quick-action">
           <span className="feature__icon">
             <Icon name="plus" size={22} />
           </span>
           <span>
-            <span className="quick-action__title">Post a listing</span>
-            <span className="quick-action__text">Offer a book, your notes or a skill.</span>
+            <span className="quick-action__title">Post</span>
+            <span className="quick-action__text">Offer something, or ask for what you need.</span>
           </span>
           <Icon name="arrowRight" size={18} className="quick-action__arrow" />
         </Link>
@@ -276,8 +277,8 @@ function Dashboard({ profile }: { profile: MyProfile }) {
             <Icon name="list" size={22} />
           </span>
           <span>
-            <span className="quick-action__title">My listings</span>
-            <span className="quick-action__text">See, edit or archive what you've posted.</span>
+            <span className="quick-action__title">My posts</span>
+            <span className="quick-action__text">Your listings and needs: edit, archive or close them.</span>
           </span>
           <Icon name="arrowRight" size={18} className="quick-action__arrow" />
         </Link>

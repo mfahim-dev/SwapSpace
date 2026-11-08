@@ -1,22 +1,78 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client'
-import { browseQuery, getListings, type BrowseFilters as Filters, type ListingMeta } from '../../api/listings'
+import { browseQuery, getListings, type BrowseFilters as Filters, type ListingMeta, type Page } from '../../api/listings'
+import { getNeeds } from '../../api/needs'
 import { RequireSignedIn } from '../../auth/RequireSignedIn'
 import { BrowseFilters } from '../../components/listings/BrowseFilters'
 import { ListingCard } from '../../components/listings/ListingCard'
 import { ListingMetaGate } from '../../components/listings/ListingMetaGate'
+import { NeedCard } from '../../components/listings/NeedCard'
 import { Spinner } from '../../components/ui/Feedback'
 import { Icon } from '../../components/ui/Icon'
 import { Pagination } from '../../components/ui/Pagination'
+import { Segmented } from '../../components/ui/Segmented'
 import { EmptyState, ErrorState } from '../../components/ui/StateMessage'
 import { activeFilterCount, hasAnyFilter, parseBrowseParams } from '../../lib/browseParams'
 import { useDocumentTitle } from '../../lib/useDocumentTitle'
 import { useLoader } from '../../lib/useLoader'
 
+// What differs between browsing offers (listings) and needs; everything else is shared.
+interface BrowseKind<T extends { id: string }> {
+  path: '/listings' | '/needs'
+  load: (filters: Filters) => Promise<Page<T>>
+  renderItem: (item: T, meta: ListingMeta, linkState: unknown) => ReactNode
+  intro: string
+  typeLegend: string
+  postTo: string
+  postLabel: string
+  noun: [singular: string, plural: string]
+  emptyTitle: string
+  emptyText: string
+}
+
+const LISTINGS_KIND: BrowseKind<Awaited<ReturnType<typeof getListings>>['items'][number]> = {
+  path: '/listings',
+  load: getListings,
+  renderItem: (listing, meta, linkState) => (
+    <ListingCard listing={listing} options={meta.options} href={`/listings/${listing.id}`} linkState={linkState} />
+  ),
+  intro: 'Books, notes and skills offered by students on campus.',
+  typeLegend: 'Type',
+  postTo: '/listings/new',
+  postLabel: 'Post a listing',
+  noun: ['listing', 'listings'],
+  emptyTitle: 'Nothing posted yet',
+  emptyText: 'Be the first to offer a book, your notes or a skill.',
+}
+
+const NEEDS_KIND: BrowseKind<Awaited<ReturnType<typeof getNeeds>>['items'][number]> = {
+  path: '/needs',
+  load: getNeeds,
+  renderItem: (need, meta, linkState) => (
+    <NeedCard need={need} options={meta.options} href={`/needs/${need.id}`} linkState={linkState} />
+  ),
+  intro: 'What students on campus are looking for. Maybe you can help.',
+  typeLegend: 'Looking for',
+  postTo: '/needs/new',
+  postLabel: 'Post a need',
+  noun: ['need', 'needs'],
+  emptyTitle: 'No needs posted yet',
+  emptyText: 'Looking for a book, notes or help? Ask for it.',
+}
+
 export function BrowsePage() {
   useDocumentTitle('Browse listings')
-  return <RequireSignedIn>{() => <ListingMetaGate>{(meta) => <Browse meta={meta} />}</ListingMetaGate>}</RequireSignedIn>
+  return (
+    <RequireSignedIn>{() => <ListingMetaGate>{(meta) => <Browse meta={meta} kind={LISTINGS_KIND} />}</ListingMetaGate>}</RequireSignedIn>
+  )
+}
+
+export function BrowseNeedsPage() {
+  useDocumentTitle('Browse needs')
+  return (
+    <RequireSignedIn>{() => <ListingMetaGate>{(meta) => <Browse meta={meta} kind={NEEDS_KIND} />}</ListingMetaGate>}</RequireSignedIn>
+  )
 }
 
 // The search box keeps its own text while typing; it's sent on Enter / "Search".
@@ -52,12 +108,12 @@ function SearchBox({ initial, onSearch }: { initial: string; onSearch: (q: strin
   )
 }
 
-function Browse({ meta }: { meta: ListingMeta }) {
+function Browse<T extends { id: string }>({ meta, kind }: { meta: ListingMeta; kind: BrowseKind<T> }) {
   const [params, setParams] = useSearchParams()
   const location = useLocation()
   const filters = parseBrowseParams(params)
   const query = browseQuery(filters)
-  const { state, previousData, reload } = useLoader(`browse:${query}`, () => getListings(filters))
+  const { state, previousData, reload } = useLoader(`browse:${kind.path}:${query}`, () => kind.load(filters))
   const [filtersOpen, setFiltersOpen] = useState(false)
   const filtersId = useId()
   const activeCount = activeFilterCount(filters)
@@ -72,25 +128,36 @@ function Browse({ meta }: { meta: ListingMeta }) {
   const clearAll = () => setParams('', { replace: false })
   const pageHref = (page: number) => {
     const qs = browseQuery({ ...filters, page })
-    return `/listings${qs ? `?${qs}` : ''}`
+    return `${kind.path}${qs ? `?${qs}` : ''}`
   }
 
   // While new results load, keep showing the previous ones (dimmed) instead of a blank page.
   const page = state.status === 'ready' ? state.data : previousData
   const loading = state.status === 'loading'
+  // Switching between Listings and Needs keeps the search and filters (same vocabulary).
+  const sameFilters = browseQuery({ ...filters, page: 1 })
+  const tabTo = (path: string) => `${path}${sameFilters ? `?${sameFilters}` : ''}`
 
   return (
     <div className="container page">
       <div className="page-header page-header--with-action">
         <div>
-          <h1>Browse listings</h1>
-          <p className="muted">Books, notes and skills offered by students on campus.</p>
+          <h1>Browse</h1>
+          <p className="muted">{kind.intro}</p>
         </div>
-        <Link to="/listings/new" className="button button--secondary">
+        <Link to={kind.postTo} className="button button--secondary">
           <Icon name="plus" size={18} />
-          Post a listing
+          {kind.postLabel}
         </Link>
       </div>
+
+      <Segmented
+        label="What to browse"
+        items={[
+          { label: 'Listings', to: tabTo('/listings'), current: kind.path === '/listings' },
+          { label: 'Needs', to: tabTo('/needs'), current: kind.path === '/needs' },
+        ]}
+      />
 
       <SearchBox key={filters.q ?? ''} initial={filters.q ?? ''} onSearch={(q) => change({ q: q || undefined }, { replace: false })} />
 
@@ -111,6 +178,7 @@ function Browse({ meta }: { meta: ListingMeta }) {
             id={filtersId}
             meta={meta}
             filters={filters}
+            typeLegend={kind.typeLegend}
             open={filtersOpen}
             onChange={(changes) => change(changes)}
             onClear={clearAll}
@@ -126,7 +194,7 @@ function Browse({ meta }: { meta: ListingMeta }) {
 
           {state.status !== 'error' && !page && (
             <p className="loading-inline" role="status">
-              <Spinner /> Loading listings…
+              <Spinner /> Loading {kind.noun[1]}…
             </p>
           )}
 
@@ -134,7 +202,7 @@ function Browse({ meta }: { meta: ListingMeta }) {
             <>
               <div className="results-bar">
                 <p className="small muted results-count" role="status">
-                  {loading ? 'Updating…' : `${page.total} ${page.total === 1 ? 'listing' : 'listings'}`}
+                  {loading ? 'Updating…' : `${page.total} ${page.total === 1 ? kind.noun[0] : kind.noun[1]}`}
                   {filters.q && !loading && <> for “{filters.q}”</>}
                 </p>
                 {hasAnyFilter(filters) && (
@@ -148,7 +216,7 @@ function Browse({ meta }: { meta: ListingMeta }) {
                 hasAnyFilter(filters) ? (
                   <EmptyState
                     icon="search"
-                    title="No listings match"
+                    title={`No ${kind.noun[1]} match`}
                     action={
                       <button type="button" className="button button--secondary" onClick={clearAll}>
                         Clear search and filters
@@ -160,29 +228,22 @@ function Browse({ meta }: { meta: ListingMeta }) {
                 ) : (
                   <EmptyState
                     icon="tag"
-                    title="Nothing posted yet"
+                    title={kind.emptyTitle}
                     action={
-                      <Link to="/listings/new" className="button">
+                      <Link to={kind.postTo} className="button">
                         <Icon name="plus" size={18} />
-                        Post the first listing
+                        {kind.path === '/listings' ? 'Post the first listing' : 'Post the first need'}
                       </Link>
                     }
                   >
-                    Be the first to offer a book, your notes or a skill.
+                    {kind.emptyText}
                   </EmptyState>
                 )
               ) : (
                 <ul className={`listing-grid listing-grid--browse${loading ? ' is-stale' : ''}`}>
-                  {page.items.map((listing) => (
-                    <li key={listing.id}>
-                      <ListingCard
-                        listing={listing}
-                        options={meta.options}
-                        href={`/listings/${listing.id}`}
-                        // Lets the detail page offer "Back to results" with these filters.
-                        linkState={{ from: location.pathname + location.search }}
-                      />
-                    </li>
+                  {page.items.map((item) => (
+                    // linkState lets the detail page offer "Back to results" with these filters.
+                    <li key={item.id}>{kind.renderItem(item, meta, { from: location.pathname + location.search })}</li>
                   ))}
                 </ul>
               )}
@@ -214,5 +275,5 @@ function BrowseError({ error, onRetry, onClear }: { error: unknown; onRetry: () 
       </EmptyState>
     )
   }
-  return <ErrorState title="We couldn't load listings" error={error} onRetry={onRetry} />
+  return <ErrorState title="We couldn't load this page" error={error} onRetry={onRetry} />
 }
