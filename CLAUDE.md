@@ -1,6 +1,6 @@
 # SwapSpace
 
-Campus platform where university students offer and request **resources** (books, calculators, notes) and **skills** (tutoring, programming help, design feedback), then exchange them through a tracked lifecycle. A separate **Past Papers** section lets students share and find past exam papers by course, exam and term (moderated library, no exchange).
+Campus platform where university students offer and request **resources** (books, calculators, notes) and **skills** (tutoring, programming help, design feedback), then exchange them through a tracked lifecycle. A **Past Papers** section (moderated library of past exam papers) is planned for a **future version (v2)**, not v1.
 
 Tagline: *Share what you know. Exchange what you need.*
 
@@ -19,7 +19,7 @@ Coursework project for **HCI** and **App Development**. **Solo developer** (M.Fa
   - M3a: `categories` table (subject-based, shared by offers and needs; 13 starter rows inserted by the migration; hidden via `is_active`, never deleted), public `GET /api/v1/categories` returns `{ items }`. List responses use `{ items }` (paginated ones will add page info).
   - M3b: `listings` table (types `physical_resource` / `digital_resource` / `skill`; needs get their own table in M3e), `exchange_modes[]`, `condition` (physical only), `availability[]`, `rights_declared_at` (digital only), `status` active/archived. Rules live in `api/src/services/listingRules.ts` and are mirrored by CHECK constraints in the migration (change both together). `POST /api/v1/listings` (owner from token, display name required -> 409 `PROFILE_INCOMPLETE`), public `GET /api/v1/listing-options` (labels + allowed modes per type, so clients never hard-code them).
 - **DECIDED (2026-11-08): Vertical slices from M3d on.** M1–M3b built API first; from now on each area's web screen is built right after its API (and before the next area), so every milestone ends usable in the browser, matching the Definition of done (UI -> API -> DB).
-- **DECIDED (2026-11-08): Past Papers section added (milestone M7).** Full spec in `docs/past-papers.md` (decisions D1–D13, data model, lifecycle, API, upload pipeline, screens, tests, slices M7a–M7h). Key points: separate section (not a listing type); signed-in campus users only; uploads `pending_review` until a moderator approves; question papers + labelled unofficial student solutions only (no assignments, no official keys, no named answer sheets); uploader hidden from other students; files via the API into a private Supabase Storage bucket, downloads via 60 s signed URLs; PDF or photos combined to PDF, metadata stripped. Open items for the user (official course list CSV, exam names, earliest year, pilot moderators) are listed in the spec; **don't invent course codes**.
+- **DECIDED (2026-11-08): Past Papers deferred to a future version (v2), after the v1 release (M8).** Do **not** build it in v1 unless the user says so. Reason: v1 time goes to the graded core (exchange flow, matching, moderation); past papers add a separate upload/storage/moderation system with copyright and privacy risks. The full spec stays in `docs/past-papers.md` (decisions D1–D13, data model, lifecycle, API, upload pipeline, screens, tests, slices PPa–PPh) and is cited as designed future work in the report. During HCI interviews, ask 1–2 questions about how students find past papers, to validate demand. Key points of the design: separate section (not a listing type); signed-in campus users only; uploads `pending_review` until a moderator approves; question papers + labelled unofficial student solutions only (no assignments, no official keys, no named answer sheets); uploader hidden from other students; files via the API into a private Supabase Storage bucket, downloads via 60 s signed URLs; PDF or photos combined to PDF, metadata stripped. Open items for the user (official course list CSV, exam names, earliest year, pilot moderators) are listed in the spec; **don't invent course codes**.
 - **DECIDED (2026-11-07): Campus-only sign-up.** Only `@cuiatd.edu.pk` emails (COMSATS Abbottabad) may use the API; enforced in `requireAuth` via `ALLOWED_EMAIL_DOMAINS` (exact domain match, default `cuiatd.edu.pk`), others get 403. Supabase "Confirm email" must stay ON.
 - **DECIDED (2026-11-08): Polished website first, Figma later.** No Figma designs yet; the website is built with a full design system (`web/src/styles/tokens.css`, WCAG AA-checked). Figma screens will be made from the built site when the HCI course needs them; describe this honestly in the HCI report (code prototype first). Usability tests can run on the live site.
 - **UI rules:** sleek modern look in **both light and dark themes** (tokens in `web/src/styles/tokens.css`, WCAG AA checked in both); verify every screen at ~390 / 768 / 1366 / 1920px. Emails are stored lowercase (API) but shown with COMSATS registration numbers uppercased (`web/src/lib/displayEmail.ts`).
@@ -80,9 +80,9 @@ Only create the folders for clients that were actually chosen.
 ### Roles
 - **Student member**: creates offers/needs, browses, proposes exchanges.
 - **Student moderator**: reviews reports with limited permissions.
-- **Admin**: manages categories, courses, reports, account status.
+- **Admin**: manages categories, reports, account status.
 
-Moderators and admins also review past-paper uploads (approve/reject/remove, never their own).
+(v2: moderators/admins will also review past-paper uploads and admins will manage courses.)
 
 ### Listing types
 Offers (`listings` table): `physical_resource`, `digital_resource` (original notes only, with rights declaration), `skill`. Needs/requests live in their own `needs` table (M3g). Past papers are not listings (own section, see below).
@@ -109,7 +109,7 @@ Rules:
 
 Worked example: Ali proposes to swap his DB textbook for Sara's Python help. Request starts `pending`. Ali calls `POST /exchange-requests/:id/accept` -> **403** (he isn't the recipient). Sara calls it -> `accepted`. Sara calls `/status` with `completed` before it was `in_progress` -> **409**.
 
-### Past papers (separate section, spec: `docs/past-papers.md`)
+### Past papers (future version v2, not built in v1; spec: `docs/past-papers.md`)
 A moderated library of past exam papers, browsed by **course** (managed list, e.g. `CSC270 Database Systems`), **exam type** (`quiz`, `sessional_1`, `sessional_2`, `midterm`, `final`, `other`) and **term** (`fall`/`spring`/`summer` + year). Lifecycle (enforced in the API, invalid -> 409):
 
 ```
@@ -127,8 +127,8 @@ Worked example: Sara uploads photos of the CSC270 Fall 2024 final. The API combi
 Use UUID primary keys, timestamps, foreign keys, indexes. Migrations via Prisma.
 
 **First schema:** `profiles` ✅, `categories` ✅, `listings` ✅, `needs`, `exchange_requests`, `exchange_events`, `reports`, `moderation_actions` (audit log, M6).
-**Past papers (M7):** `courses`, `past_papers` (files in the private Supabase Storage bucket `past-papers`, never in the DB).
-**Add after the core flow works:** `saved_listings`, `feedback`, `notifications`, `listing_images` (reuses the M7 upload pipeline).
+**Add after the core flow works:** `saved_listings`, `feedback`, `notifications`, `listing_images`.
+**Future version (v2):** `courses`, `past_papers` (files in a private Supabase Storage bucket, never in the DB). Keep `moderation_actions` generic (`target_type`) so v2 can reuse it.
 
 Constraints to enforce:
 - Owner cannot propose an exchange on their own listing.
@@ -136,7 +136,7 @@ Constraints to enforce:
 - Unique `(user_id, listing_id)` on saved listings.
 - Rating bounds and allowed statuses constrained.
 - Never store plaintext passwords (auth provider handles credentials).
-- Seed data is **fictional only**. No real student data. (The official course list is public catalogue data, imported from a CSV the user provides; never invented.)
+- Seed data is **fictional only**. No real student data.
 - Business rules are mirrored by `CHECK` constraints where practical (e.g. listing modes fit the type; rejected/removed papers have a reason).
 
 ---
@@ -192,15 +192,8 @@ Status codes: 200 read/update, 201 created, 204 no body, 400 malformed, 401 unau
 | `POST /api/v1/exchange-requests/:id/status` | advance valid status | participant |
 | `POST /api/v1/reports` | report listing/user | signed in |
 | `GET/PATCH /api/v1/admin/reports[/:id]` | moderation queue | moderator/admin |
-| `GET /api/v1/past-paper-options` | exam types, seasons, years, file limits | signed in |
-| `GET /api/v1/courses[/:code]` | search courses / one course with its papers | signed in |
-| `GET/POST /api/v1/past-papers` | browse published (paginated) / upload (multipart) | signed in |
-| `GET /api/v1/past-papers/:id` | details (published, own, or moderator) | signed in |
-| `GET /api/v1/past-papers/:id/download` | 60 s signed URL | as details |
-| `POST /api/v1/past-papers/:id/withdraw` | withdraw own paper | uploader |
-| `GET /api/v1/me/past-papers` | my uploads + status | signed in |
-| `GET /api/v1/admin/past-papers` + `POST .../:id/approve\|reject\|remove` | review queue | moderator/admin (not own) |
-| `POST/PATCH /api/v1/admin/courses[/:id]` | manage courses | admin |
+
+v2 past-paper routes (`/courses`, `/past-papers`, `/admin/past-papers`...) are specified in `docs/past-papers.md` §5.
 
 ---
 
@@ -214,15 +207,16 @@ Status codes: 200 read/update, 201 created, 204 no body, 400 malformed, 401 unau
 - No public live location tracking. Show safe campus handover guidance instead.
 - Ratings and verification are signals, not safety guarantees. Say so in the UI.
 - Digital materials: only things the user has the right to share (no pirated textbooks).
-- Past papers: campus-only (all endpoints signed in), pre-moderated, uploader hidden from other students, no instructor names, files checked by magic bytes, re-saved with metadata (EXIF/GPS, PDF author) stripped, stored privately, downloaded via short-lived signed URLs. Upload limit 10 per user per 24 h. `SUPABASE_SERVICE_ROLE_KEY` stays in `api/.env` only.
+- (v2) Past papers: campus-only (all endpoints signed in), pre-moderated, uploader hidden from other students, no instructor names, files checked by magic bytes, re-saved with metadata (EXIF/GPS, PDF author) stripped, stored privately, downloaded via short-lived signed URLs. Upload limit 10 per user per 24 h. `SUPABASE_SERVICE_ROLE_KEY` stays in `api/.env` only.
 
 ---
 
 ## Feature priorities
 
-- **P0 (required):** register/login, profile, create/edit/archive listings, categories, offers and needs, search/filter, suggested matches, exchange requests (accept/reject/withdraw), status tracking, report + admin moderation, **past papers (browse, upload, moderate, download; added 2026-11-08 at the user's request)**, shared API/DB, validation and error handling.
+- **P0 (required):** register/login, profile, create/edit/archive listings, categories, offers and needs, search/filter, suggested matches, exchange requests (accept/reject/withdraw), status tracking, report + admin moderation, shared API/DB, validation and error handling.
 - **P1 (if time):** saved listings, in-app notifications, image upload, post-completion feedback, accessibility preferences, email verification, basic stats.
 - **P2 (stretch):** push notifications, chat, calendar, offline cache, advanced ranking, multi-campus.
+- **Future version (v2):** Past Papers section (spec ready: `docs/past-papers.md`).
 
 Out of scope: payments, AI matching, group barter, emergency support, AI-generated paper solutions, public (non-campus) access to papers.
 
@@ -238,13 +232,11 @@ Out of scope: payments, AI matching, group barter, emergency support, AI-generat
 | M4 | Exchange workflow | valid transitions work, invalid return 409 | Planned |
 | M5 | Matching with reason strings | suggestions tested, explainable, paginated | Planned |
 | M6 | Reports and moderation | normal users cannot do admin actions | Planned |
-| M7 | Past papers (spec: `docs/past-papers.md`, slices M7a–M7h) | a student uploads a paper, a moderator approves it, another student finds and downloads it; members can't moderate | Planned |
-| M8 | HCI refinement | issues prioritised, key flows retested | Planned |
-| M9 | Release | end-to-end demo succeeds | Planned |
+| M7 | HCI refinement | issues prioritised, key flows retested | Planned |
+| M8 | Release (v1) | end-to-end demo succeeds | Planned |
+| v2 | Past papers (spec: `docs/past-papers.md`, slices PPa–PPh) | a student uploads a paper, a moderator approves it, another student finds and downloads it | Future |
 
-Past papers come after M6 because they reuse the moderator role checks, the review-queue patterns and the `moderation_actions` audit log.
-
-Target demo: **one complete exchange from offer to completion**, reliable and clearly explained, plus a short past-paper flow (upload -> approve -> download). Depth beats number of screens.
+Target demo: **one complete exchange from offer to completion**, reliable and clearly explained. Depth beats number of screens.
 
 ---
 
@@ -253,9 +245,10 @@ Target demo: **one complete exchange from offer to completion**, reliable and cl
 - Research: 5-8 student interviews, 2-3 personas, journey map, requirements.
 - Design: low-fi then high-fi Figma prototype, 3-5 task-based early tests.
 - Final test with 5-8 participants: task success, time, errors, short questionnaire (SUS if used). **Report real results only. Never invent findings.** Get informed consent.
-- Usability tasks: post an offer, find Python help and read terms, open a suggestion and explain why, send a proposal and find its status, report a listing, find and download a specific past paper (course + term + exam), upload a past paper from phone photos, find out why an upload was rejected.
+- Usability tasks: post an offer, find Python help and read terms, open a suggestion and explain why, send a proposal and find its status, report a listing.
+- Interviews: also ask how students currently find past papers (evidence for the v2 feature; report real answers only).
 - Principles to show in the UI:
-  - **Visibility of status:** pending/accepted/completed labels; past papers show pending review/published/rejected/withdrawn.
+  - **Visibility of status:** pending/accepted/completed labels.
   - **Consistency:** same status names and actions everywhere.
   - **Error prevention:** validation and confirmation for irreversible actions.
   - **User control:** edit/archive own listings, withdraw proposals, dismiss suggestions.
@@ -306,6 +299,6 @@ cd web && npm run dev
 - Do not start building a client before the platform decision is settled.
 - Do not implement matching or status logic in a client.
 - Do not add payments, AI/LLM matching, or live tracking.
-- Do not make past papers public, show uploader identity to other students, accept assignments, or invent course codes.
+- Do not build past papers in v1 (deferred to v2). When built: never public, never show the uploader to other students, no assignments, no invented course codes.
 - Do not commit `.env`, keys, or real student data.
-- Do not claim peer exchange itself is novel. The contribution is offers + needs across resources and skills, explainable suggestions, a transparent exchange lifecycle, and a moderated, campus-only past-paper library. Validate through user research.
+- Do not claim peer exchange itself is novel. The contribution is offers + needs across resources and skills, explainable suggestions, and a transparent exchange lifecycle. Validate through user research.

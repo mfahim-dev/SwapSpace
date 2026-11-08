@@ -1,6 +1,6 @@
 # Past Papers: feature specification
 
-**Status:** planned (added 2026-11-08). Built in milestone **M7**, after reports and moderation (M6), because it reuses the moderator queue and the audit log.
+**Status:** designed 2026-11-08, **deferred to a future version (v2)**, after the v1 release (M8). Not part of the v1 milestones. When built, it reuses the moderator checks and the `moderation_actions` audit log from M6.
 **Owner:** M.Fahim. **Scope:** one campus (COMSATS Abbottabad), signed-in students only.
 
 A separate section of SwapSpace where students share and find **past exam papers** by course, exam and term. Unlike listings, nothing is exchanged and there is no lifecycle between two students. It is a shared, moderated library.
@@ -104,7 +104,7 @@ CHECKs: `status = 'rejected'` ⇔ `rejection_reason IS NOT NULL`; `status = 'rem
 | `reason` | varchar(300), nullable |
 | `created_at` | timestamptz |
 
-If M6 is built first (as planned), this table already exists and only the new enum values are added.
+M6 (v1) creates this table, so v2 only adds the new enum values.
 
 ---
 
@@ -226,18 +226,18 @@ Every screen: light and dark themes, checked at 390 / 768 / 1366 / 1920 px, labe
 
 ---
 
-## 9. Build slices (M7)
+## 9. Build slices (v2)
 
 | Slice | Contents |
 |---|---|
-| M7a | `courses` table + CSV import script + `GET /courses`, `GET /courses/:code` |
-| M7b | `past_papers` table, Storage bucket, upload pipeline (PDF first), `GET /me/past-papers` |
-| M7c | photos → PDF (`sharp` + `pdf-lib`), metadata stripping |
-| M7d | browse/detail/download API (signed URLs), withdraw |
-| M7e | moderation: queue, approve/reject/remove, audit rows |
-| M7f | web: hub, course page, paper detail |
-| M7g | web: upload form + My uploads |
-| M7h | web: moderation queue; reports hooked in (`targetType: past_paper`) |
+| PPa | `courses` table + CSV import script + `GET /courses`, `GET /courses/:code` |
+| PPb | `past_papers` table, Storage bucket, upload pipeline (PDF first), `GET /me/past-papers` |
+| PPc | photos → PDF (`sharp` + `pdf-lib`), metadata stripping |
+| PPd | browse/detail/download API (signed URLs), withdraw |
+| PPe | moderation: queue, approve/reject/remove, audit rows |
+| PPf | web: hub, course page, paper detail |
+| PPg | web: upload form + My uploads |
+| PPh | web: moderation queue; reports hooked in (`targetType: past_paper`) |
 
 **New dependencies (explain each when added):** `multer` (read `multipart/form-data` uploads), `file-type` (detect the real type from file bytes), `pdf-lib` (open, combine and clean PDFs; count pages), `sharp` (rotate, resize and re-encode photos, removing EXIF), `@supabase/supabase-js` on the server (Storage upload, delete, signed URLs).
 **New server-only secret:** `SUPABASE_SERVICE_ROLE_KEY` in `api/.env` (never in `web/`). Bucket `past-papers` created as **private**.
@@ -248,12 +248,12 @@ Every screen: light and dark themes, checked at 390 / 768 / 1366 / 1920 px, labe
 ## 10. HCI research and testing
 
 - **Interviews:** ask how students find past papers today (WhatsApp groups, seniors, photocopy shops), what's frustrating (wrong course, unreadable photos, missing years), and whether they'd upload and what would stop them (fear of faculty, effort).
-- **Usability tasks** (added to the test plan): "Find the final-term paper for Database Systems from Fall 2024 and download it." "Upload a past paper from photos on your phone." "Find out why one of your uploads was rejected."
+- **Usability tasks** (for v2 testing): "Find the final-term paper for Database Systems from Fall 2024 and download it." "Upload a past paper from photos on your phone." "Find out why one of your uploads was rejected."
 - **Measure:** task success, time, errors, as for the other tasks. Report real results only.
 
 ---
 
-## 11. Open items (need the user's input before M7)
+## 11. Open items (need the user's input before v2)
 
 1. **The official course list** (code + title, e.g. from the department scheme of studies) as a CSV. Claude won't invent course codes.
 2. **Exam names used at CUI Abbottabad:** confirm `quiz`, `sessional_1`, `sessional_2`, `midterm`, `final` (and labels like "Sessional I", "Terminal") match what students call them.

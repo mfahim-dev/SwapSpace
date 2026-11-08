@@ -174,7 +174,7 @@ profiles ✅ ──owns──> listings ✅ ──category──> categories ✅
    │                  │                              ▲
    └─creates─> needs  └─is about─> exchange_requests ──< exchange_events
    │                                                 │ category
-   └─uploads─> past_papers (M7) ──course──> courses ─┘
+   └─uploads─> past_papers (v2) ──course──> courses ─┘
 reports ─── about a listing, user or past paper
 moderation_actions ─── audit log of every moderator action
 ```

@@ -2,7 +2,7 @@
 
 *Share what you know. Exchange what you need.*
 
-A campus platform where students offer and request **resources** (books, notes, calculators) and **skills** (tutoring, programming help), then exchange them through a tracked lifecycle. No money involved. A separate **Past Papers** section lets students share and find past exam papers by course, exam and term ([spec](docs/past-papers.md)). Coursework project (HCI + App Development), piloted on one campus (`@cuiatd.edu.pk` emails only).
+A campus platform where students offer and request **resources** (books, notes, calculators) and **skills** (tutoring, programming help), then exchange them through a tracked lifecycle. No money involved. A **Past Papers** section is designed for a future version ([spec](docs/past-papers.md)). Coursework project (HCI + App Development), piloted on one campus (`@cuiatd.edu.pk` emails only).
 
 | Folder | What |
 |---|---|
@@ -20,9 +20,9 @@ A campus platform where students offer and request **resources** (books, notes, 
 | M4 Exchange workflow | Planned |
 | M5 Matching with reasons | Planned |
 | M6 Reports and moderation | Planned |
-| M7 Past papers ([spec](docs/past-papers.md)) | Planned |
-| M8 HCI refinement | Planned |
-| M9 Release | Planned |
+| M7 HCI refinement | Planned |
+| M8 Release (v1) | Planned |
+| v2 Past papers ([spec](docs/past-papers.md)) | Future version |
 
 **Working today:** sign up with a campus email + email confirmation, log in/out, profile (display name, bio, live preview), roles (member/moderator/admin) and account suspension, light/dark themes, responsive from phone to large monitor.
 
