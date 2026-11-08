@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: SwapSpace API
-  version: 0.7.0
+  version: 0.8.0
   description: |
     Campus exchange of resources and skills. JSON only.
     Protected endpoints need `Authorization: Bearer <Supabase access token>`.
@@ -185,7 +185,7 @@ components:
     Listing:
       type: object
       description: A listing as everyone sees it. The owner shows only id and display name (never email).
-      required: [id, type, title, description, category, exchangeModes, condition, availability, rightsDeclared, status, owner, createdAt, updatedAt]
+      required: [id, type, title, description, category, exchangeModes, condition, availability, rightsDeclared, status, archivedAt, owner, viewerCan, createdAt, updatedAt]
       properties:
         id: { type: string, format: uuid }
         type: { $ref: "#/components/schemas/ListingType" }
@@ -210,14 +210,47 @@ components:
           items: { $ref: "#/components/schemas/Availability" }
         rightsDeclared: { type: boolean, description: The owner declared the right to share (digital notes). }
         status: { $ref: "#/components/schemas/ListingStatus" }
+        archivedAt: { type: [string, "null"], format: date-time }
         owner:
           type: object
           required: [id, displayName]
           properties:
             id: { type: string, format: uuid }
             displayName: { type: [string, "null"] }
+        viewerCan:
+          type: object
+          description: What the caller may do with this listing, decided by the API. Show or hide buttons from this; never re-implement the rule.
+          required: [edit, archive]
+          properties:
+            edit: { type: boolean, description: "True only for the owner while the listing is active." }
+            archive: { type: boolean }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+
+    UpdateListing:
+      type: object
+      description: |
+        Send at least one field. `type` can't be changed (400; archive and create a new listing).
+        `ownerId`, `status`, `archivedAt`, `rightsDeclaration` and unknown fields are rejected (400).
+        The type-dependent rules (allowed modes, condition) are checked on the listing as it would be
+        after the change, e.g. sending only `exchangeModes: ["lend"]` for a skill is 400.
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        categoryId: { type: string, format: uuid, description: "A new category must be active." }
+        title: { type: string, minLength: 5, maxLength: 80 }
+        description: { type: string, minLength: 20, maxLength: 2000 }
+        exchangeModes:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/ExchangeMode" }
+        condition:
+          oneOf:
+            - { $ref: "#/components/schemas/ItemCondition" }
+            - { type: "null" }
+        availability:
+          type: array
+          items: { $ref: "#/components/schemas/Availability" }
 
     LabelledOption:
       type: object
@@ -266,6 +299,16 @@ components:
         timestamp: { type: string, format: date-time }
 
   responses:
+    ListingNotFound:
+      description: "`NOT_FOUND`: no such listing, a malformed id, or an archived listing that isn't yours."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    ListingArchived:
+      description: "`LISTING_ARCHIVED`: the listing is archived and can't be changed."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
     Unauthenticated:
       description: |
         No token (`UNAUTHENTICATED`), bad token (`INVALID_TOKEN`), or expired token
@@ -401,6 +444,77 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+
+  /api/v1/listings/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: Get one listing
+      description: |
+        Active listings: any signed-in student. Archived listings: only the owner and moderators/admins;
+        everyone else gets 404 (same as a missing or malformed id, so existence isn't revealed).
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: The listing, with `viewerCan` for the caller.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Listing" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/EmailDomainNotAllowed" }
+        "404": { $ref: "#/components/responses/ListingNotFound" }
+    patch:
+      summary: Edit my listing
+      description: Owner only, active listings only. (Moderator edits with an audit entry arrive in M6.)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateListing" }
+      responses:
+        "200":
+          description: The updated listing.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Listing" }
+        "400":
+          description: Invalid, unknown or protected fields, a type change, rules broken by the merged result, or an inactive new category.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`FORBIDDEN`: not the owner (or the usual account/email-domain 403s)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404": { $ref: "#/components/responses/ListingNotFound" }
+        "409": { $ref: "#/components/responses/ListingArchived" }
+
+  /api/v1/listings/{id}/archive:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Archive my listing
+      description: |
+        Owner only. Hides it from other students; the row is kept (exchanges will refer to it).
+        No request body. Archiving an archived listing is 409, so two clicks at once can't both succeed.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: "The archived listing (`status: archived`, `archivedAt` set, `viewerCan` all false)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Listing" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`FORBIDDEN`: not the owner (or the usual account/email-domain 403s)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404": { $ref: "#/components/responses/ListingNotFound" }
+        "409": { $ref: "#/components/responses/ListingArchived" }
 
   /api/v1/me:
     get:

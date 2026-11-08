@@ -858,3 +858,67 @@ My first manual check after this slice returned `404` for both new routes. The c
    You get `201`; check the new row in Supabase's Table Editor.
 3. Change `exchangeModes` to `["lend"]`, then add `"ownerId":"…"`, then remove your display name on `/profile`, and read each error.
 4. In Supabase's SQL editor, try to insert a skill with `ARRAY['lend']::"ExchangeMode"[]` and read the `listings_modes_fit_type` error.
+
+---
+
+### M3c: View, edit and archive a listing
+**Built:** `GET /api/v1/listings/:id`, `PATCH /api/v1/listings/:id` and `POST /api/v1/listings/:id/archive`, plus a `viewerCan` field on every listing. Also fixed a small M2 validation bug (below). 35 new tests (169 API tests in total).
+
+**Example (Sara owns "SQL help"; Bilal is another student):**
+```
+GET  /listings/3f9a…           (Bilal)  → 200 { …, "status": "active", "viewerCan": { "edit": false, "archive": false } }
+GET  /listings/3f9a…           (Sara)   → 200 { …, "viewerCan": { "edit": true, "archive": true } }
+PATCH /listings/3f9a…  {"title":"Hijacked"}         (Bilal) → 403 FORBIDDEN
+PATCH /listings/3f9a…  {"exchangeModes":["lend"]}   (Sara)  → 400 "Skill or help can be offered as: Skill exchange, Free help"
+PATCH /listings/3f9a…  {"type":"physical_resource"} (Sara)  → 400 "A listing's type can't be changed. Archive it and create a new one."
+PATCH /listings/3f9a…  {"title":"SQL and joins help"} (Sara) → 200 (only the title changes)
+POST /listings/3f9a…/archive   (Sara)   → 200 { "status": "archived", "archivedAt": "…", "viewerCan": { "edit": false, "archive": false } }
+POST /listings/3f9a…/archive   (Sara again) → 409 LISTING_ARCHIVED
+GET  /listings/3f9a…           (Bilal)  → 404 NOT_FOUND   (archived: only Sara and moderators can see it)
+GET  /listings/abc             (anyone) → 404 NOT_FOUND
+```
+
+#### New concepts
+
+**Authorisation order: 404 → 403 → 409.** For an edit, the checks run in this order:
+1. Can you *see* it? If not → **404**. Same answer for "doesn't exist", "malformed id" and "archived and not yours", so nobody can probe which archived listings exist.
+2. Is it *yours*? If not → **403**. You can see it, so pretending it doesn't exist would be odd.
+3. Is it *active*? If not → **409**. It's yours, but its current state doesn't allow edits.
+
+**Hiding existence with 404.** If Bilal got 403 for an archived listing but 404 for a made-up id, he could tell which ids belong to real (archived) listings. Returning 404 for both leaks nothing. GitHub does the same for private repositories.
+
+**Partial updates (PATCH) and the "merged" check.** PATCH sends only what changes. Each field can be valid on its own while the *result* is invalid: a skill whose owner sends only `exchangeModes: ["lend"]`. So the service builds the listing as it *would* be (new values + current values) and runs the same `listingRuleIssues()` function that create uses. One rule function, two callers: create and edit can never disagree.
+
+**Why the type can't change.** A skill turning into a textbook would need a condition, lose its meaning for anyone who proposed an exchange, and break matching history. Archive and re-create is clearer. The schema uses `z.never()` for `type`, which allows the field to be absent but rejects any value with a helpful message (better than the generic "can't be set here").
+
+**Race conditions, part 2: check-then-act.** The service first checks "is it active and yours?", then updates. Between those two steps, another tab could archive it. The fix is to repeat the conditions *inside* the UPDATE:
+```ts
+db.listing.update({ where: { id, ownerId: viewer.userId, status: "active" }, data: … })
+```
+In SQL that's `UPDATE listings SET … WHERE id = $1 AND owner_id = $2 AND status = 'active'`. If it matches no row, Prisma throws `P2025` and we answer 409. I tested this on the real database by firing two archive requests **at the same moment**: exactly one succeeded and the other got `409 LISTING_ARCHIVED`. (PHP/MySQL comparison: checking `mysqli_affected_rows()` after a conditional `UPDATE`.)
+
+**`viewerCan`: permissions decided by the API.** The website needs to know whether to show Edit/Archive buttons. If it worked that out itself (`listing.owner.id === me.id && status === "active"`), the rule would live in two places and drift (e.g. when moderators gain edit rights in M6). Instead the API sends `viewerCan: { edit, archive }`, and the client just obeys. The API still enforces the rule on every request: hiding a button is convenience, not security.
+
+**Reading now needs sign-in.** The plan said "policy" for reading listings. I chose signed-in only: a listing shows a student's name and when they're free, and that shouldn't be visible to the whole internet (privacy by default). Categories and listing options stay public, because they contain nothing about people.
+
+**Why moderators can't edit or archive yet.** CLAUDE.md says every moderator action must write an audit entry ("who did what to whose listing, and why"). That table (`moderation_actions`) is designed in M6, so moderator powers arrive together with it. A test pins the current behaviour (moderator → 403), so it's a conscious choice, not an accident.
+
+#### Bug fixed: two messages for one mistake
+Sending `PATCH /me` with only `{ "role": "admin" }` returned two issues: "role: This field can't be set here" **and** "Send at least one field to update". The second is confusing, because the user did send a field. Cause: the "at least one field" `refine` saw the cleaned object (with `role` removed) as empty. Fix: Zod 4's `when` option runs that check only when there are no other issues. The new PATCH listing schema had the same problem, and a test caught it. Both are fixed, with a regression test for `/me`.
+
+#### Lesson learned
+My first HTTP smoke test printed empty results. The API was fine: my shell loop was wrong. `zsh` doesn't split `$r` into words the way `bash` does, so `curl` received the whole string as the method. **Takeaway:** when a test shows nothing at all, suspect the test before the code, and check one request by hand.
+
+#### Questions I should be able to answer
+1. *Why does Bilal get 404, not 403, for Sara's archived listing?* To avoid revealing that it exists. 403 would confirm "there is something here you can't see".
+2. *How do you stop two simultaneous requests from both archiving a listing?* The UPDATE itself includes `status = 'active'`, so the database guarantees only one can match. The loser gets 409. I tested it with two parallel requests.
+3. *If the website hides the Edit button, why does the API still check ownership?* Anyone can send an HTTP request with curl or Postman. The button is only a convenience; the API is the security boundary.
+4. *Why does every listing include `viewerCan`?* So the permission rule lives only in the API. When moderators get edit rights in M6, the website needs no change.
+5. *How is a partial update validated?* Field rules by the Zod schema; cross-field rules on the merged listing (current + changes) with the same function create uses.
+
+**Try it** (token: see M2a "Try it"; create a listing first as in M3b):
+1. `GET /api/v1/listings/<id>` with your token: note `viewerCan`. Remove the header: 401.
+2. `PATCH` with `{"title":"A better title"}`, then `{"type":"skill"}`, then `{"exchangeModes":["lend"]}` on a skill, and read each response.
+3. `POST /api/v1/listings/<id>/archive` twice: 200, then 409.
+4. Give a second test user's token a try on your archived listing: 404.
+
