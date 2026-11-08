@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: SwapSpace API
-  version: 0.16.0
+  version: 0.17.0
   description: |
     Campus exchange of resources and skills. JSON only.
     Protected endpoints need `Authorization: Bearer <Supabase access token>`.
@@ -236,6 +236,7 @@ components:
           properties:
             id: { type: string, format: uuid }
             displayName: { type: [string, "null"] }
+            activeListings: { type: integer, description: "Only on GET /listings/{id}: how many active listings the owner has (owner card)." }
         viewerCan:
           type: object
           description: What the caller may do with this listing, decided by the API. Show or hide buttons from this; never re-implement the rule.
@@ -294,7 +295,7 @@ components:
 
     ListingOptions:
       type: object
-      required: [types, exchangeModes, conditions, availability, availabilityDays, availabilityParts, limits]
+      required: [types, exchangeModes, conditions, availability, availabilityDays, availabilityParts, limits, sorts]
       properties:
         types:
           type: array
@@ -348,6 +349,13 @@ components:
             titleMax: { type: integer, example: 80 }
             descriptionMin: { type: integer, example: 20 }
             descriptionMax: { type: integer, example: 2000 }
+        sorts:
+          type: array
+          description: Browse sort orders with labels, in display order.
+          items:
+            type: object
+            required: [value, label]
+            properties: { value: { type: string, enum: [newest, oldest, title] }, label: { type: string, example: A to Z } }
 
     NeedStatus:
       type: string
@@ -470,7 +478,7 @@ components:
 
     ExchangeRequest:
       type: object
-      required: [id, status, mode, note, listing, offeredListing, returnDueOn, requester, owner, viewerRole, confirmations, acceptedAt, endedAt, meeting, viewerCan, createdAt, updatedAt]
+      required: [id, status, mode, note, listing, offeredListing, returnDueOn, requester, owner, viewerRole, confirmations, acceptedAt, endedAt, meeting, nextStep, viewerCan, createdAt, updatedAt]
       properties:
         id: { type: string, format: uuid }
         status: { $ref: "#/components/schemas/ExchangeStatus" }
@@ -490,6 +498,14 @@ components:
         endedAt: { type: [string, "null"], format: date-time, description: When it became completed/rejected/cancelled. }
         meeting: { oneOf: [{ $ref: "#/components/schemas/Meeting" }, { type: "null" }] }
         contacts: { $ref: "#/components/schemas/ExchangeContacts" }
+        nextStep:
+          type: object
+          description: Who has to act now (you / them / nobody) and what. Drives "What's next", "Your move" and "Needs your action".
+          required: [who, code, label]
+          properties:
+            who: { type: string, enum: [you, them, nobody] }
+            code: { type: string, enum: [answer, awaiting_answer, plan_meeting, confirm_meeting, awaiting_meeting_confirmation, hand_over, confirm_done, awaiting_confirmation, done, ended] }
+            label: { type: string, example: Agree where and when to meet }
         viewerCan:
           type: object
           description: The actions the caller may take right now; clients show exactly these.
@@ -518,6 +534,10 @@ components:
               type: { $ref: "#/components/schemas/ExchangeEventType" }
               fromStatus: { oneOf: [{ $ref: "#/components/schemas/ExchangeStatus" }, { type: "null" }] }
               toStatus: { $ref: "#/components/schemas/ExchangeStatus" }
+              reason:
+                oneOf:
+                  - { type: object, required: [code, label], properties: { code: { type: string }, label: { type: string, example: "The timing doesn't work for me" } } }
+                  - { type: "null" }
               actor: { $ref: "#/components/schemas/PersonSummary" }
               createdAt: { type: string, format: date-time }
 
@@ -537,6 +557,10 @@ components:
       required: [status]
       properties:
         status: { type: string, enum: [in_progress, completed, cancelled] }
+        reason:
+          type: string
+          enum: [cant_agree_time, not_needed, not_available, no_reply, other]
+          description: Required when status = cancelled, not allowed otherwise. Labels in GET /exchange-options.
 
     CampusSpot:
       type: object
@@ -786,7 +810,7 @@ paths:
         - { name: type, in: query, schema: { type: string }, example: "skill,physical_resource" }
         - { name: mode, in: query, schema: { type: string }, example: "free_help,skill_exchange" }
         - { name: availability, in: query, description: "Weekly slots; matches listings free at ANY of them", schema: { type: string }, example: "tue_morning,tue_afternoon" }
-        - { name: sort, in: query, schema: { type: string, enum: [newest, oldest], default: newest } }
+        - { name: sort, in: query, schema: { type: string, enum: [newest, oldest, title], default: newest }, description: "title = A to Z" }
         - { $ref: "#/components/parameters/Page" }
         - { $ref: "#/components/parameters/Limit" }
       responses:
@@ -1020,7 +1044,7 @@ paths:
         - { name: type, in: query, schema: { type: string } }
         - { name: mode, in: query, schema: { type: string } }
         - { name: availability, in: query, schema: { type: string } }
-        - { name: sort, in: query, schema: { type: string, enum: [newest, oldest] } }
+        - { name: sort, in: query, schema: { type: string, enum: [newest, oldest, title] }, description: "title = A to Z" }
         - { $ref: "#/components/parameters/Page" }
         - { $ref: "#/components/parameters/Limit" }
       responses:
@@ -1156,9 +1180,18 @@ paths:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
     post:
-      summary: Reject a request (owner)
-      description: Pending → rejected (terminal).
+      summary: Decline a request (owner)
+      description: Pending → rejected (terminal; shown as "Declined"). Optional reason code, stored on the timeline event.
       security: [{ bearerAuth: [] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reason: { type: string, enum: [not_available, timing, chose_another, other] }
       responses:
         "200": { description: "The exchange after the change, with `events` and the new `viewerCan`.", content: { application/json: { schema: { $ref: "#/components/schemas/ExchangeRequest" } } } }
         "401": { $ref: "#/components/responses/Unauthenticated" }
@@ -1268,3 +1301,44 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { description: "`NOT_FOUND`: not a participant.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "409": { description: "`INVALID_TRANSITION`: not accepted/in progress.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/exchange-requests/summary:
+    get:
+      summary: My exchanges at a glance
+      description: |
+        How many exchanges need MY action (same rule as `nextStep.who = you`), the 5 most recently changed of them,
+        and counts per status for exchanges I received and sent. For the header badge, Home's "Needs your action"
+        and "Your activity", and the tab counts.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: The summary.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [needsAction, items, counts]
+                properties:
+                  needsAction:
+                    type: object
+                    required: [total, received, sent]
+                    properties: { total: { type: integer }, received: { type: integer }, sent: { type: integer } }
+                  items: { type: array, maxItems: 5, items: { $ref: "#/components/schemas/ExchangeRequest" } }
+                  counts:
+                    type: object
+                    required: [received, sent]
+                    description: "Per side: { pending, accepted, in_progress, completed, rejected, cancelled } → number"
+                    properties:
+                      received: { type: object, additionalProperties: { type: integer } }
+                      sent: { type: object, additionalProperties: { type: integer } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+
+  /api/v1/exchange-options:
+    get:
+      summary: Labels, reasons and limits for the exchange screens
+      description: |
+        Public and cacheable. `statuses` (e.g. rejected → "Declined"), `events` (timeline wording: `you`, and `other`
+        with `{name}`), `declineReasons`, `cancelReasons`, `meetingFormats`, and `limits` (note length, lendMaxDays,
+        maxPendingSent, meeting step/hours/time zone, contactVisibleDaysAfterCompletion). Clients never hard-code these.
+      responses:
+        "200": { description: The options., content: { application/json: { schema: { type: object } } } }

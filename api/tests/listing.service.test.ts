@@ -184,6 +184,15 @@ const moderator: SignedInUser = { userId: "9d8c7b6a-5f4e-4d3c-8b2a-0f1e2d3c4b5a"
 const LISTING_ID = "3f9a1c7e-5b2d-4e8f-9a6c-0d1e2f3a4b5c";
 const archivedRow = () => rowFor({ status: "archived", archivedAt: new Date("2026-11-09T09:00:00Z") });
 
+describe("getListing: owner card", () => {
+  it("adds how many active listings the owner has (only on the listing page)", async () => {
+    db.listing.count.mockResolvedValueOnce(2);
+    const view = await getListing(bilal, LISTING_ID);
+    expect(db.listing.count).toHaveBeenCalledWith({ where: { ownerId: sara.userId, status: "active" } });
+    expect(view.owner).toMatchObject({ displayName: expect.any(String), activeListings: 2 });
+  });
+});
+
 describe("getListing (who can see what)", () => {
   it("shows an active listing to any signed-in student, without edit rights", async () => {
     const view = await getListing(bilal, LISTING_ID);
@@ -434,6 +443,11 @@ describe("escapeLike", () => {
 
 describe("browseListings", () => {
   const defaults = { sort: "newest" as const, page: 1, limit: 20 };
+
+  it("sorts A to Z by title (then id, stable across pages)", async () => {
+    await browseListings(sara, { ...defaults, sort: "title" });
+    expect(db.listing.findMany.mock.calls[0]![0].orderBy).toEqual([{ title: "asc" }, { id: "asc" }]);
+  });
 
   beforeEach(() => {
     db.listing.findMany.mockReset().mockResolvedValue([rowFor()]);

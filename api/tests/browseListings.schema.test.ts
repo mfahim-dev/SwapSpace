@@ -42,7 +42,7 @@ describe("browseListingsQuerySchema", () => {
     [{ mode: "swap,sell" }, "mode.1", "Unknown exchange mode"],
     [{ availability: "weekends" }, "availability.0", "Unknown availability time"],
     [{ category: "Data Bases" }, "category", "category must be a category slug, e.g. databases"],
-    [{ sort: "popular" }, "sort", "sort must be newest or oldest"],
+    [{ sort: "popular" }, "sort", "sort must be newest, oldest or title"],
     [{ q: "x".repeat(101) }, "q", "Search can be at most 100 characters"],
     [{ q: ["sql", "joins"] }, "q", "Search must be text"],
   ])("rejects %j", (query, field, message) => {

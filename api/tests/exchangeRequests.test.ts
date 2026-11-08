@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createExchangeRequest,
   getExchangeRequest,
+  getExchangeSummary,
   listMyExchangeRequests,
   confirmMeeting,
   performExchangeAction,
@@ -17,6 +18,7 @@ import { createTestAuth, SARA_EMAIL, SARA_ID } from "./helpers/testAuth.js";
 vi.mock("../src/services/exchange.service.js", () => ({
   createExchangeRequest: vi.fn(),
   getExchangeRequest: vi.fn(),
+  getExchangeSummary: vi.fn(),
   listMyExchangeRequests: vi.fn(),
   performExchangeAction: vi.fn(),
   proposeMeeting: vi.fn(),
@@ -27,6 +29,7 @@ vi.mock("../src/services/exchange.service.js", () => ({
 const mocks = {
   create: vi.mocked(createExchangeRequest),
   get: vi.mocked(getExchangeRequest),
+  summary: vi.mocked(getExchangeSummary),
   list: vi.mocked(listMyExchangeRequests),
   act: vi.mocked(performExchangeAction),
   propose: vi.mocked(proposeMeeting),
@@ -61,6 +64,7 @@ describe("exchange request routes", () => {
     ["put", `/api/v1/exchange-requests/${EXCHANGE_ID}/meeting`],
     ["post", `/api/v1/exchange-requests/${EXCHANGE_ID}/meeting/confirm`],
     ["get", "/api/v1/campus-spots"],
+    ["get", "/api/v1/exchange-requests/summary"],
     ["put", `/api/v1/exchange-requests/${EXCHANGE_ID}/contact`],
     ["delete", `/api/v1/exchange-requests/${EXCHANGE_ID}/contact`],
   ] as const)("%s %s needs a signed-in user (401)", async (method, path) => {
@@ -123,7 +127,6 @@ describe("exchange request routes", () => {
 
   it.each([
     ["accept", "accept"],
-    ["reject", "reject"],
     ["withdraw", "withdraw"],
   ] as const)("POST /:id/%s runs the %s action for the token's user", async (path, action) => {
     mocks.act.mockResolvedValue(view);
@@ -134,20 +137,50 @@ describe("exchange request routes", () => {
     expect(mocks.act).toHaveBeenCalledWith(saraUser, EXCHANGE_ID, action);
   });
 
+  it("POST /:id/reject takes an optional reason code (and no body at all is fine)", async () => {
+    mocks.act.mockResolvedValue(view);
+    const path = `/api/v1/exchange-requests/${EXCHANGE_ID}/reject`;
+
+    expect((await request(auth.app).post(path).set("Authorization", await auth.bearer())).status).toBe(200);
+    expect(mocks.act).toHaveBeenLastCalledWith(saraUser, EXCHANGE_ID, "reject", null);
+
+    await request(auth.app).post(path).set("Authorization", await auth.bearer()).send({ reason: "timing" });
+    expect(mocks.act).toHaveBeenLastCalledWith(saraUser, EXCHANGE_ID, "reject", "timing");
+
+    const bad = await request(auth.app).post(path).set("Authorization", await auth.bearer()).send({ reason: "rude person" });
+    expect(bad.status).toBe(400);
+    expect(mocks.act).toHaveBeenCalledTimes(2);
+  });
+
   it.each([
-    ["in_progress", "start"],
-    ["completed", "confirm"],
-    ["cancelled", "cancel"],
-  ] as const)("POST /:id/status { status: %s } runs %s", async (status, action) => {
+    [{ status: "in_progress" }, "start", null],
+    [{ status: "completed" }, "confirm", null],
+    [{ status: "cancelled", reason: "not_needed" }, "cancel", "not_needed"],
+  ] as const)("POST /:id/status %j runs %s", async (body, action, reason) => {
     mocks.act.mockResolvedValue(view);
 
     const res = await request(auth.app)
       .post(`/api/v1/exchange-requests/${EXCHANGE_ID}/status`)
       .set("Authorization", await auth.bearer())
-      .send({ status });
+      .send(body);
 
     expect(res.status).toBe(200);
-    expect(mocks.act).toHaveBeenCalledWith(saraUser, EXCHANGE_ID, action);
+    expect(mocks.act).toHaveBeenCalledWith(saraUser, EXCHANGE_ID, action, reason);
+  });
+
+  it.each([
+    [{ status: "cancelled" }, "Choose a reason for cancelling"],
+    [{ status: "completed", reason: "not_needed" }, "Only cancelling takes a reason"],
+    [{ status: "cancelled", reason: "timing" }, "Choose one of the reasons for cancelling"], // a decline reason
+  ])("POST /:id/status %j -> 400 %s", async (body, message) => {
+    const res = await request(auth.app)
+      .post(`/api/v1/exchange-requests/${EXCHANGE_ID}/status`)
+      .set("Authorization", await auth.bearer())
+      .send(body);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.details.issues).toEqual([{ field: "reason", message }]);
+    expect(mocks.act).not.toHaveBeenCalled();
   });
 
   it.each([{ status: "accepted" }, { status: "rejected" }, { status: "pending" }, {}, { status: "completed", by: SARA_ID }])(
@@ -228,5 +261,32 @@ describe("exchange request routes", () => {
     const res = await request(auth.app).delete(`/api/v1/exchange-requests/${EXCHANGE_ID}/contact`).set("Authorization", await auth.bearer());
     expect(res.status).toBe(200);
     expect(mocks.unshare).toHaveBeenCalledWith(saraUser, EXCHANGE_ID);
+  });
+
+  it("GET /summary is routed before /:id (\"summary\" is not an exchange id)", async () => {
+    const summary = { needsAction: { total: 0, received: 0, sent: 0 }, items: [], counts: {} } as unknown as Awaited<ReturnType<typeof getExchangeSummary>>;
+    mocks.summary.mockResolvedValue(summary);
+
+    const res = await request(auth.app).get("/api/v1/exchange-requests/summary").set("Authorization", await auth.bearer());
+
+    expect(res.status).toBe(200);
+    expect(mocks.summary).toHaveBeenCalledWith(saraUser);
+    expect(mocks.get).not.toHaveBeenCalled();
+  });
+
+  it("GET /exchange-options is public and gives labels, reasons and limits", async () => {
+    const res = await request(auth.app).get("/api/v1/exchange-options");
+
+    expect(res.status).toBe(200);
+    expect(res.body.statuses).toContainEqual({ value: "rejected", label: "Declined" });
+    expect(res.body.cancelReasons).toContainEqual({ value: "no_reply", label: "The other person stopped replying" });
+    expect(res.body.declineReasons.map((r: { value: string }) => r.value)).toEqual(["not_available", "timing", "chose_another", "other"]);
+    expect(res.body.events).toContainEqual({ value: "accepted", you: "You accepted", other: "{name} accepted" });
+    expect(res.body.limits).toMatchObject({
+      note: { min: 10, max: 500 },
+      lendMaxDays: 120,
+      meeting: { stepMinutes: 15, earliestStart: "08:00", latestStart: "20:45", timeZone: "Asia/Karachi" },
+      contactVisibleDaysAfterCompletion: 7,
+    });
   });
 });

@@ -46,7 +46,7 @@ export const EXCHANGE_STATUS_LABELS: Record<ExchangeStatus, string> = {
   accepted: "Accepted",
   in_progress: "In progress",
   completed: "Completed",
-  rejected: "Rejected",
+  rejected: "Declined", // DESIGN.md: friendlier word, same status
   cancelled: "Cancelled",
 };
 
@@ -58,6 +58,57 @@ export const EXCHANGE_ACTION_VERBS: Record<ExchangeAction, string> = {
   cancel: "cancelled",
   start: "marked as started",
   confirm: "confirmed as completed",
+};
+
+// ---------------------------------------------------------------------------------------
+// Reasons (M4h): fixed codes with labels, never free text (nothing to moderate or leak).
+// Cancelling an accepted exchange REQUIRES one; declining MAY have one.
+// ---------------------------------------------------------------------------------------
+
+export const DECLINE_REASONS = {
+  not_available: "It's no longer available",
+  timing: "The timing doesn't work for me",
+  chose_another: "I've agreed with someone else",
+  other: "Another reason",
+} as const;
+
+export const CANCEL_REASONS = {
+  cant_agree_time: "We couldn't agree a time",
+  not_needed: "I no longer need it",
+  not_available: "It's no longer available",
+  no_reply: "The other person stopped replying",
+  other: "Another reason",
+} as const;
+
+export type DeclineReason = keyof typeof DECLINE_REASONS;
+export type CancelReason = keyof typeof CANCEL_REASONS;
+
+// The label of a stored reason code for an event type (null if none / unknown).
+export function reasonLabel(type: ExchangeEventType, code: string | null): string | null {
+  if (!code) return null;
+  const list: Record<string, string> = type === "rejected" ? DECLINE_REASONS : type === "cancelled" ? CANCEL_REASONS : {};
+  return list[code] ?? null;
+}
+
+// Timeline wording, viewer-aware (DESIGN.md §5 Timeline): "you" when the viewer did it,
+// "other" with {name} replaced by the other person's display name by the client.
+export const EXCHANGE_EVENT_TEXT: Record<ExchangeEventType, { you: string; other: string }> = {
+  requested: { you: "You sent a request", other: "{name} sent a request" },
+  accepted: { you: "You accepted", other: "{name} accepted" },
+  rejected: { you: "You declined", other: "{name} declined" },
+  withdrawn: { you: "You withdrew the request", other: "{name} withdrew the request" },
+  cancelled: { you: "You cancelled the exchange", other: "{name} cancelled the exchange" },
+  started: { you: "You marked it as handed over", other: "{name} marked it as handed over" },
+  confirmed: { you: "You confirmed it's done", other: "{name} confirmed it's done" },
+  completed: { you: "You confirmed, so it's completed", other: "{name} confirmed, so it's completed" },
+  listing_archived: {
+    you: "You archived the listing, so this request was cancelled",
+    other: "{name} archived the listing, so this request was cancelled",
+  },
+  meeting_proposed: { you: "You suggested a meeting", other: "{name} suggested a meeting" },
+  meeting_confirmed: { you: "You confirmed the meeting", other: "{name} confirmed the meeting" },
+  contact_shared: { you: "You shared contact details", other: "{name} shared contact details" },
+  contact_removed: { you: "You stopped sharing contact details", other: "{name} stopped sharing contact details" },
 };
 
 export const TERMINAL_STATUSES: readonly ExchangeStatus[] = ["completed", "rejected", "cancelled"];
@@ -278,4 +329,67 @@ export function requestRuleIssues(request: RequestShape, now: Date = new Date())
     issues.push({ field: "returnDueOn", message: "Only a loan has a return date" });
   }
   return issues;
+}
+
+// ---------------------------------------------------------------------------------------
+// Next step (M4h): who has to act now, and what. Drives the "What's next" panel, the
+// "Your move" line and "Needs your action", so no client re-derives it.
+// ---------------------------------------------------------------------------------------
+
+export type NextStepCode =
+  | "answer"
+  | "awaiting_answer"
+  | "plan_meeting"
+  | "confirm_meeting"
+  | "awaiting_meeting_confirmation"
+  | "hand_over"
+  | "confirm_done"
+  | "awaiting_confirmation"
+  | "done"
+  | "ended";
+
+export interface NextStep {
+  who: "you" | "them" | "nobody";
+  code: NextStepCode;
+  label: string;
+}
+
+const NEXT_STEP_LABELS: Record<NextStepCode, string> = {
+  answer: "Accept or decline this request",
+  awaiting_answer: "Waiting for a reply",
+  plan_meeting: "Agree where and when to meet",
+  confirm_meeting: "Confirm the suggested meeting",
+  awaiting_meeting_confirmation: "Waiting for the meeting to be confirmed",
+  hand_over: "Meet, then mark it as handed over",
+  confirm_done: "Confirm it's done",
+  awaiting_confirmation: "Waiting for the other person to confirm",
+  done: "Done. Nothing more to do.",
+  ended: "This exchange has ended.",
+};
+
+function step(who: NextStep["who"], code: NextStepCode): NextStep {
+  return { who, code, label: NEXT_STEP_LABELS[code] };
+}
+
+export function nextStepFor(state: ExchangeState, party: ExchangeParty): NextStep {
+  switch (state.status) {
+    case "pending":
+      return party === "owner" ? step("you", "answer") : step("them", "awaiting_answer");
+    case "accepted":
+      // Planning the meeting is both people's job until a plan exists; then it's the
+      // other side's turn to confirm; once confirmed, they meet and mark it handed over.
+      if (!state.meeting) return step("you", "plan_meeting");
+      if (!state.meeting.confirmed) {
+        return state.meeting.proposedBy === party ? step("them", "awaiting_meeting_confirmation") : step("you", "confirm_meeting");
+      }
+      return step("you", "hand_over");
+    case "in_progress":
+      return actionBlock(state, party, "confirm") === null && confirmationsNeeded(state.mode).includes(party)
+        ? step("you", "confirm_done")
+        : step("them", "awaiting_confirmation");
+    case "completed":
+      return step("nobody", "done");
+    default:
+      return step("nobody", "ended");
+  }
 }

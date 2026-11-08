@@ -168,6 +168,13 @@ Worked example (from CLAUDE.md): Ali requests Sara's SQL help → `pending`. Ali
 - Timeline events `contact_shared` / `contact_removed` record **that** it happened, never the number or handle.
 - Not visible to anyone else, including staff (a misuse report in M6 describes the problem; moderators don't browse contacts).
 
+**Support for the exchange screens (M4h, 2026-11-09; details marked *(default)* chosen by Claude):**
+- **Reasons:** cancelling an accepted exchange **requires** a reason; declining (`reject`) **may** have one (DESIGN.md §5). Reasons are fixed codes with labels, not free text *(default: nothing to moderate, nothing private)*. Decline: `not_available` "It's no longer available", `timing` "The timing doesn't work for me", `chose_another` "I've agreed with someone else", `other` "Another reason". Cancel: `cant_agree_time` "We couldn't agree a time", `not_needed` "I no longer need it", `not_available` "It's no longer available", `no_reply` "The other person stopped replying", `other` "Another reason". Stored on the timeline event, shown in History ("Reason: …").
+- **Status label:** `rejected` is shown as **Declined** everywhere.
+- **Next step, decided by the API** (`nextStep` on every exchange: who acts — you / them / nobody — plus a code and a label). This drives the "What's next" panel, the "Your move" line and **"Needs your action"**: pending → owner answers; accepted → plan the meeting / confirm the other side's plan / meet and mark handed over; in progress → confirm it's done (only when your confirmation is still needed); completed or ended → nobody.
+- **Summary** (`GET /exchange-requests/summary`): how many exchanges need my action (total, received, sent), the 5 most recently changed ones, and counts per status for received and sent (home "Your activity", the header badge, tab counts).
+- **Options** (`GET /exchange-options`, public): status labels, timeline wording, reason lists, and the limits clients show in help text (note length, loan length, meeting hours/steps, contact rules).
+
 ---
 
 ## 9. Slices

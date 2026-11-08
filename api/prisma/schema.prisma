@@ -280,6 +280,9 @@ model ExchangeEvent {
   type       ExchangeEventType
   fromStatus ExchangeStatus?   @map("from_status") // null for "requested"
   toStatus   ExchangeStatus    @map("to_status")
+  // Why it was declined (optional) or cancelled (required): a fixed code from
+  // services/exchangeRules.ts (DECLINE_REASONS / CANCEL_REASONS), never free text.
+  reason     String?           @db.VarChar(40)
   createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz
 
   @@index([exchangeId, createdAt])

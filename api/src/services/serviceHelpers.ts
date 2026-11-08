@@ -40,3 +40,11 @@ export function searchWordConditions(q: string | undefined) {
 export function isUniqueViolation(err: unknown): boolean {
   return typeof err === "object" && err !== null && "code" in err && err.code === "P2002";
 }
+
+// Browse orders, shared by listings and needs. Every order ends with id, so rows with the
+// same date or title keep a stable order across pages.
+export function browseOrder(sort: "newest" | "oldest" | "title") {
+  if (sort === "title") return [{ title: "asc" as const }, { id: "asc" as const }];
+  const direction = sort === "oldest" ? ("asc" as const) : ("desc" as const);
+  return [{ createdAt: direction }, { id: direction }];
+}

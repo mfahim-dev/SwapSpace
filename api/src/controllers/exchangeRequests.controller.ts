@@ -5,12 +5,14 @@ import {
   exchangeStatusChangeSchema,
   myExchangeRequestsQuerySchema,
   proposeMeetingSchema,
+  rejectExchangeSchema,
   STATUS_ACTIONS,
 } from "../schemas/exchange.schema.js";
 import {
   confirmMeeting,
   createExchangeRequest,
   getExchangeRequest,
+  getExchangeSummary,
   listMyExchangeRequests,
   performExchangeAction,
   proposeMeeting,
@@ -53,14 +55,25 @@ function actionHandler(action: ExchangeAction): RequestHandler<ExchangeParams> {
 }
 
 export const postAccept = actionHandler("accept");
-export const postReject = actionHandler("reject");
 export const postWithdraw = actionHandler("withdraw");
+
+// POST /api/v1/exchange-requests/:id/reject  { reason? } (a body is optional)
+export const postReject: RequestHandler<ExchangeParams> = async (req, res) => {
+  const user = currentUser(req);
+  const { reason } = parseInput(rejectExchangeSchema, req.body ?? {});
+  res.status(200).json(await performExchangeAction(user, req.params.id, "reject", reason ?? null));
+};
+
+// GET /api/v1/exchange-requests/summary
+export const getSummary: RequestHandler = async (req, res) => {
+  res.status(200).json(await getExchangeSummary(currentUser(req)));
+};
 
 // POST /api/v1/exchange-requests/:id/status  { "status": "in_progress" | "completed" | "cancelled" }
 export const postStatus: RequestHandler<ExchangeParams> = async (req, res) => {
   const user = currentUser(req);
-  const { status } = parseInput(exchangeStatusChangeSchema, req.body);
-  res.status(200).json(await performExchangeAction(user, req.params.id, STATUS_ACTIONS[status]));
+  const { status, reason } = parseInput(exchangeStatusChangeSchema, req.body);
+  res.status(200).json(await performExchangeAction(user, req.params.id, STATUS_ACTIONS[status], reason ?? null));
 };
 
 // PUT /api/v1/exchange-requests/:id/meeting  { format, spotId?, startsAt? }

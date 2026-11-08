@@ -162,7 +162,7 @@ export const browseListingsQuerySchema = z.object({
   type: queryList(ListingType, "Unknown listing type"),
   mode: queryList(ExchangeMode, "Unknown exchange mode"),
   availability: queryList(Availability, "Unknown availability time"),
-  sort: z.enum(["newest", "oldest"], { error: "sort must be newest or oldest" }).default("newest"),
+  sort: z.enum(["newest", "oldest", "title"], { error: "sort must be newest, oldest or title" }).default("newest"),
   ...paginationFields,
 });
 

@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { ExchangeMode, ExchangeStatus, MeetingFormat } from "../generated/prisma/enums.js";
-import { EXCHANGE_LIMITS, meetingRuleIssues, requestRuleIssues } from "../services/exchangeRules.js";
+import {
+  CANCEL_REASONS,
+  DECLINE_REASONS,
+  EXCHANGE_LIMITS,
+  meetingRuleIssues,
+  requestRuleIssues,
+} from "../services/exchangeRules.js";
 import { queryList } from "./listing.schema.js";
 import { paginationFields } from "./pagination.js";
 import { CONTROL_CHARS, normaliseLineEndings } from "./text.js";
@@ -66,12 +72,32 @@ export type MyExchangeRequestsQuery = z.output<typeof myExchangeRequestsQuerySch
 // pending, accepted and rejected have their own endpoints or can't be asked for.
 export const STATUS_ACTIONS = { in_progress: "start", completed: "confirm", cancelled: "cancel" } as const;
 
-export const exchangeStatusChangeSchema = z.strictObject(
-  {
-    status: z.enum(["in_progress", "completed", "cancelled"], {
-      error: "status must be in_progress, completed or cancelled",
-    }),
-  },
+const cancelReasonCodes = Object.keys(CANCEL_REASONS) as [keyof typeof CANCEL_REASONS, ...(keyof typeof CANCEL_REASONS)[]];
+const declineReasonCodes = Object.keys(DECLINE_REASONS) as [keyof typeof DECLINE_REASONS, ...(keyof typeof DECLINE_REASONS)[]];
+
+// Cancelling needs a reason (DESIGN.md §5); the other statuses take none.
+export const exchangeStatusChangeSchema = z
+  .strictObject(
+    {
+      status: z.enum(["in_progress", "completed", "cancelled"], {
+        error: "status must be in_progress, completed or cancelled",
+      }),
+      reason: z.enum(cancelReasonCodes, { error: "Choose one of the reasons for cancelling" }).optional(),
+    },
+    { error: "Request body must be a JSON object" },
+  )
+  .superRefine((change, ctx) => {
+    if (change.status === "cancelled" && !change.reason) {
+      ctx.addIssue({ code: "custom", path: ["reason"], message: "Choose a reason for cancelling" });
+    }
+    if (change.status !== "cancelled" && change.reason) {
+      ctx.addIssue({ code: "custom", path: ["reason"], message: "Only cancelling takes a reason" });
+    }
+  });
+
+// POST /api/v1/exchange-requests/:id/reject  { reason? } (no body is fine too)
+export const rejectExchangeSchema = z.strictObject(
+  { reason: z.enum(declineReasonCodes, { error: "Choose one of the reasons for declining" }).optional() },
   { error: "Request body must be a JSON object" },
 );
 
