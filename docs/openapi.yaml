@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: SwapSpace API
-  version: 0.5.0
+  version: 0.6.0
   description: |
     Campus exchange of resources and skills. JSON only.
     Protected endpoints need `Authorization: Bearer <Supabase access token>`.
@@ -107,6 +107,20 @@ components:
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
+    Category:
+      type: object
+      description: A subject area used by both offers and needs. Only active categories are returned.
+      required: [id, slug, name, description]
+      properties:
+        id: { type: string, format: uuid }
+        slug:
+          type: string
+          pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+          description: Stable key that never changes; use it in URLs and filters.
+          example: databases
+        name: { type: string, maxLength: 60, example: Databases }
+        description: { type: [string, "null"], maxLength: 200, example: "SQL, database design, DBMS courses" }
+
     HealthReport:
       type: object
       required: [status, database, uptimeSeconds, timestamp]
@@ -171,6 +185,30 @@ paths:
                     type: array
                     items: { type: string }
                     example: [cuiatd.edu.pk]
+
+  /api/v1/categories:
+    get:
+      summary: List active categories
+      description: |
+        Public. All active categories in display order (not paginated: a small, fixed set).
+        Cached by browsers for 5 minutes (`Cache-Control: public, max-age=300`).
+      responses:
+        "200":
+          description: Active categories, already sorted for display.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Category" }
+        "503":
+          description: "`DATABASE_NOT_CONFIGURED` on the server."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
 
   /api/v1/me:
     get:

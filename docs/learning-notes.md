@@ -158,7 +158,7 @@ await prisma.listing.findMany({ where: { ownerId: userId } });
 
 ## 5. The database
 
-**Status (after M2):** one table, `profiles` (id = Supabase user id, private email, display name, bio, `role`, `account_status`), with Row Level Security on. `/health` still proves the connection with `SELECT 1`. `categories`, `listings` and `needs` arrive in M3.
+**Status (M3 in progress):** `profiles` (id = Supabase user id, private email, display name, bio, `role`, `account_status`) and `categories` (subject areas such as Databases or Physics, shared by offers and needs), both with Row Level Security on. `listings` and `needs` are next.
 
 ### Two connection strings
 
@@ -170,7 +170,7 @@ await prisma.listing.findMany({ where: { ownerId: userId } });
 ### Tables: built (✅) and planned
 
 ```
-profiles ✅ ──owns──> listings ──category──> categories
+profiles ✅ ──owns──> listings ──category──> categories ✅
    │                  │
    └─creates─> needs  └─is about─> exchange_requests ──< exchange_events
 reports ─── about a listing or user
@@ -710,3 +710,57 @@ Browser                         Supabase Auth                 Our API (Express) 
 3. What's the difference between 401 and 403? Give one example of each from SwapSpace.
 4. How do you keep SwapSpace campus-only, and why are two layers needed?
 5. How did you test this, and what did testing catch?
+
+---
+
+### M3a: Categories (`GET /api/v1/categories`)
+**Built:** the `categories` table (with 13 starter categories inserted by the migration itself) and a public endpoint that lists the active ones in display order. 9 new tests (92 API tests in total).
+
+**Example:**
+```
+GET /api/v1/categories   (no token needed)
+→ 200  Cache-Control: public, max-age=300
+{ "items": [
+    { "id": "…", "slug": "programming", "name": "Programming & Software", "description": "Coding help, …" },
+    { "id": "818a…", "slug": "databases", "name": "Databases", "description": "SQL, database design, DBMS courses" },
+    …
+    { "id": "…", "slug": "general", "name": "General & Other", "description": "Calculators, stationery, …" } ] }
+```
+
+#### New concepts
+
+**Why categories come first.** Every listing and every need will have a `category_id` foreign key. A foreign key must point at a row that already exists, so the table it points to has to be built first. (MySQL: same as `FOREIGN KEY ... REFERENCES categories(id)`.)
+
+**Subject-based categories, shared by offers and needs.** "Databases" holds a DB textbook (a resource), SQL tutoring (a skill), *and* "I need help with normalisation" (a need). This is deliberate. The matching rule "category matches a need" (+40 points in M5) becomes a simple `listing.category_id = need.category_id` check. Separate trees ("Books > CS" vs "Tutoring > CS") would have needed a mapping table to say which ones are related.
+
+**`slug` vs `id`.**
+- `id` is a UUID, the real primary key that foreign keys use.
+- `slug` (`ai-data-science`) is a readable, stable key for URLs and filters, e.g. `/browse?category=databases` instead of `?category=818a9277-…`.
+- `name` is just display text and may be renamed. The slug never changes, so old links keep working.
+
+**Reference data in a migration vs a seed script.** The 13 categories are `INSERT`ed in the migration SQL file, because the app *cannot work* without them (no category means no listing can be created). Every database (my Supabase project, a fresh one, a test one) therefore gets exactly the same set. Fictional demo users and listings are different: they're only for development and demos, so they'll go in a separate seed script that never runs automatically.
+
+**A database-level rule Prisma can't write: `CHECK`.** The migration adds `CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$')`, a regular expression the database itself enforces. I tested it against the real database: inserting `'Bad Slug!'` is refused. Why bother when the API validates too? Admins will add categories later (M6), and a rule in the database protects against *any* buggy code path, not just the one I remembered to validate. It's defence in depth.
+
+**`gen_random_uuid()` in the database.** In `profiles` the id comes from Supabase. Here the database generates it (`@default(dbgenerated("gen_random_uuid()"))`), so even plain SQL inserts (like the starter rows) get an id. That wouldn't work if Prisma generated the UUID in JavaScript.
+
+**Hide, don't delete (`is_active`).** Listings will point to categories. Deleting a category would either be refused by the foreign key or orphan old listings. Setting `is_active = false` hides it from pickers but keeps history intact. This is the same "archive instead of delete" rule from CLAUDE.md.
+
+**A public endpoint.** No `requireAuth` on this router: the browse page needs categories before anyone signs in, and nothing in them is private. A signed-in request works too (a test covers it).
+
+**`Cache-Control: public, max-age=300`.** This response is the same for everyone and rarely changes, so browsers may reuse it for 5 minutes instead of asking again on every page. Never do this for private data like `/me`.
+
+**`{ items: [...] }` instead of a bare array.** Paginated lists (listings, M3d) will return `{ items, page, limit, total }`. Using the same wrapper now means every list in the API looks the same, and fields can be added later without breaking clients. It's the "Consistency" principle, applied to the API.
+
+**Prisma 7 detail.** `prisma migrate dev` no longer regenerates the TypeScript client, so the type checker didn't know `prisma.category` existed until I ran `npx prisma generate`. The tests passed anyway (they use a fake Prisma). That's another reminder that tests, type checks and a real run each catch different things.
+
+#### Questions I should be able to answer
+1. *Why are categories in their own table instead of a text column on listings?* No typos ("Databse"), one place to rename, foreign keys guarantee every listing has a real category, and matching can compare ids. That's normalisation.
+2. *Why is `GET /categories` not paginated when CLAUDE.md says to paginate lists?* It's a small, fixed set (13 rows) that a picker shows all at once. Pagination is for lists that grow with users, like listings.
+3. *What happens if an admin wants to remove a category that listings use?* It's set to inactive: hidden from pickers and filters, but existing listings keep a valid foreign key.
+4. *Why put a CHECK constraint in the database if the API validates input?* Defence in depth: the database rule protects against every code path, including future ones.
+
+**Try it:**
+1. `cd api && npm run dev`, then open `http://localhost:4000/api/v1/categories` in a browser. No login is needed.
+2. In Supabase's Table Editor, set `is_active = false` on "Physics", then reload (with DevTools → Network → "Disable cache" ticked, because of the 5-minute cache). Physics disappears. Set it back to `true`.
+3. In Supabase's SQL editor, try `INSERT INTO categories (slug, name, updated_at) VALUES ('Bad Slug', 'Test', now());` and read the `categories_slug_format` error.

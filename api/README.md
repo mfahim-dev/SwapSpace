@@ -75,6 +75,7 @@ tests/             API tests
 |---|---|
 | `GET /health` | `200 { status: "ok", database, uptimeSeconds, timestamp }`, or `503` with `status: "degraded"` if the DB is unreachable |
 | `GET /api/v1/auth/config` | Public. `200 { allowedEmailDomains: ["cuiatd.edu.pk"] }` for the sign-up form |
+| `GET /api/v1/categories` | Public. `200 { items: [{ id, slug, name, description }] }`, active categories in display order (cached 5 min) |
 | `GET /api/v1/me` | Signed in. `200` own profile (created on first call). `401 UNAUTHENTICATED` / `INVALID_TOKEN` / `TOKEN_EXPIRED`, `403 EMAIL_DOMAIN_NOT_ALLOWED` |
 | `PATCH /api/v1/me` | Signed in. Body `{ displayName?, bio? }` (at least one). `200` updated profile. `400 VALIDATION_ERROR` with `details.issues[]` for invalid or unknown fields (e.g. `role`) |
 

@@ -1,5 +1,6 @@
 import { Router, type RequestHandler } from "express";
 import { createAuthRouter } from "./auth.routes.js";
+import { createCategoriesRouter } from "./categories.routes.js";
 import { createMeRouter } from "./me.routes.js";
 
 interface ApiV1Deps {
@@ -12,6 +13,7 @@ interface ApiV1Deps {
 export function createApiV1Router({ requireAuth, allowedEmailDomains }: ApiV1Deps) {
   const router = Router();
   router.use("/auth", createAuthRouter(allowedEmailDomains)); // public
+  router.use("/categories", createCategoriesRouter()); // public
   router.use("/me", createMeRouter(requireAuth));
   return router;
 }
