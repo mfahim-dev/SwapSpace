@@ -28,8 +28,8 @@ export function SiteHeader() {
               <Link
                 to="/listings"
                 className="button button--ghost button--sm"
-                aria-label="Browse listings"
-                aria-current={pathname === '/listings' ? 'page' : undefined}
+                aria-label="Browse listings and needs"
+                aria-current={pathname === '/listings' || pathname === '/needs' ? 'page' : undefined}
               >
                 <Icon name="search" size={18} />
                 <span className="nav-label-desktop">Browse</span>
@@ -37,20 +37,20 @@ export function SiteHeader() {
               <Link
                 to="/me/listings"
                 className="button button--ghost button--sm nav-from-tablet"
-                aria-label="My listings"
-                aria-current={pathname === '/me/listings' ? 'page' : undefined}
+                aria-label="My posts"
+                aria-current={pathname === '/me/listings' || pathname === '/me/needs' ? 'page' : undefined}
               >
                 <Icon name="list" size={18} />
-                <span className="nav-label-desktop">My listings</span>
+                <span className="nav-label-desktop">My posts</span>
               </Link>
               <Link
-                to="/listings/new"
+                to="/post"
                 className="button button--sm"
-                aria-label="Post a listing"
-                aria-current={pathname === '/listings/new' ? 'page' : undefined}
+                aria-label="Post a listing or need"
+                aria-current={pathname === '/post' ? 'page' : undefined}
               >
                 <Icon name="plus" size={18} />
-                <span className="nav-label-desktop">Post a listing</span>
+                <span className="nav-label-desktop">Post</span>
               </Link>
             </>
           )}

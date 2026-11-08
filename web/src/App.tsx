@@ -5,7 +5,12 @@ import { SetupNotice } from './components/SetupNotice'
 import { AppLayout } from './layout/AppLayout'
 import { AuthConfirmedPage } from './pages/AuthConfirmedPage'
 import { CheckEmailPage } from './pages/CheckEmailPage'
-import { BrowsePage } from './pages/listings/BrowsePage'
+import { BrowseNeedsPage, BrowsePage } from './pages/listings/BrowsePage'
+import { CreateNeedPage } from './pages/listings/CreateNeedPage'
+import { EditNeedPage } from './pages/listings/EditNeedPage'
+import { MyNeedsPage } from './pages/listings/MyNeedsPage'
+import { NeedDetailPage } from './pages/listings/NeedDetailPage'
+import { PostChooserPage } from './pages/PostChooserPage'
 import { CreateListingPage } from './pages/listings/CreateListingPage'
 import { EditListingPage } from './pages/listings/EditListingPage'
 import { ListingDetailPage } from './pages/listings/ListingDetailPage'
@@ -36,6 +41,12 @@ export function AppRoutes() {
           <Route path="listings/:id" element={<ListingDetailPage />} />
           <Route path="listings/:id/edit" element={<EditListingPage />} />
           <Route path="me/listings" element={<MyListingsPage />} />
+          <Route path="post" element={<PostChooserPage />} />
+          <Route path="needs" element={<BrowseNeedsPage />} />
+          <Route path="needs/new" element={<CreateNeedPage />} />
+          <Route path="needs/:id" element={<NeedDetailPage />} />
+          <Route path="needs/:id/edit" element={<EditNeedPage />} />
+          <Route path="me/needs" element={<MyNeedsPage />} />
           <Route path="status" element={<StatusPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

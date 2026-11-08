@@ -1,4 +1,5 @@
 import type { Category, Listing, ListingMeta, ListingOptions } from '../api/listings'
+import type { Need } from '../api/needs'
 import { SARA } from './renderWithAuth'
 
 const DAYS = [
@@ -73,6 +74,25 @@ export function makeListing(overrides: Partial<Listing> = {}): Listing {
     archivedAt: null,
     owner: { id: SARA.id, displayName: 'Sara K.' },
     viewerCan: { edit: true, archive: true },
+    createdAt: '2026-11-08T10:00:00.000Z',
+    updatedAt: '2026-11-08T10:00:00.000Z',
+    ...overrides,
+  }
+}
+
+export function makeNeed(overrides: Partial<Need> = {}): Need {
+  return {
+    id: '4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c7d',
+    title: 'Need help with SQL joins',
+    description: 'Quiz on Thursday; I keep mixing up LEFT and INNER joins.',
+    category: { id: CATEGORIES[1]!.id, slug: 'databases', name: 'Databases' },
+    desiredTypes: ['skill'],
+    acceptableModes: ['free_help'],
+    availability: ['tue_morning'],
+    status: 'open',
+    closedAt: null,
+    owner: { id: SARA.id, displayName: 'Sara K.' },
+    viewerCan: { edit: true, close: true },
     createdAt: '2026-11-08T10:00:00.000Z',
     updatedAt: '2026-11-08T10:00:00.000Z',
     ...overrides,

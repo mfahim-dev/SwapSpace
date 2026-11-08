@@ -160,7 +160,7 @@ await prisma.listing.findMany({ where: { ownerId: userId } });
 
 **How students will connect (M4):** see [`exchange-flow.md`](exchange-flow.md): request first, meeting at a campus spot planned in the app, WhatsApp/Instagram shared only after acceptance with a mutual reveal.
 
-**Status (M3 in progress):** `profiles` (id = Supabase user id, private email, display name, bio, `role`, `account_status`) and `categories` (subject areas such as Databases or Physics, shared by offers and needs), both with Row Level Security on. `listings` (offers: physical items, digital notes, skills) and `needs` (what students are looking for).
+**Status (after M3):** `profiles` (id = Supabase user id, private email, display name, bio, `role`, `account_status`) and `categories` (subject areas such as Databases or Physics, shared by offers and needs), both with Row Level Security on. `listings` (offers: physical items, digital notes, skills) and `needs` (what students are looking for).
 
 ### Two connection strings
 
@@ -1141,4 +1141,67 @@ Prisma runs migrations **in folder-name order** (a timestamp prefix). For the av
 2. *Why can a need have several desired types but a listing only one?* An offer *is* one thing. A need can be satisfied by several kinds of offer.
 3. *How is "every mode fits at least one desired type" enforced?* In the API (`needRuleIssues`, with a field message) and in Postgres (`needs_modes_fit_types` CHECK with array operators).
 4. *Why does migration naming matter?* Migrations run in name order; a wrong order can make a fresh database fail to build, even if your own database looks fine.
+
+---
+
+### M3h: Needs on the website
+**Built:** the screens for needs, and one shared structure for offers and needs: **Browse** with Listings | Needs tabs, a **Post** chooser (offer or ask), **My posts** with Listings | Needs, plus post/view/edit/close for needs. 20 new website tests (171 in total).
+
+**What a student does:** clicks **Post** → *Ask for something* → "Need help with SQL joins", ticks *Skill or help*, picks *Free help*, posts. Others find it under **Browse → Needs**; when it's sorted, Sara clicks **Close need** → *Yes, close it*.
+
+#### New concepts
+
+**One place per job, not two of everything.** Offers and needs could have doubled the navigation (Browse listings, Browse needs, Post listing, Post need, My listings, My needs). Instead each job has one place with a switch: Browse (tabs), Post (chooser), My posts (switch). The header stayed at three links, and switching tabs **keeps the search and filters**, because both use the same vocabulary. *HCI angle:* consistency and recognition rather than recall; fewer menu items to scan.
+
+**One component, two configurations.** Browse is a single generic component with a small config per kind (which API to call, which card to draw, the texts). Fixes and improvements to browsing now apply to both tabs at once. In TypeScript this is a **generic** (`Browse<T>`), so each config is type-checked against its own item type (`Listing` vs `Need`).
+
+**Several types, modes from all of them.** A need can want several kinds of offer ("a textbook *or* notes"). The exchange options shown are the **union** of the modes the API allows for the chosen types; unticking a type drops modes that no longer fit. The rule still lives in the API (`needRuleIssues` plus the database CHECK); the form only reads `/listing-options`.
+
+**Telling offers and needs apart at a glance.** Needs get an amber "Need" pill and icon (warning colour tokens, contrast-checked: 8.2:1 light, 10.8:1 dark). The type is never shown by colour alone, because the pill always says "Need".
+
+#### Lessons learned
+1. **Unique button names.** The test runner (and screen-reader users) found two buttons called "Close need": the trigger and the dialog's confirm. Renaming the confirm to "Yes, close it" fixed the test *and* made the dialog clearer. The same happened with two "Post a need" links on an empty page.
+2. **A flaky old test.** The sign-up test checked the URL immediately after submitting, but navigation only happens once the (mocked) sign-up call finishes. Usually that's instant; on a busy machine it wasn't. `await waitFor(...)` waits for the URL instead. A test that passes "most of the time" has a race in it.
+
+---
+
+### ✅ M3 complete: summary (2026-11-08)
+**Goal:** "CRUD works on the chosen client with validation." **Delivered:** offers (listings) and needs, from the browser through the API to the database. Ten PRs (#11–#20), 239 API tests and 171 website tests.
+
+**What a student can do now:** post an offer (physical item, digital notes, skill) or a need; see a live preview while writing; browse and search everyone's posts with filters (category, type, exchange mode, "free at certain times"); open, edit, archive or close their own posts; find everything under My posts.
+
+**The ideas M3 taught (one line each):**
+| Idea | Where |
+|---|---|
+| Reference data in a migration vs fictional seed data | `add_categories` migration |
+| CHECK constraints across columns and arrays (defence in depth) | listings, needs migrations |
+| Postgres arrays and enums; converting an enum that already has data | `availability_weekly_grid` migration |
+| Rules in one place, sent to clients (`/listing-options`), never hard-coded in the UI | `listingRules.ts`, `ListingForm`, `NeedForm` |
+| Cross-field validation, also on the *merged* result of a partial update | `listingRuleIssues`, `needRuleIssues` |
+| Authorisation order 404 → 403 → 409; hiding existence with 404 | `findOwnActiveListing`, `findOwnOpenNeed` |
+| Race-safe conditional updates (check-then-act fixed in the UPDATE) | archive, close |
+| Permissions decided by the API (`viewerCan`) | every listing/need response |
+| Offset pagination with a stable tie-breaker and a consistent total | `/me/listings`, browse |
+| Search: AND of words, OR of fields; escaping LIKE wildcards | `searchWordConditions`, `escapeLike` |
+| URL as state; push vs replace; stale-response protection | Browse, `useLoader` |
+| Accessible custom controls (combobox, checkbox grid, native dialog) | `SelectMenu`, `AvailabilityGrid`, `ConfirmDialog` |
+| Measuring contrast and widths instead of guessing | token fixes, header layout |
+
+**Bugs found along the way (good evaluation stories):**
+1. Prisma doesn't escape LIKE wildcards: searching `%` matched everything.
+2. The API stored list values in whatever order clients sent them.
+3. A hand-named migration timestamp would have broken a fresh database build.
+4. Two "check-then-act" races (archive/close), proven safe with simultaneous requests on the real database.
+5. The header could overflow with long display names.
+6. Several flaky tests (slow typing, an immediate URL check), made robust.
+7. A leftover dev server answering my smoke tests with old code.
+
+**Top 5 questions to rehearse for M3:**
+1. Where does the rule "you can't lend a skill" live, and how many places enforce it? (API Zod check with a field message, a database CHECK, and the UI only *reads* it.)
+2. Why do archived listings return 404 to other students, not 403?
+3. How do you stop two simultaneous "Archive" clicks both succeeding?
+4. How does browse combine filters, and why did you have to escape `%`?
+5. What's the difference between a listing and a need, and how will matching (M5) compare them?
+
+**Still to do:** the visual check of all M3 screens at 390 / 768 / 1366 / 1920 px in both themes.
 

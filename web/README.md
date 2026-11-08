@@ -45,11 +45,15 @@ Until step 1 is done, every page shows a "Sign-in isn't configured yet" notice.
 | `/login` | Log in, resend confirmation, `?next=` return path | signed out |
 | `/auth/confirmed` | Where the confirmation email link lands | everyone |
 | `/profile` | Edit display name and bio, live preview, account details | signed in |
-| `/listings` | Browse: search box, filters (category, type, exchange, "free at certain times" grid, sort), all in the URL; previous results stay visible while loading; Filters toggle on small screens | signed in |
+| `/listings`, `/needs` | Browse with **Listings / Needs** tabs (search and filters carry over): search box, filters (category, type, exchange, "free at certain times" grid, sort), all in the URL; previous results stay visible while loading; Filters toggle on small screens | signed in |
 | `/listings/new` | Post a listing: type cards, fields that follow the API's rules for the type, live preview | signed in (display name needed) |
 | `/listings/:id` | Listing detail: terms, owner, Edit/Archive (only if the API's `viewerCan` allows), archive confirmation, safety tips | signed in |
 | `/listings/:id/edit` | Edit a listing (type locked; sends only changed fields) | owner |
-| `/me/listings` | My listings: Active / Archived tabs and pages, both in the URL (`?status=archived&page=2`) | signed in |
+| `/me/listings`, `/me/needs` | My posts: **Listings / Needs** switch, then Active/Archived or Open/Closed tabs and pages, all in the URL | signed in |
+| `/post` | Chooser: offer something (listing) or ask for something (need) | signed in |
+| `/needs/new` | Post a need: several "kinds of offer that would help"; exchange options follow them (API rules); live preview | signed in (display name needed) |
+| `/needs/:id` | Need detail: what would help, usually free, owner; Edit/Close (confirmation) when `viewerCan` allows | signed in |
+| `/needs/:id/edit` | Edit a need (sends only changed fields) | owner |
 | `/status` | System status (API + database) | everyone |
 
 ## Structure
@@ -74,7 +78,7 @@ src/
   layout/                 header, footer, page shell, split auth layout
   pages/                  one file per page (+ tests next to them)
   components/ui/          Icon, form fields (text, checkbox), SelectMenu (our own accessible dropdown), ChoiceGroup, ConfirmDialog, Pagination, empty/error states
-  components/listings/    ListingCard, ListingForm (create + edit), AvailabilityGrid (+ read-only view), ListingMetaGate, display helpers
+  components/listings/    ListingCard, NeedCard, ListingForm, NeedForm, AvailabilityGrid (+ read-only view), BrowseFilters, MyPostsHeader, ListingMetaGate, display helpers
   lib/useLoader.ts        loading/ready/error for a screen, ignores stale answers, keeps previous data while reloading
   lib/browseParams.ts     browse filters <-> URL (?q=&category=&type=&mode=&availability=&sort=&page=)
   styles/tokens.css       design tokens: light + dark themes (WCAG AA-checked), fonts, spacing
