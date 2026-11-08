@@ -208,7 +208,7 @@ function Landing() {
 /* ------------------------------------------------------------------ */
 
 const COMING_SOON: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'book', title: 'Offers and needs', text: 'Post books, notes and skills you can share, or ask for what you need.' },
+  { icon: 'book', title: 'Needs and browsing', text: "Ask for what you need and browse what other students offer." },
   { icon: 'sparkles', title: 'Suggestions', text: 'See listings that fit your needs, with the reason for each match.' },
   { icon: 'swap', title: 'Exchanges', text: 'Send proposals and follow each one from pending to completed.' },
 ]
@@ -246,6 +246,32 @@ function Dashboard({ profile }: { profile: MyProfile }) {
           </Link>
         </section>
       )}
+
+      <div className="section-title">
+        <h2>Your listings</h2>
+      </div>
+      <div className="quick-actions">
+        <Link to="/listings/new" className="card card--interactive quick-action">
+          <span className="feature__icon">
+            <Icon name="plus" size={22} />
+          </span>
+          <span>
+            <span className="quick-action__title">Post a listing</span>
+            <span className="quick-action__text">Offer a book, your notes or a skill.</span>
+          </span>
+          <Icon name="arrowRight" size={18} className="quick-action__arrow" />
+        </Link>
+        <Link to="/me/listings" className="card card--interactive quick-action">
+          <span className="feature__icon">
+            <Icon name="list" size={22} />
+          </span>
+          <span>
+            <span className="quick-action__title">My listings</span>
+            <span className="quick-action__text">See, edit or archive what you've posted.</span>
+          </span>
+          <Icon name="arrowRight" size={18} className="quick-action__arrow" />
+        </Link>
+      </div>
 
       <div className="section-title">
         <h2>Coming next</h2>

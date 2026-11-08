@@ -18,7 +18,32 @@ export function SiteHeader() {
           <span>SwapSpace</span>
         </Link>
 
-        <nav className="site-nav" aria-label="Account">
+        <nav className="site-nav" aria-label="Main">
+          {session.status === 'signedIn' && (
+            <>
+              {/* Icon-only below 1024px (the header would overflow on tablets otherwise);
+                  aria-label keeps the same name as the visible text. "My listings" is left
+                  out below 768px and reached from the home dashboard instead. */}
+              <Link
+                to="/me/listings"
+                className="button button--ghost button--sm nav-from-tablet"
+                aria-label="My listings"
+                aria-current={pathname === '/me/listings' ? 'page' : undefined}
+              >
+                <Icon name="list" size={18} />
+                <span className="nav-label-desktop">My listings</span>
+              </Link>
+              <Link
+                to="/listings/new"
+                className="button button--sm"
+                aria-label="Post a listing"
+                aria-current={pathname === '/listings/new' ? 'page' : undefined}
+              >
+                <Icon name="plus" size={18} />
+                <span className="nav-label-desktop">Post a listing</span>
+              </Link>
+            </>
+          )}
           <ThemeToggle />
           {session.status === 'signedIn' && (
             <>

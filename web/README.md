@@ -45,6 +45,10 @@ Until step 1 is done, every page shows a "Sign-in isn't configured yet" notice.
 | `/login` | Log in, resend confirmation, `?next=` return path | signed out |
 | `/auth/confirmed` | Where the confirmation email link lands | everyone |
 | `/profile` | Edit display name and bio, live preview, account details | signed in |
+| `/listings/new` | Post a listing: type cards, fields that follow the API's rules for the type, live preview | signed in (display name needed) |
+| `/listings/:id` | Listing detail: terms, owner, Edit/Archive (only if the API's `viewerCan` allows), archive confirmation, safety tips | signed in |
+| `/listings/:id/edit` | Edit a listing (type locked; sends only changed fields) | owner |
+| `/me/listings` | My listings: Active / Archived tabs and pages, both in the URL (`?status=archived&page=2`) | signed in |
 | `/status` | System status (API + database) | everyone |
 
 ## Structure
@@ -64,14 +68,16 @@ src/
     redirect.ts           safe ?next= handling (no open redirects)
     session.ts            current/refreshed access token for API calls
   api/client.ts           apiFetch(): adds the Bearer token, refreshes once on TOKEN_EXPIRED
-  api/*.ts                typed calls (health, me + updateMe, authConfig)
+  api/*.ts                typed calls (health, me + updateMe, authConfig, listings + cached categories/options)
   lib/format.ts           readable labels for API values (role, status, dates)
   layout/                 header, footer, page shell, split auth layout
   pages/                  one file per page (+ tests next to them)
-  components/ui/          Icon, form fields, alerts, spinner
+  components/ui/          Icon, form fields (text, select, checkbox), ChoiceGroup, ConfirmDialog, Pagination, empty/error states
+  components/listings/    ListingCard, ListingForm (create + edit), ListingMetaGate, display helpers
+  lib/useLoader.ts        loading/ready/error for a screen, ignores stale answers
   styles/tokens.css       design tokens: light + dark themes (WCAG AA-checked), fonts, spacing
   lib/theme.ts            theme switch (+ components/ThemeToggle); index.html sets it before first paint
   lib/displayEmail.ts     shows SP24-BCS-084@… in uppercase (stored lowercase by the API)
   index.css               global styles and components
-  test/                   test setup and renderWithAuth() helper
+  test/                   test setup, renderWithAuth(), listing fixtures and API mock
 ```

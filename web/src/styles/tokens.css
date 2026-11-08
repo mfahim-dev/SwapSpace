@@ -53,6 +53,7 @@
   --color-danger-bg: #fee2e2;
   --color-danger-text: #991b1b;
   --color-danger: #b91c1c;
+  --color-danger-solid: #b91c1c; /* filled danger buttons, white text 6.5:1 */
   --color-info-bg: #eef0ff;
   --color-info-text: #3730a3;
 
@@ -100,6 +101,7 @@
   --color-danger-bg: #341317;
   --color-danger-text: #fca5a5;
   --color-danger: #f87171;
+  --color-danger-solid: #dc2626; /* filled danger buttons, white text 4.8:1 */
   --color-info-bg: #1f1d4a;
   --color-info-text: #c7d2fe;
 

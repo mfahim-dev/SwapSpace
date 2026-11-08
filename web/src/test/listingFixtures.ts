@@ -1,0 +1,57 @@
+import type { Category, Listing, ListingMeta, ListingOptions } from '../api/listings'
+import { SARA } from './renderWithAuth'
+
+// Mirrors GET /api/v1/listing-options and /categories from the API (fictional data).
+export const OPTIONS: ListingOptions = {
+  types: [
+    { value: 'physical_resource', label: 'Physical item', description: 'Books, calculators, lab kits', allowedExchangeModes: ['swap', 'lend', 'give_away'], requiresCondition: true, requiresRightsDeclaration: false },
+    { value: 'digital_resource', label: 'Digital notes', description: 'Your own original notes', allowedExchangeModes: ['swap', 'give_away'], requiresCondition: false, requiresRightsDeclaration: true },
+    { value: 'skill', label: 'Skill or help', description: 'Tutoring, programming help', allowedExchangeModes: ['skill_exchange', 'free_help'], requiresCondition: false, requiresRightsDeclaration: false },
+  ],
+  exchangeModes: [
+    { value: 'swap', label: 'Swap', description: 'Trade it for something of yours' },
+    { value: 'lend', label: 'Lend', description: 'Borrow it and return it by an agreed date' },
+    { value: 'give_away', label: 'Give away', description: 'Free, nothing expected back' },
+    { value: 'skill_exchange', label: 'Skill exchange', description: 'Help in return for help or an item' },
+    { value: 'free_help', label: 'Free help', description: 'Help with nothing expected back' },
+  ],
+  conditions: [
+    { value: 'new', label: 'New', description: 'Unused' },
+    { value: 'good', label: 'Good', description: 'Some wear, fully usable' },
+  ],
+  availability: [
+    { value: 'weekday_evenings', label: 'Weekday evenings', description: 'Mon–Fri, after 17:00' },
+    { value: 'weekends', label: 'Weekends', description: 'Saturday and Sunday' },
+  ],
+  limits: { titleMin: 5, titleMax: 80, descriptionMin: 20, descriptionMax: 2000 },
+}
+
+export const CATEGORIES: Category[] = [
+  { id: '7d1c2a9e-0f3b-4c6d-8e2a-1b3c5d7e9f01', slug: 'programming', name: 'Programming & Software', description: null },
+  { id: '7d1c2a9e-0f3b-4c6d-8e2a-1b3c5d7e9f02', slug: 'databases', name: 'Databases', description: null },
+]
+
+export const META: ListingMeta = { categories: CATEGORIES, options: OPTIONS }
+
+export const SARA_WITH_NAME = { ...SARA, displayName: 'Sara K.' }
+
+export function makeListing(overrides: Partial<Listing> = {}): Listing {
+  return {
+    id: '3f9a1c7e-5b2d-4e8f-9a6c-0d1e2f3a4b5c',
+    type: 'skill',
+    title: 'SQL help for beginners',
+    description: 'I can explain joins, GROUP BY and subqueries with practice queries.',
+    category: { id: CATEGORIES[1]!.id, slug: 'databases', name: 'Databases' },
+    exchangeModes: ['free_help'],
+    condition: null,
+    availability: ['weekends'],
+    rightsDeclared: false,
+    status: 'active',
+    archivedAt: null,
+    owner: { id: SARA.id, displayName: 'Sara K.' },
+    viewerCan: { edit: true, archive: true },
+    createdAt: '2026-11-08T10:00:00.000Z',
+    updatedAt: '2026-11-08T10:00:00.000Z',
+    ...overrides,
+  }
+}
