@@ -8,6 +8,7 @@ import { ChoiceGroup } from '../ui/ChoiceGroup'
 import { CheckboxField, TextAreaField, TextField } from '../ui/FormFields'
 import { Icon } from '../ui/Icon'
 import { SelectMenu } from '../ui/SelectMenu'
+import { AvailabilityGrid } from './AvailabilityGrid'
 import { ListingCard } from './ListingCard'
 import { typeIcon } from './listingDisplay'
 import { EMPTY_LISTING_FORM, type ListingFormValues } from './listingFormValues'
@@ -286,12 +287,10 @@ export function ListingForm({
                 />
               )}
 
-              <ChoiceGroup
-                legend="When are you usually available? (optional)"
-                hint="Leave empty if you're flexible."
-                name="availability"
-                multiple
-                choices={options.availability.map((a) => ({ value: a.value, label: a.label, icon: 'clock' as const }))}
+              <AvailabilityGrid
+                legend="When are you usually free to meet? (optional)"
+                hint="Tick the times you're usually free, like your timetable. Tap a day or a time of day to fill the whole row or column. It's a rough guide: you'll agree an exact time for each exchange."
+                options={options}
                 value={values.availability}
                 onChange={(availability) => update('availability', availability)}
                 error={errors.availability}

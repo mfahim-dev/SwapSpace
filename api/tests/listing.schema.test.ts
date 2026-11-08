@@ -28,7 +28,7 @@ const skill = {
   title: "SQL help for beginners",
   description: "I can explain joins, GROUP BY and subqueries with practice queries.",
   exchangeModes: ["skill_exchange", "free_help"],
-  availability: ["weekday_evenings", "weekends"],
+  availability: ["tue_evening", "sat_morning"],
 };
 
 // Returns the { field, message } list from a 400, or fails the test if it was valid.
@@ -53,7 +53,7 @@ describe("createListingSchema: valid listings", () => {
   });
 
   it("accepts a skill with availability", () => {
-    expect(parseInput(createListingSchema, skill).availability).toEqual(["weekday_evenings", "weekends"]);
+    expect(parseInput(createListingSchema, skill).availability).toEqual(["tue_evening", "sat_morning"]);
   });
 
   it("tidies text: trims, collapses spaces in the title, normalises line endings", () => {
@@ -64,6 +64,24 @@ describe("createListingSchema: valid listings", () => {
     });
     expect(result.title).toBe("SQL help");
     expect(result.description).toBe("Line one is long enough\nLine two");
+  });
+
+  it("accepts every weekly slot at once (all 21) and rejects old-style values", () => {
+    const all = [
+      ...["mon", "tue", "wed", "thu", "fri", "sat", "sun"].flatMap((d) => [`${d}_morning`, `${d}_afternoon`, `${d}_evening`]),
+    ];
+    expect(parseInput(createListingSchema, { ...skill, availability: all }).availability).toHaveLength(21);
+    expect(issuesFor({ ...skill, availability: ["weekends"] })[0]!.field).toBe("availability.0");
+  });
+
+  it("returns modes and times in one fixed order, whatever order the client sent", () => {
+    const result = parseInput(createListingSchema, {
+      ...physical,
+      exchangeModes: ["give_away", "swap", "lend"],
+      availability: ["sun_evening", "mon_morning", "sun_evening"],
+    });
+    expect(result.exchangeModes).toEqual(["swap", "lend", "give_away"]);
+    expect(result.availability).toEqual(["mon_morning", "sun_evening"]);
   });
 
   it("removes repeated modes instead of failing", () => {

@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: SwapSpace API
-  version: 0.9.0
+  version: 0.10.0
   description: |
     Campus exchange of resources and skills. JSON only.
     Protected endpoints need `Authorization: Bearer <Supabase access token>`.
@@ -136,7 +136,10 @@ components:
 
     Availability:
       type: string
-      enum: [weekday_mornings, weekday_afternoons, weekday_evenings, weekends]
+      description: |
+        A slot in the weekly grid: day + part of the day (morning 8–12, afternoon 12–17, evening 17–21).
+        Labels and grid rows/columns come from `GET /api/v1/listing-options`.
+      enum: [mon_morning, mon_afternoon, mon_evening, tue_morning, tue_afternoon, tue_evening, wed_morning, wed_afternoon, wed_evening, thu_morning, thu_afternoon, thu_evening, fri_morning, fri_afternoon, fri_evening, sat_morning, sat_afternoon, sat_evening, sun_morning, sun_afternoon, sun_evening]
 
     ListingStatus:
       type: string
@@ -151,7 +154,8 @@ components:
           digital: swap/give_away; skill: skill_exchange/free_help).
         - `condition` is required for `physical_resource` and not allowed otherwise.
         - `rightsDeclaration: true` is required for `digital_resource` and not allowed otherwise.
-        Text is trimmed; repeated spaces in the title are collapsed; repeated list values are removed.
+        Text is trimmed; repeated spaces in the title are collapsed; list values are de-duplicated and
+        returned in a fixed order (enum order, e.g. Monday morning first), whatever order was sent.
       additionalProperties: false
       required: [type, categoryId, title, description, exchangeModes]
       properties:
@@ -275,7 +279,7 @@ components:
 
     ListingOptions:
       type: object
-      required: [types, exchangeModes, conditions, availability, limits]
+      required: [types, exchangeModes, conditions, availability, availabilityDays, availabilityParts, limits]
       properties:
         types:
           type: array
@@ -292,7 +296,35 @@ components:
                   requiresRightsDeclaration: { type: boolean }
         exchangeModes: { type: array, items: { $ref: "#/components/schemas/LabelledOption" } }
         conditions: { type: array, items: { $ref: "#/components/schemas/LabelledOption" } }
-        availability: { type: array, items: { $ref: "#/components/schemas/LabelledOption" } }
+        availability:
+          type: array
+          description: All 21 slots in grid order, each with the day and part it belongs to.
+          items:
+            allOf:
+              - { $ref: "#/components/schemas/LabelledOption" }
+              - type: object
+                required: [day, part]
+                properties:
+                  day: { type: string, example: tue }
+                  part: { type: string, example: morning }
+          example:
+            - { value: tue_morning, label: Tuesday morning, description: "Tue, 8:00–12:00", day: tue, part: morning }
+        availabilityDays:
+          type: array
+          description: Grid rows, Monday first.
+          items:
+            type: object
+            required: [value, label, shortLabel]
+            properties:
+              value: { type: string, example: tue }
+              label: { type: string, example: Tuesday }
+              shortLabel: { type: string, example: Tue }
+        availabilityParts:
+          type: array
+          description: Grid columns (description = hours).
+          items: { $ref: "#/components/schemas/LabelledOption" }
+          example:
+            - { value: morning, label: Morning, description: "8:00–12:00" }
         limits:
           type: object
           required: [titleMin, titleMax, descriptionMin, descriptionMax]

@@ -25,7 +25,7 @@ const skillInput: CreateListingInput = {
   title: "SQL help for beginners",
   description: "I can explain joins, GROUP BY and subqueries with practice queries.",
   exchangeModes: ["free_help"],
-  availability: ["weekends"],
+  availability: ["sat_morning"],
 };
 
 // What Prisma returns from create (with the include).
@@ -39,7 +39,7 @@ function rowFor(overrides: Record<string, unknown> = {}) {
     description: skillInput.description,
     exchangeModes: ["free_help"],
     condition: null,
-    availability: ["weekends"],
+    availability: ["sat_morning"],
     rightsDeclaredAt: null,
     status: "active",
     archivedAt: null,
@@ -74,7 +74,7 @@ describe("createListing", () => {
         description: skillInput.description,
         exchangeModes: ["free_help"],
         condition: null,
-        availability: ["weekends"],
+        availability: ["sat_morning"],
         rightsDeclaredAt: null,
       },
       include: {
@@ -146,7 +146,7 @@ describe("createListing", () => {
       category: { id: CATEGORY_ID, slug: "databases", name: "Databases" },
       exchangeModes: ["free_help"],
       condition: null,
-      availability: ["weekends"],
+      availability: ["sat_morning"],
       rightsDeclared: false,
       status: "active",
       archivedAt: null,

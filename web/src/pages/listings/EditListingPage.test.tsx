@@ -57,12 +57,12 @@ describe('EditListingPage', () => {
     const title = await screen.findByLabelText('Title')
     await user.clear(title)
     await user.paste('SQL and joins help')
-    await user.click(screen.getByRole('checkbox', { name: /Weekday evenings/ }))
+    await user.click(screen.getByRole('checkbox', { name: 'Tuesday evening' }))
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
 
     expect(updateListingMock).toHaveBeenCalledWith(listing.id, {
       title: 'SQL and joins help',
-      availability: ['weekday_evenings', 'weekends'], // in the API's display order
+      availability: ['tue_evening', 'sat_morning'], // in the API's order (Monday first), not click order
     })
     expect(await screen.findByTestId('location')).toHaveTextContent(`/listings/${listing.id}`)
   })

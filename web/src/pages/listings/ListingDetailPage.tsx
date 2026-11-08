@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { archiveListing, getListing, labelFor, type Listing, type ListingMeta } from '../../api/listings'
 import { RequireSignedIn } from '../../auth/RequireSignedIn'
+import { AvailabilityView } from '../../components/listings/AvailabilityGrid'
 import { ListingMetaGate } from '../../components/listings/ListingMetaGate'
 import { statusBadge, typeIcon } from '../../components/listings/listingDisplay'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
@@ -202,11 +203,9 @@ function ListingView({ listing, meta, flash, onArchived }: ListingViewProps) {
                 </div>
               )}
               <div>
-                <dt>Availability</dt>
+                <dt>Usually free</dt>
                 <dd>
-                  {listing.availability.length > 0
-                    ? listing.availability.map((a) => labelFor(options.availability, a)).join(', ')
-                    : 'Flexible'}
+                  <AvailabilityView options={options} value={listing.availability} />
                 </dd>
               </div>
               {listing.rightsDeclared && (

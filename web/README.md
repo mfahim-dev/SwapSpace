@@ -73,7 +73,7 @@ src/
   layout/                 header, footer, page shell, split auth layout
   pages/                  one file per page (+ tests next to them)
   components/ui/          Icon, form fields (text, checkbox), SelectMenu (our own accessible dropdown), ChoiceGroup, ConfirmDialog, Pagination, empty/error states
-  components/listings/    ListingCard, ListingForm (create + edit), ListingMetaGate, display helpers
+  components/listings/    ListingCard, ListingForm (create + edit), AvailabilityGrid (+ read-only view), ListingMetaGate, display helpers
   lib/useLoader.ts        loading/ready/error for a screen, ignores stale answers
   styles/tokens.css       design tokens: light + dark themes (WCAG AA-checked), fonts, spacing
   lib/theme.ts            theme switch (+ components/ThemeToggle); index.html sets it before first paint

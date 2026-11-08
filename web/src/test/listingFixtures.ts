@@ -1,6 +1,21 @@
 import type { Category, Listing, ListingMeta, ListingOptions } from '../api/listings'
 import { SARA } from './renderWithAuth'
 
+const DAYS = [
+  { value: 'mon', label: 'Monday', shortLabel: 'Mon' },
+  { value: 'tue', label: 'Tuesday', shortLabel: 'Tue' },
+  { value: 'wed', label: 'Wednesday', shortLabel: 'Wed' },
+  { value: 'thu', label: 'Thursday', shortLabel: 'Thu' },
+  { value: 'fri', label: 'Friday', shortLabel: 'Fri' },
+  { value: 'sat', label: 'Saturday', shortLabel: 'Sat' },
+  { value: 'sun', label: 'Sunday', shortLabel: 'Sun' },
+]
+const PARTS = [
+  { value: 'morning', label: 'Morning', description: '8:00–12:00' },
+  { value: 'afternoon', label: 'Afternoon', description: '12:00–17:00' },
+  { value: 'evening', label: 'Evening', description: '17:00–21:00' },
+]
+
 // Mirrors GET /api/v1/listing-options and /categories from the API (fictional data).
 export const OPTIONS: ListingOptions = {
   types: [
@@ -19,10 +34,17 @@ export const OPTIONS: ListingOptions = {
     { value: 'new', label: 'New', description: 'Unused' },
     { value: 'good', label: 'Good', description: 'Some wear, fully usable' },
   ],
-  availability: [
-    { value: 'weekday_evenings', label: 'Weekday evenings', description: 'Mon–Fri, after 17:00' },
-    { value: 'weekends', label: 'Weekends', description: 'Saturday and Sunday' },
-  ],
+  availability: DAYS.flatMap((day) =>
+    PARTS.map((part) => ({
+      value: `${day.value}_${part.value}`,
+      label: `${day.label} ${part.label.toLowerCase()}`,
+      description: `${day.shortLabel}, ${part.description}`,
+      day: day.value,
+      part: part.value,
+    })),
+  ),
+  availabilityDays: DAYS,
+  availabilityParts: PARTS,
   limits: { titleMin: 5, titleMax: 80, descriptionMin: 20, descriptionMax: 2000 },
 }
 
@@ -45,7 +67,7 @@ export function makeListing(overrides: Partial<Listing> = {}): Listing {
     category: { id: CATEGORIES[1]!.id, slug: 'databases', name: 'Databases' },
     exchangeModes: ['free_help'],
     condition: null,
-    availability: ['weekends'],
+    availability: ['sat_morning'],
     rightsDeclared: false,
     status: 'active',
     archivedAt: null,

@@ -37,7 +37,7 @@ describe('ListingDetailPage', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'SQL help for beginners' })).toBeInTheDocument()
     expect(getListingMock).toHaveBeenCalledWith('3f9a1c7e-5b2d-4e8f-9a6c-0d1e2f3a4b5c')
     expect(screen.getByText('Free help')).toBeInTheDocument() // label, not "free_help"
-    expect(screen.getByText('Weekends')).toBeInTheDocument()
+    expect(screen.getByText('Usually free: Saturday morning.')).toBeInTheDocument() // screen-reader sentence for the grid
     expect(screen.getByText('Sara K.')).toBeInTheDocument()
   })
 

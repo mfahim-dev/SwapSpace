@@ -23,11 +23,19 @@ export interface ListingTypeOption extends LabelledOption {
   requiresRightsDeclaration: boolean
 }
 
+// One cell of the weekly availability grid, e.g. "tue_morning" (day "tue", part "morning").
+export interface AvailabilitySlot extends LabelledOption {
+  day: string
+  part: string
+}
+
 export interface ListingOptions {
   types: ListingTypeOption[]
   exchangeModes: LabelledOption[]
   conditions: LabelledOption[]
-  availability: LabelledOption[]
+  availability: AvailabilitySlot[]
+  availabilityDays: { value: string; label: string; shortLabel: string }[] // grid rows
+  availabilityParts: LabelledOption[] // grid columns
   limits: { titleMin: number; titleMax: number; descriptionMin: number; descriptionMax: number }
 }
 

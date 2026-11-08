@@ -75,12 +75,46 @@ export const CONDITION_LABELS: Record<ItemCondition, LabelledOption> = {
   worn: { label: "Worn", description: "Heavily used; check the description" },
 };
 
-export const AVAILABILITY_LABELS: Record<Availability, LabelledOption> = {
-  weekday_mornings: { label: "Weekday mornings", description: "Mon–Fri, before 12:00" },
-  weekday_afternoons: { label: "Weekday afternoons", description: "Mon–Fri, 12:00–17:00" },
-  weekday_evenings: { label: "Weekday evenings", description: "Mon–Fri, after 17:00" },
-  weekends: { label: "Weekends", description: "Saturday and Sunday" },
-};
+// Availability is a weekly grid (day x part of the day). Clients draw the grid from
+// these two lists (rows and columns), and each slot says which day and part it belongs to,
+// so no client has to take "tue_morning" apart to understand it.
+export const AVAILABILITY_DAYS = [
+  { value: "mon", label: "Monday", shortLabel: "Mon" },
+  { value: "tue", label: "Tuesday", shortLabel: "Tue" },
+  { value: "wed", label: "Wednesday", shortLabel: "Wed" },
+  { value: "thu", label: "Thursday", shortLabel: "Thu" },
+  { value: "fri", label: "Friday", shortLabel: "Fri" },
+  { value: "sat", label: "Saturday", shortLabel: "Sat" },
+  { value: "sun", label: "Sunday", shortLabel: "Sun" },
+] as const;
+
+export const AVAILABILITY_PARTS = [
+  { value: "morning", label: "Morning", description: "8:00–12:00" },
+  { value: "afternoon", label: "Afternoon", description: "12:00–17:00" },
+  { value: "evening", label: "Evening", description: "17:00–21:00" },
+] as const;
+
+interface AvailabilitySlot extends LabelledOption {
+  day: (typeof AVAILABILITY_DAYS)[number]["value"];
+  part: (typeof AVAILABILITY_PARTS)[number]["value"];
+}
+
+// "tue_morning" -> { label: "Tuesday morning", description: "Tue, 8:00–12:00", day: "tue", part: "morning" }
+// Built from the two lists above in enum order (Monday morning first). A test checks this
+// list and the Prisma enum contain exactly the same 21 values.
+export const AVAILABILITY_SLOTS: Record<Availability, AvailabilitySlot> = Object.fromEntries(
+  AVAILABILITY_DAYS.flatMap((day) =>
+    AVAILABILITY_PARTS.map((part) => [
+      `${day.value}_${part.value}`,
+      {
+        label: `${day.label} ${part.label.toLowerCase()}`,
+        description: `${day.shortLabel}, ${part.description}`,
+        day: day.value,
+        part: part.value,
+      },
+    ]),
+  ),
+) as Record<Availability, AvailabilitySlot>;
 
 // "Skill or help can be offered as: Skill exchange, Free help"
 export function allowedModesMessage(type: ListingType): string {

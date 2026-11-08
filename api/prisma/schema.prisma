@@ -89,13 +89,32 @@ enum ItemCondition {
   worn
 }
 
-// When the owner can usually meet or help. Coarse on purpose: easy to pick, and
-// matching (M5) can compare it. Empty list = flexible.
+// When the owner is usually free, as a weekly grid: day + part of the day
+// (morning 8-12, afternoon 12-17, evening 17-21). Matches how students think (their
+// timetable) and lets matching (M5) compare overlaps. Empty list = flexible.
+// Labels, days and parts for the grid come from services/listingRules.ts.
 enum Availability {
-  weekday_mornings
-  weekday_afternoons
-  weekday_evenings
-  weekends
+  mon_morning
+  mon_afternoon
+  mon_evening
+  tue_morning
+  tue_afternoon
+  tue_evening
+  wed_morning
+  wed_afternoon
+  wed_evening
+  thu_morning
+  thu_afternoon
+  thu_evening
+  fri_morning
+  fri_afternoon
+  fri_evening
+  sat_morning
+  sat_afternoon
+  sat_evening
+  sun_morning
+  sun_afternoon
+  sun_evening
 }
 
 enum ListingStatus {

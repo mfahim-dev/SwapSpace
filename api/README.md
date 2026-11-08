@@ -76,7 +76,7 @@ tests/             API tests
 | `GET /health` | `200 { status: "ok", database, uptimeSeconds, timestamp }`, or `503` with `status: "degraded"` if the DB is unreachable |
 | `GET /api/v1/auth/config` | Public. `200 { allowedEmailDomains: ["cuiatd.edu.pk"] }` for the sign-up form |
 | `GET /api/v1/categories` | Public. `200 { items: [{ id, slug, name, description }] }`, active categories in display order (cached 5 min) |
-| `GET /api/v1/listing-options` | Public. `200 { types, exchangeModes, conditions, availability, limits }`: labels and form rules (which modes fit which type) |
+| `GET /api/v1/listing-options` | Public. `200 { types, exchangeModes, conditions, availability, availabilityDays, availabilityParts, limits }`: labels and form rules (which modes fit which type; availability as a 7-day × 3-part weekly grid) |
 | `POST /api/v1/listings` | Signed in. Body `{ type, categoryId, title, description, exchangeModes, condition?, availability?, rightsDeclaration? }`. `201` listing + `Location`. `400 VALIDATION_ERROR` (incl. modes that don't fit the type, unknown/inactive category, `ownerId` sent), `409 PROFILE_INCOMPLETE` without a display name |
 | `GET /api/v1/listings/:id` | Signed in. `200` listing with `viewerCan { edit, archive }`. Archived listings only for the owner (and moderators); others, missing and malformed ids get `404 NOT_FOUND` |
 | `PATCH /api/v1/listings/:id` | Owner only, active only. Partial body; `type` can't change. Rules checked on the merged listing. `400` / `403 FORBIDDEN` / `404` / `409 LISTING_ARCHIVED` |
