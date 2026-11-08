@@ -1,13 +1,13 @@
 /*
- * Design tokens: the single source of colours, type, spacing and shape.
- * Components only ever use these variables, so switching theme = switching this file's values.
+ * Design tokens: the single source of colours, type, spacing and shape (DESIGN.md §2–§4).
+ * Components only ever use these variables, so switching theme = switching these values.
  *
- * Two themes: light (default) and dark. The theme is set on <html data-theme="...">
- * by a tiny script in index.html (before the page draws, so there's no flash), from the
- * user's saved choice or their operating-system setting.
+ * Look: paper and forest green, flat surfaces, 1px borders instead of shadows.
+ * Two themes, both first-class: light (default) and dark, set on <html data-theme="...">
+ * by a tiny script in index.html before the page draws (saved choice, else the OS setting).
  *
- * Every text/background pair was measured against WCAG AA in BOTH themes
- * (text 4.5:1, input borders and focus rings 3:1). Re-run the check if you change one.
+ * Every text/background pair is measured against WCAG AA in BOTH themes (text 4.5:1,
+ * borders and focus rings 3:1); the numbers are in DESIGN.md §2. Re-measure if you change one.
  */
 
 :root,
@@ -15,35 +15,33 @@
   color-scheme: light;
 
   /* Surfaces */
-  --color-bg: #f7f7fb;
+  --color-bg: #f7f5ef;
   --color-surface: #ffffff;
-  --color-surface-muted: #f1f1f8;
-  --color-surface-glass: rgb(255 255 255 / 0.72);
-  --color-border: #e4e4ef;
-  --color-border-strong: #8a8ca6; /* inputs: 3.3:1 */
-  --color-dot: rgb(79 70 229 / 0.13); /* background dot grid */
+  --color-surface-muted: #efece3;
+  --color-border: #d9d3c3; /* decorative lines */
+  --color-border-strong: #7d857b; /* inputs, chips, outline buttons: 3.8:1 on surface */
 
   /* Text */
-  --color-text: #0e0f1f; /* 17.8:1 */
-  --color-text-muted: #4d4f68; /* 7.5:1 */
-  --color-placeholder: #6a6c85; /* 5.1:1 */
+  --color-text: #1d2420; /* 14.5:1 on bg */
+  --color-text-muted: #566058; /* 6.0:1 on bg, 5.5:1 on muted surface */
+  --color-placeholder: #566058;
 
-  /* Brand */
-  --color-primary: #4f46e5; /* links, 5.9:1 on bg */
-  --color-primary-hover: #4338ca;
-  --color-primary-soft: #eef0ff;
-  --color-primary-soft-text: #3730a3;
+  /* Brand (forest green) */
+  --color-primary: #1e3d31; /* links, active text: 10.9:1 */
+  --color-primary-hover: #142a21;
+  --color-primary-soft: #eef2ea; /* selected cards, owner strip */
+  --color-primary-soft-text: #1e3d31;
+  --color-brand: #1e3d31; /* primary buttons, count badges, pressed chips */
+  --color-brand-hover: #142a21;
+  --color-on-brand: #ffffff; /* 11.9:1 on brand */
   --color-on-primary: #ffffff;
-  --gradient-brand: linear-gradient(120deg, #4f46e5 0%, #6640e9 50%, #7c3aed 100%); /* buttons: white text >=5.7:1 */
-  --gradient-text: linear-gradient(100deg, #4f46e5 0%, #7c3aed 55%, #0f766e 100%); /* every stop >=5.1:1 */
-  --glow-1: rgb(99 102 241 / 0.22);
-  --glow-2: rgb(20 184 166 / 0.16);
-  --glow-3: rgb(168 85 247 / 0.16);
-  --color-accent: #0f766e;
-  --color-accent-soft: #ccfbf1;
+  --color-focus: #1e3d31;
 
-  /* Keyboard focus */
-  --color-focus: #3730a3;
+  /* Offer vs need: ONLY for the "Need" label and the need ⇄ offer pair (DESIGN.md §2) */
+  --color-offer: #0b5e4d;
+  --color-offer-soft: #ddefe9;
+  --color-need: #a3361a;
+  --color-need-soft: #fbe6dc;
 
   /* Status */
   --color-success-bg: #dcfce7;
@@ -52,47 +50,50 @@
   --color-warning-text: #78350f;
   --color-danger-bg: #fee2e2;
   --color-danger-text: #991b1b;
-  --color-danger: #b91c1c;
-  --color-danger-solid: #b91c1c; /* filled danger buttons, white text 6.5:1 */
-  --color-info-bg: #eef0ff;
-  --color-info-text: #3730a3;
+  --color-danger: #991b1b; /* error text and invalid borders */
+  --color-danger-solid: #b91c1c; /* destructive buttons, white text */
+  --color-info-bg: #e6eef3;
+  --color-info-text: #1f4a66;
 
-  /* Depth */
-  --shadow-sm: 0 1px 2px rgb(14 15 31 / 0.05);
-  --shadow: 0 1px 2px rgb(14 15 31 / 0.04), 0 10px 30px -12px rgb(14 15 31 / 0.12);
-  --shadow-lg: 0 2px 4px rgb(14 15 31 / 0.04), 0 30px 60px -20px rgb(49 46 129 / 0.28);
-  --shadow-button: 0 1px 0 rgb(255 255 255 / 0.25) inset, 0 8px 20px -8px rgb(79 70 229 / 0.65);
+  /* Landing trust band */
+  --color-band: #1e3d31;
+  --color-band-text: #ffffff;
+  --color-band-muted: #c9d6ce;
+  --color-band-edge: transparent;
+  --color-band-icon: #e8b45a;
+
+  /* The only shadow (landing photo overlays, open popovers) */
+  --shadow-pop: 0 2px 10px rgb(29 36 32 / 0.08);
+  --backdrop: rgb(29 36 32 / 0.5);
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --color-bg: #0b0c16;
-  --color-surface: #131424;
-  --color-surface-muted: #1b1c30;
-  --color-surface-glass: rgb(19 20 36 / 0.7);
-  --color-border: #262840;
-  --color-border-strong: #646787; /* 3.3:1 */
-  --color-dot: rgb(165 180 252 / 0.08);
+  --color-bg: #0f1512;
+  --color-surface: #161d19;
+  --color-surface-muted: #1e2621;
+  --color-border: #2a342e;
+  --color-border-strong: #6e7a72; /* 3.8:1 on surface */
 
-  --color-text: #eceefe; /* 16.9:1 */
-  --color-text-muted: #a4a7c4; /* 8.3:1 */
-  --color-placeholder: #8c8fae; /* 5.8:1 */
+  --color-text: #e9eee9; /* 15.7:1 */
+  --color-text-muted: #a5b0a8; /* 7.7:1 on surface */
+  --color-placeholder: #a5b0a8;
 
-  --color-primary: #a5b4fc; /* 9.8:1 */
-  --color-primary-hover: #c7d2fe;
-  --color-primary-soft: #1f1d4a;
-  --color-primary-soft-text: #c7d2fe;
+  --color-primary: #8fd0b0; /* 10.4:1 */
+  --color-primary-hover: #b5e3cb;
+  --color-primary-soft: #1a2e25;
+  --color-primary-soft-text: #8fd0b0;
+  --color-brand: #2e6b52;
+  --color-brand-hover: #377a5f;
+  --color-on-brand: #ffffff; /* 6.3:1 on brand, 5.1:1 on hover */
   --color-on-primary: #ffffff;
-  --gradient-brand: linear-gradient(120deg, #4f46e5 0%, #6640e9 50%, #7c3aed 100%);
-  --gradient-text: linear-gradient(100deg, #a5b4fc 0%, #c4b5fd 50%, #5eead4 100%);
-  --glow-1: rgb(99 102 241 / 0.28);
-  --glow-2: rgb(20 184 166 / 0.16);
-  --glow-3: rgb(168 85 247 / 0.2);
-  --color-accent: #5eead4;
-  --color-accent-soft: #0f2e2b;
+  --color-focus: #8fd0b0;
 
-  --color-focus: #a5b4fc;
+  --color-offer: #8ee0c3;
+  --color-offer-soft: #12302a;
+  --color-need: #f5a98f;
+  --color-need-soft: #3a1f17;
 
   --color-success-bg: #0f2a1d;
   --color-success-text: #86efac;
@@ -100,30 +101,35 @@
   --color-warning-text: #fcd34d;
   --color-danger-bg: #341317;
   --color-danger-text: #fca5a5;
-  --color-danger: #f87171;
-  --color-danger-solid: #dc2626; /* filled danger buttons, white text 4.8:1 */
-  --color-info-bg: #1f1d4a;
-  --color-info-text: #c7d2fe;
+  --color-danger: #fca5a5;
+  --color-danger-solid: #dc2626;
+  --color-info-bg: #14242d;
+  --color-info-text: #a9cfe6;
 
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -12px rgb(0 0 0 / 0.6);
-  --shadow-lg: 0 2px 4px rgb(0 0 0 / 0.3), 0 30px 70px -20px rgb(99 102 241 / 0.35);
-  --shadow-button: 0 1px 0 rgb(255 255 255 / 0.18) inset, 0 8px 24px -8px rgb(124 58 237 / 0.7);
+  --color-band: #16291f;
+  --color-band-text: #e9eee9;
+  --color-band-muted: #b7c7bd;
+  --color-band-edge: #2e6b52; /* the band is close to the page colour, so it gets a 1px edge */
+  --color-band-icon: #e8b45a;
+
+  --shadow-pop: 0 2px 10px rgb(0 0 0 / 0.4);
+  --backdrop: rgb(0 0 0 / 0.6);
 }
 
 /* Theme-independent tokens */
 :root {
-  /* Type */
-  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-display: 'Bricolage Grotesque Variable', 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
-  --text-xs: 0.8125rem;
-  --text-sm: 0.875rem;
-  --text-base: 1rem;
-  --text-lg: 1.125rem;
-  --text-xl: 1.5rem;
-  --text-2xl: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
-  --text-hero: clamp(2.5rem, 1.5rem + 4vw, 4.5rem);
+  /* Type (DESIGN.md §3): Fraunces for headings, Atkinson Hyperlegible Next for everything else */
+  --font-sans: 'Atkinson Hyperlegible Next Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  --text-xs: 0.8125rem; /* 13: tags, badges, eyebrows. Nothing smaller. */
+  --text-sm: 0.875rem; /* 14: meta, captions */
+  --text-secondary: 0.9375rem; /* 15 */
+  --text-base: 1rem; /* 16: body and UI, every input */
+  --text-read: 1.0625rem; /* 17: descriptions and notes */
+  --text-lg: 1.1875rem; /* 19: card titles */
+  --text-xl: clamp(1.375rem, 1.2rem + 0.6vw, 1.75rem); /* 22-28: section titles */
+  --text-2xl: clamp(2rem, 1.6rem + 1.6vw, 2.75rem); /* 32-44: page titles */
+  --text-hero: clamp(2.5rem, 1.6rem + 3.6vw, 4rem); /* 40-64: landing only */
 
   /* Spacing (4px grid) */
   --space-1: 0.25rem;
@@ -132,21 +138,25 @@
   --space-4: 1rem;
   --space-5: 1.25rem;
   --space-6: 1.5rem;
+  --space-7: 1.75rem;
   --space-8: 2rem;
+  --space-9: 2.25rem;
   --space-10: 2.5rem;
   --space-12: 3rem;
   --space-16: 4rem;
   --space-20: 5rem;
+  --space-24: 6rem;
 
   /* Shape */
-  --radius-sm: 0.625rem;
-  --radius: 0.875rem;
-  --radius-lg: 1.25rem;
-  --radius-xl: 1.75rem;
-  --radius-full: 999px;
+  --radius-sm: 0.5rem; /* small inner pieces (calendar days, grid slots) */
+  --radius: 0.75rem; /* buttons, inputs */
+  --radius-lg: 0.875rem; /* cards */
+  --radius-xl: 1.25rem; /* photos, landing panels */
+  --radius-full: 999px; /* chips, tags, badges, avatars */
 
   /* Layout */
-  --content-width: 76rem;
+  --content-width: 78rem;
   --touch-target: 2.75rem; /* 44px minimum */
-  --header-height: 4.25rem;
+  --control-height: 3rem; /* 48px buttons and inputs */
+  --header-height: 4rem;
 }

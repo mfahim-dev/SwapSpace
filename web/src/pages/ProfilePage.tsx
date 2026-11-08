@@ -117,7 +117,7 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
 
       <div className="profile-layout">
         <div className="profile-main">
-          <section className="card card--elevated" aria-labelledby="public-heading">
+          <section className="card" aria-labelledby="public-heading">
             <h2 id="public-heading">Public profile</h2>
 
             {save.kind === 'saved' && (

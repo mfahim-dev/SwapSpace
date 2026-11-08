@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { renderWithAuth, SARA, SIGNED_IN } from '../test/renderWithAuth'
 import { HomePage } from './HomePage'
@@ -7,7 +8,23 @@ describe('HomePage', () => {
   it('shows the landing page to visitors', () => {
     renderWithAuth(<HomePage />)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Share what you know. Exchange what you need.')
-    expect(screen.getAllByRole('link', { name: /Create your account|Get started/ }).length).toBeGreaterThan(0)
+    // The prototype's two hero actions, plus joining with a campus email.
+    expect(screen.getByRole('link', { name: 'Browse resources' })).toHaveAttribute('href', '/listings')
+    expect(screen.getByRole('link', { name: 'Offer something' })).toHaveAttribute('href', '/post')
+    expect(screen.getByRole('link', { name: 'Join with campus email' })).toHaveAttribute('href', '/signup')
+    // Honest trust copy (DESIGN.md §7.7), and no illustration pretending to be a photo.
+    expect(screen.getByText(/signals, not guarantees/)).toBeInTheDocument()
+    expect(screen.getByText('Example of an exchange on SwapSpace')).toBeInTheDocument()
+  })
+
+  it('searches from the home page', async () => {
+    const user = userEvent.setup()
+    renderWithAuth(<HomePage />, { session: SIGNED_IN, account: { status: 'ready', profile: { ...SARA, displayName: 'Sara K.' } } })
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search listings and needs' }), 'sql joins')
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+
+    expect(await screen.findByTestId('location')).toHaveTextContent('/listings?q=sql%20joins')
   })
 
   it('asks new users to finish their profile', () => {

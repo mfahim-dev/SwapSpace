@@ -137,7 +137,7 @@ export function NeedForm({ mode, meta, initialValues, ownerName, submitLabel, ca
 
   return (
     <div className="editor-layout">
-      <div className="card card--elevated">
+      <div className="card">
         {submit.kind === 'error' && (
           <Alert tone="error" title={mode === 'create' ? "Couldn't post your need" : "Couldn't save your changes"}>
             <p>{submit.message}</p>

@@ -9,3 +9,10 @@ export const statusLabel = (status: string) => STATUS_LABELS[status] ?? status
 export function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 }
+
+// Short dates for cards and rows (DESIGN.md §8): "8 Nov", or "8 Nov 2025" for another year.
+export function formatShortDate(iso: string, now: Date = new Date()): string {
+  const date = new Date(iso)
+  const sameYear = date.getFullYear() === now.getFullYear()
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) })
+}

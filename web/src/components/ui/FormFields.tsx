@@ -32,12 +32,13 @@ function FieldShell({ id, label, hint, error, aside, children }: FieldShellProps
         </label>
         {aside}
       </div>
-      {children}
+      {/* Hint under the label, before the input (DESIGN.md §5): read before typing. */}
       {hint && (
         <p className="field__hint" id={`${id}-hint`}>
           {hint}
         </p>
       )}
+      {children}
       {error && (
         <p className="field__error" id={`${id}-error`}>
           <Icon name="alert" size={16} style={{ marginTop: '0.15rem', flex: 'none' }} />

@@ -26,7 +26,7 @@ export function CreateNeedPage() {
           </div>
           {/* The API refuses needs without a display name (409), so say so up front. */}
           {!profile.displayName ? (
-            <section className="card card--elevated setup-card" aria-labelledby="need-name-heading">
+            <section className="card setup-card" aria-labelledby="need-name-heading">
               <div className="setup-card__text">
                 <span className="feature__icon">
                   <Icon name="user" size={22} />
