@@ -9,12 +9,12 @@ const { titleMin, titleMax, descriptionMin, descriptionMax } = LISTING_LIMITS;
 // Tidies a list of enum values: repeats removed, then sorted into the enum's own order.
 // ["sat_evening", "tue_morning", "tue_morning"] -> ["tue_morning", "sat_evening"]
 // So every client (website, a future app) gets the same order back, whatever it sent.
-function canonical<T extends string>(enumObject: Record<string, T>) {
+export function canonical<T extends string>(enumObject: Record<string, T>) {
   const order = Object.values(enumObject);
   return (values: T[]) => [...new Set(values)].sort((a, b) => order.indexOf(a) - order.indexOf(b));
 }
 
-const title = z
+export const title = z
   .string({ error: "Title must be text" })
   .trim()
   .overwrite(collapseWhitespace) // a title is one line
@@ -22,7 +22,7 @@ const title = z
   .max(titleMax, { error: `Title can be at most ${titleMax} characters`, abort: true })
   .refine((value) => !CONTROL_CHARS.test(value), "Title contains characters that aren't allowed");
 
-const description = z
+export const description = z
   .string({ error: "Description must be text" })
   .overwrite(normaliseLineEndings) // line breaks are allowed here
   .trim()
@@ -33,7 +33,7 @@ const description = z
   .max(descriptionMax, { error: `Description can be at most ${descriptionMax} characters`, abort: true })
   .refine((value) => !CONTROL_CHARS.test(value), "Description contains characters that aren't allowed");
 
-const exchangeModes = z
+export const exchangeModes = z
   .array(z.enum(ExchangeMode, { error: "Unknown exchange mode" }), {
     error: "Exchange modes must be a list",
   })
@@ -41,7 +41,7 @@ const exchangeModes = z
   .max(10, "Too many exchange modes")
   .transform(canonical(ExchangeMode));
 
-const availability = z
+export const availability = z
   .array(z.enum(Availability, { error: "Unknown availability option" }), {
     error: "Availability must be a list",
   })
@@ -127,7 +127,7 @@ export const SEARCH_MAX_WORDS = 6;
 
 // A query-string list. Both ?mode=swap,lend and ?mode=swap&mode=lend become ["swap", "lend"];
 // empty pieces are ignored; values must be known; result is tidy (canonical order).
-function queryList<T extends string>(enumObject: Record<string, T>, message: string) {
+export function queryList<T extends string>(enumObject: Record<string, T>, message: string) {
   return z.preprocess(
     (raw) => {
       if (raw === undefined) return undefined;

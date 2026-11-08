@@ -3,7 +3,6 @@ import type { Prisma } from "../generated/prisma/client.js";
 import type { AuthUser } from "../lib/auth/tokenVerifier.js";
 import type { SignedInUser } from "../lib/auth/types.js";
 import {
-  SEARCH_MAX_WORDS,
   type BrowseListingsQuery,
   type CreateListingInput,
   type MyListingsQuery,
@@ -14,6 +13,10 @@ import { AppError } from "../utils/AppError.js";
 import { fieldError } from "../utils/validation.js";
 import { listingRuleIssues } from "./listingRules.js";
 import { requireDatabase } from "./profile.service.js";
+import { isRecordNotFound, isStaff, searchWordConditions } from "./serviceHelpers.js";
+
+// Kept exported from here too (tests and older imports use it).
+export { escapeLike } from "./serviceHelpers.js";
 
 // Related rows loaded with every listing. Only the owner's PUBLIC fields are selected
 // (never email, role or status), so they can't leak even by accident.
@@ -116,10 +119,6 @@ export async function createListing(auth: AuthUser, input: CreateListingInput): 
 // Reading, editing and archiving one listing
 // ---------------------------------------------------------------------------------------
 
-function isStaff(viewer: SignedInUser): boolean {
-  return viewer.role === "moderator" || viewer.role === "admin";
-}
-
 // Active listings are visible to every signed-in student. Archived ones only to their
 // owner and to moderators/admins (who review reports in M6).
 function canSee(row: ListingRow, viewer: SignedInUser): boolean {
@@ -134,11 +133,6 @@ function listingNotFound(): AppError {
 
 function listingArchived(): AppError {
   return new AppError(409, "LISTING_ARCHIVED", "This listing is archived and can't be changed");
-}
-
-// P2025 = Prisma's "the row to update wasn't found" (here: it matched no ACTIVE listing).
-function isRecordNotFound(err: unknown): boolean {
-  return typeof err === "object" && err !== null && "code" in err && err.code === "P2025";
 }
 
 // Loads a listing the viewer is allowed to see, or throws 404.
@@ -277,14 +271,6 @@ export async function listMyListings(viewer: SignedInUser, query: MyListingsQuer
 // GET /listings: browse, search and filter
 // ---------------------------------------------------------------------------------------
 
-// Prisma's `contains` becomes SQL LIKE '%word%' WITHOUT escaping LIKE's own wildcards, so
-// a search for "%" would match every listing (tested on the real database). Escaping them
-// makes the user's text match literally. (Not an injection risk either way: Prisma always
-// sends the value as a parameter, never pasted into the SQL.)
-export function escapeLike(text: string): string {
-  return text.replace(/[\\%_]/g, (char) => `\\${char}`);
-}
-
 export async function browseListings(viewer: SignedInUser, query: BrowseListingsQuery): Promise<Page<ListingView>> {
   const db = requireDatabase();
 
@@ -300,9 +286,6 @@ export async function browseListings(viewer: SignedInUser, query: BrowseListings
     categoryId = category.id;
   }
 
-  // "sql joins" -> every word must appear, in the title OR the description (case-insensitive).
-  const words = (query.q ?? "").split(" ").filter(Boolean).slice(0, SEARCH_MAX_WORDS);
-
   const where: Prisma.ListingWhereInput = {
     status: "active", // archived listings are never browsable
     owner: { accountStatus: "active" }, // a suspended student's listings disappear at once
@@ -311,15 +294,7 @@ export async function browseListings(viewer: SignedInUser, query: BrowseListings
     // "Any of these" (OR) within one filter; different filters combine with AND.
     ...(query.mode ? { exchangeModes: { hasSome: query.mode } } : {}),
     ...(query.availability ? { availability: { hasSome: query.availability } } : {}),
-    AND: words.map((word) => {
-      const pattern = escapeLike(word);
-      return {
-        OR: [
-          { title: { contains: pattern, mode: "insensitive" as const } },
-          { description: { contains: pattern, mode: "insensitive" as const } },
-        ],
-      };
-    }),
+    AND: searchWordConditions(query.q), // every word, in the title or description
   };
 
   const direction = query.sort === "oldest" ? "asc" : "desc";

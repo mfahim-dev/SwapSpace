@@ -160,7 +160,7 @@ await prisma.listing.findMany({ where: { ownerId: userId } });
 
 **How students will connect (M4):** see [`exchange-flow.md`](exchange-flow.md): request first, meeting at a campus spot planned in the app, WhatsApp/Instagram shared only after acceptance with a mutual reveal.
 
-**Status (M3 in progress):** `profiles` (id = Supabase user id, private email, display name, bio, `role`, `account_status`) and `categories` (subject areas such as Databases or Physics, shared by offers and needs), both with Row Level Security on. and `listings` (offers: physical items, digital notes, skills). `needs` is next.
+**Status (M3 in progress):** `profiles` (id = Supabase user id, private email, display name, bio, `role`, `account_status`) and `categories` (subject areas such as Databases or Physics, shared by offers and needs), both with Row Level Security on. `listings` (offers: physical items, digital notes, skills) and `needs` (what students are looking for).
 
 ### Two connection strings
 
@@ -174,7 +174,7 @@ await prisma.listing.findMany({ where: { ownerId: userId } });
 ```
 profiles ✅ ──owns──> listings ✅ ──category──> categories ✅
    │                  │                              ▲
-   └─creates─> needs  └─is about─> exchange_requests ──< exchange_events
+   └─creates─> needs ✅└─is about─> exchange_requests ──< exchange_events
    │                                                 │ category
    └─uploads─> past_papers (v2) ──course──> courses ─┘
 reports ─── about a listing, user or past paper
@@ -1092,4 +1092,53 @@ Rule of thumb: inside one filter = **OR** ("any of"); between filters = **AND**.
 **Try it:** open **Browse** from the header, search, tick filters, and watch the address bar change. Copy the URL into a new tab: same results. Open a result and use **Back to results**. Narrow the window below 1024px to see the Filters button.
 
 **Visual check still to do** at 390 / 768 / 1366 / 1920 px in both themes (screenshots are blocked in my sessions).
+
+---
+
+### M3g: Needs, what students are looking for (API)
+**Built:** the `needs` table and its API (browse, post, view, edit, close, my needs), mirroring listings. 34 new tests (239 API tests in total).
+
+**Example (Sara needs SQL help):**
+```
+POST /api/v1/needs
+{ "categoryId": "818a…", "title": "Need help with SQL joins",
+  "description": "Quiz on Thursday; I keep mixing up LEFT and INNER joins.",
+  "desiredTypes": ["skill"], "acceptableModes": ["free_help", "skill_exchange"], "availability": ["tue_morning"] }
+→ 201 { …, "status": "open", "viewerCan": { "edit": true, "close": true } }
+
+Same body with "acceptableModes": ["lend"]
+→ 400  acceptableModes: "For skill or help, choose from: Skill exchange, Free help"
+
+GET /api/v1/needs?q=sql&mode=free_help      → open needs of active students that match
+POST /api/v1/needs/:id/close  (twice)       → 200, then 409 NEED_CLOSED
+```
+
+#### Why needs look the way they do
+A need uses the **same vocabulary as a listing**, so matching (M5) can compare them directly:
+
+| Need field | Compared with (listing) | Matching points (CLAUDE.md) |
+|---|---|---|
+| `category_id` | `category_id` | +40 |
+| `desired_types` (one or more) | `type` | +20 |
+| `acceptable_modes` | `exchange_modes` (overlap) | +15 |
+| `availability` | `availability` (overlap) | +10 |
+
+`desired_types` is a **list** because people are often flexible: "a DB textbook **or** someone's notes" is `[physical_resource, digital_resource]`.
+
+#### New concepts
+
+**A rule across two lists.** Every acceptable mode must fit **at least one** desired type. Wanting a textbook *or* notes by swap *or* lend is fine (lend fits the textbook); wanting a *skill* by *lend* is not. The rule exists in TypeScript (`needRuleIssues`, friendly message on the right field) and in SQL (`needs_modes_fit_types`). The SQL version uses array operators: `'lend' = ANY(acceptable_modes)` ("the list contains lend") and `desired_types && ARRAY[…]` ("the lists share an element").
+
+**Reusing code instead of copying it.** Needs reuse the listing validators (title, description, modes, availability), the browse query schema (same filter names, so the website can reuse its filter panel), the pagination helpers, and a new `serviceHelpers.ts` (staff check, race detection, wildcard-escaped search). One fix (like the LIKE-escaping bug) now protects both.
+
+**Close, don't delete.** "Found it" or "no longer needed" sets `status = closed` and `closed_at`. Future suggestions and exchanges may point at a need, so the row stays. The same race-safe conditional update as archiving listings means two Close clicks can't both succeed (tested on the real database).
+
+#### Lesson learned: migration order
+Prisma runs migrations **in folder-name order** (a timestamp prefix). For the availability grid I had hand-named a migration `…160000…` (16:00), later than the real time. The new needs migration was created at 14:46, so it would have run *before* the grid change on a fresh database, and the grid's `DROP TYPE "Availability"` would then fail because `needs` already used that type. I caught it by reading `ls prisma/migrations` and renamed the new folder to `…170000_add_needs`. **Takeaway:** hand-written migration names must never be "in the future", and always check the order after creating one.
+
+#### Questions I should be able to answer
+1. *What's the difference between a listing and a need?* A listing offers something; a need asks for something. Same vocabulary (category, type, mode, availability), so they can be matched.
+2. *Why can a need have several desired types but a listing only one?* An offer *is* one thing. A need can be satisfied by several kinds of offer.
+3. *How is "every mode fits at least one desired type" enforced?* In the API (`needRuleIssues`, with a field message) and in Postgres (`needs_modes_fit_types` CHECK with array operators).
+4. *Why does migration naming matter?* Migrations run in name order; a wrong order can make a fresh database fail to build, even if your own database looks fine.
 

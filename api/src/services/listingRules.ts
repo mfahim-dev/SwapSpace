@@ -168,3 +168,22 @@ export function listingRuleIssues(listing: ListingShape): RuleIssue[] {
 
   return issues;
 }
+
+// Needs: every acceptable mode must fit AT LEAST ONE of the desired types.
+// ("I want a textbook or notes, by swap or lend": lend only fits a physical item, which is
+// one of the wanted types, so that's fine. "I want a skill, by lend" is not.)
+// Mirrored by the needs_modes_fit_types CHECK in the add_needs migration.
+export interface NeedShape {
+  desiredTypes: readonly ListingType[];
+  acceptableModes: readonly ExchangeMode[];
+}
+
+export function needRuleIssues(need: NeedShape): RuleIssue[] {
+  if (need.desiredTypes.length === 0) return []; // reported by the field rule instead
+  const allowed = new Set(need.desiredTypes.flatMap((type) => LISTING_TYPE_RULES[type].allowedExchangeModes));
+  if (need.acceptableModes.every((mode) => allowed.has(mode))) return [];
+
+  const types = need.desiredTypes.map((type) => LISTING_TYPE_RULES[type].label.toLowerCase()).join(" or ");
+  const modes = [...allowed].map((mode) => EXCHANGE_MODE_LABELS[mode].label).join(", ");
+  return [{ field: "acceptableModes", message: `For ${types}, choose from: ${modes}` }];
+}

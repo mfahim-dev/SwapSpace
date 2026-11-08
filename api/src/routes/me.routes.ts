@@ -1,5 +1,5 @@
 import { Router, type RequestHandler } from "express";
-import { getMe, getMyListings, updateMe } from "../controllers/me.controller.js";
+import { getMe, getMyListings, getMyNeeds, updateMe } from "../controllers/me.controller.js";
 
 export function createMeRouter(requireAuth: RequestHandler) {
   const router = Router();
@@ -7,5 +7,6 @@ export function createMeRouter(requireAuth: RequestHandler) {
   router.get("/", getMe);
   router.patch("/", updateMe);
   router.get("/listings", getMyListings); // my own listings, including archived ones
+  router.get("/needs", getMyNeeds); // my own needs, including closed ones
   return router;
 }
