@@ -36,6 +36,9 @@ export const updateMyProfileSchema = z
   )
   .refine((data) => Object.keys(data).length > 0, {
     message: "Send at least one field to update: displayName, bio",
+    // Only when nothing else is wrong: a body of only forbidden fields ({ "role": "admin" })
+    // should get just "This field can't be set here", not a second, confusing message.
+    when: (payload) => payload.issues.length === 0,
   });
 
 export type UpdateMyProfileInput = z.output<typeof updateMyProfileSchema>;
