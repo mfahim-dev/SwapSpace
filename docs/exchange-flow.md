@@ -151,7 +151,9 @@ Worked example (from CLAUDE.md): Ali requests Sara's SQL help → `pending`. Ali
 
 ---
 
-## 9. Slices (vertical: API, then its screen)
+## 9. Slices
+
+**Order changed (2026-11-08):** the user is designing the UI, so the API slices come first (M4a ✅ → M4b → M4d → M4f) and the web slices (M4c, M4e, M4g) are built once the designs are ready.
 
 | Slice | Build |
 |---|---|
