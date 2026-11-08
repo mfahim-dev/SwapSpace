@@ -29,6 +29,7 @@ export const OPTIONS: ListingOptions = {
 export const CATEGORIES: Category[] = [
   { id: '7d1c2a9e-0f3b-4c6d-8e2a-1b3c5d7e9f01', slug: 'programming', name: 'Programming & Software', description: null },
   { id: '7d1c2a9e-0f3b-4c6d-8e2a-1b3c5d7e9f02', slug: 'databases', name: 'Databases', description: null },
+  { id: '7d1c2a9e-0f3b-4c6d-8e2a-1b3c5d7e9f03', slug: 'general', name: 'General & Other', description: 'Calculators, stationery, lab coats, anything else' },
 ]
 
 export const META: ListingMeta = { categories: CATEGORIES, options: OPTIONS }

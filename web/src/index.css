@@ -1095,17 +1095,6 @@ code {
 }
 .page-header--with-action > div { flex: 1 1 20rem; }
 
-/* --- Native select with our own arrow --------------------------------- */
-.select {
-  appearance: none;
-  padding-right: 2.5rem;
-  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
-  background-position: calc(100% - 1.15rem) 52%, calc(100% - 0.8rem) 52%;
-  background-size: 0.35rem 0.35rem;
-  background-repeat: no-repeat;
-  cursor: pointer;
-}
-
 /* --- Single checkbox with label (declarations) ------------------------ */
 .checkbox-field {
   display: flex;
@@ -1350,3 +1339,57 @@ code {
 .dialog__body p { margin: 0; overflow-wrap: anywhere; }
 .dialog__actions { display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: var(--space-3); margin-top: var(--space-6); }
 @media (max-width: 30rem) { .dialog__actions .button { flex: 1 1 100%; } }
+
+/* --- SelectMenu: our own dropdown (same look in every browser and theme) --- */
+.select-menu { position: relative; }
+.select-menu__button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  text-align: left;
+  cursor: pointer;
+}
+.select-menu.is-open .select-menu__button {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 22%, transparent);
+}
+.select-menu__value { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.select-menu__placeholder { color: var(--color-placeholder); }
+.select-menu__chevron { flex: none; color: var(--color-text-muted); transition: transform 150ms ease; }
+.select-menu.is-open .select-menu__chevron { transform: rotate(180deg); }
+.select-menu__list {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  right: 0;
+  max-height: min(22rem, 60vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+}
+.select-menu__list[hidden] { display: none; }
+.select-menu__list--up { top: auto; bottom: calc(100% + var(--space-2)); }
+.select-menu__option {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.select-menu__option.is-active { background: var(--color-surface-muted); }
+.select-menu__option[aria-selected='true'] .select-menu__option-label { color: var(--color-primary-soft-text); }
+.select-menu__option-text { display: grid; gap: 0.125rem; min-width: 0; }
+.select-menu__option-label { font-weight: 600; font-size: var(--text-sm); }
+.select-menu__option-description { font-size: var(--text-xs); color: var(--color-text-muted); line-height: 1.45; }
+.select-menu__check { flex: none; margin-top: 0.125rem; color: var(--color-primary); }
+@media (prefers-reduced-motion: reduce) { .select-menu__chevron { transition: none; } }

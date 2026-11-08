@@ -35,7 +35,8 @@ async function fillSkill(user = userEvent.setup()) {
   // live preview, which made these tests slow enough to time out on a busy machine.
   await user.click(screen.getByLabelText('Title'))
   await user.paste('SQL help for beginners')
-  await user.selectOptions(screen.getByLabelText('Category'), 'Databases')
+  await user.click(screen.getByRole('combobox', { name: 'Category' }))
+  await user.click(screen.getByRole('option', { name: /Databases/ }))
   await user.click(screen.getByLabelText('Description'))
   await user.paste('I can explain joins and GROUP BY with practice queries.')
   await user.click(screen.getByRole('checkbox', { name: /Free help/ }))
@@ -80,6 +81,21 @@ describe('CreateListingPage', () => {
     await user.click(screen.getByRole('radio', { name: /Digital notes/ }))
     expect(screen.queryByRole('group', { name: 'Condition' })).not.toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: /my own notes/ })).toBeInTheDocument()
+  })
+
+  it("helps place a physical item: each category shows what belongs there, and the chosen one's description stays visible", async () => {
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(await screen.findByRole('radio', { name: /Physical item/ }))
+    await user.click(screen.getByRole('combobox', { name: 'Category' }))
+    expect(screen.getByRole('option', { name: /General & Other/ })).toHaveTextContent('Calculators, stationery, lab coats')
+
+    await user.click(screen.getByRole('option', { name: /General & Other/ }))
+
+    expect(screen.getByRole('combobox', { name: 'Category' })).toHaveAccessibleDescription(
+      'Calculators, stationery, lab coats, anything else',
+    )
   })
 
   it('drops modes that no longer fit when the type changes', async () => {

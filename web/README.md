@@ -72,7 +72,7 @@ src/
   lib/format.ts           readable labels for API values (role, status, dates)
   layout/                 header, footer, page shell, split auth layout
   pages/                  one file per page (+ tests next to them)
-  components/ui/          Icon, form fields (text, select, checkbox), ChoiceGroup, ConfirmDialog, Pagination, empty/error states
+  components/ui/          Icon, form fields (text, checkbox), SelectMenu (our own accessible dropdown), ChoiceGroup, ConfirmDialog, Pagination, empty/error states
   components/listings/    ListingCard, ListingForm (create + edit), ListingMetaGate, display helpers
   lib/useLoader.ts        loading/ready/error for a screen, ignores stale answers
   styles/tokens.css       design tokens: light + dark themes (WCAG AA-checked), fonts, spacing

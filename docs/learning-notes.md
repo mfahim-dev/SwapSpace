@@ -968,6 +968,14 @@ GET /api/v1/me/listings?limit=51 → 400 { …"issues": [{ "field": "limit", "me
 
 **Fitting the header by measuring.** With labels on both new buttons, the header would need about 880px but a tablet only has about 720px. I added up the widths (logo, buttons, gaps) for each breakpoint: labels appear only from 1024px, and "My listings" only from 768px (phones reach it from the dashboard).
 
+**Our own dropdown (`SelectMenu`), after feedback.** The browser's built-in `<select>` looked different in every browser and couldn't show a description per option. It also left an open question: *where does a calculator go*, when categories are subjects? The replacement shows each category's description from the API ("General & Other: Calculators, stationery, lab coats…"), and keeps the chosen one's description under the field. Building a custom dropdown is easy to get wrong for accessibility, so it follows the **WAI-ARIA "select-only combobox"** pattern:
+- The field is a `role="combobox"` button; the popup is a `role="listbox"` of `role="option"` items with `aria-selected`.
+- Keyboard focus **stays on the button**. `aria-activedescendant` tells screen readers which option is highlighted.
+- Keys: ↓/↑/Enter/Space open it; ↓/↑ move; Home/End jump; Enter/Space choose; Esc closes without changing; typing "ph" jumps to Physics. Clicking outside closes it, and it opens upwards when there's no room below.
+- 9 tests cover mouse, keyboard, type-ahead and the ARIA attributes, and the new colour pairs were contrast-checked in both themes.
+
+*Viva angle:* "Why not just use `<select>`?" Native is the safest default, and I'd keep it if the look didn't matter. Here consistency and showing descriptions mattered, so I followed the published ARIA pattern and tested it rather than inventing my own.
+
 #### Lessons learned (testing)
 1. **`vi.mock` is hoisted.** Vitest moves `vi.mock(...)` above the imports, so its factory can't use an imported helper. The fix is to load the helper with `await import(...)` inside the factory.
 2. **A `Response` body can be read only once.** One test returned the same fake `Response` object twice; the second read was empty. Each call needs a new `Response`.

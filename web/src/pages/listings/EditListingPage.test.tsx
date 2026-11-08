@@ -32,7 +32,7 @@ describe('EditListingPage', () => {
     renderEdit(makeListing())
 
     expect(await screen.findByLabelText('Title')).toHaveValue('SQL help for beginners')
-    expect(screen.getByLabelText('Category')).toHaveValue(META.categories[1]!.id)
+    expect(screen.getByRole('combobox', { name: 'Category' })).toHaveTextContent('Databases')
     expect(screen.getByRole('checkbox', { name: /Free help/ })).toBeChecked()
     expect(screen.queryByRole('radio', { name: /Physical item/ })).not.toBeInTheDocument()
     expect(screen.getByText(/Can't be changed/)).toBeInTheDocument()

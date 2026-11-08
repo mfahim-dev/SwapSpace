@@ -5,8 +5,9 @@ import type { ListingMeta } from '../../api/listings'
 import { validationIssues } from '../../api/me'
 import { Alert, Spinner } from '../ui/Feedback'
 import { ChoiceGroup } from '../ui/ChoiceGroup'
-import { CheckboxField, SelectField, TextAreaField, TextField } from '../ui/FormFields'
+import { CheckboxField, TextAreaField, TextField } from '../ui/FormFields'
 import { Icon } from '../ui/Icon'
+import { SelectMenu } from '../ui/SelectMenu'
 import { ListingCard } from './ListingCard'
 import { typeIcon } from './listingDisplay'
 import { EMPTY_LISTING_FORM, type ListingFormValues } from './listingFormValues'
@@ -224,22 +225,28 @@ export function ListingForm({
             error={errors.title}
           />
 
-          <SelectField
+          {/* Categories are SUBJECTS (shared with needs, used for matching), so each option
+              shows the API's description, e.g. "General & Other: Calculators, stationery…".
+              That answers "where does my calculator go?" without hard-coding anything. */}
+          <SelectMenu
             label="Category"
             name="categoryId"
+            placeholder="Choose a category"
+            options={[
+              ...categories.map((c) => ({ value: c.id, label: c.name, description: c.description })),
+              // Editing a listing whose category an admin has since hidden: keep showing it.
+              ...(values.categoryId && !category
+                ? [{ value: values.categoryId, label: 'Current category (no longer offered)', description: null }]
+                : []),
+            ]}
             value={values.categoryId}
-            onChange={(e) => update('categoryId', e.target.value)}
+            onChange={(categoryId) => update('categoryId', categoryId)}
             error={errors.categoryId}
-          >
-            <option value="">Choose a category</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-            {/* Editing a listing whose category an admin has since hidden: keep showing it. */}
-            {values.categoryId && !category && <option value={values.categoryId}>Current category (no longer offered)</option>}
-          </SelectField>
+            hint={
+              category?.description ??
+              "Pick the subject it's most useful for. Each option says what belongs there."
+            }
+          />
 
           <TextAreaField
             label="Description"

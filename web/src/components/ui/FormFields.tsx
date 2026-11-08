@@ -4,7 +4,6 @@ import {
   type InputHTMLAttributes,
   type ReactNode,
   type Ref,
-  type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react'
 import { Icon } from './Icon'
@@ -127,32 +126,6 @@ export function TextAreaField({ label, hint, error, aside, ...textareaProps }: T
         aria-describedby={describedBy(id, hint, error)}
         {...textareaProps}
       />
-    </FieldShell>
-  )
-}
-
-interface SelectFieldProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'id'> {
-  ref?: Ref<HTMLSelectElement>
-  label: string
-  hint?: ReactNode
-  error?: string
-  children: ReactNode // <option> elements
-}
-
-// A native <select>: works with every keyboard, screen reader and phone picker.
-export function SelectField({ label, hint, error, children, ...selectProps }: SelectFieldProps) {
-  const id = useId()
-  return (
-    <FieldShell id={id} label={label} hint={hint} error={error}>
-      <select
-        id={id}
-        className="input select"
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(id, hint, error)}
-        {...selectProps}
-      >
-        {children}
-      </select>
     </FieldShell>
   )
 }

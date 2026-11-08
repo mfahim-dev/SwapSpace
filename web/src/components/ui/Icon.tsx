@@ -134,6 +134,7 @@ const paths = {
   ),
   list: <path d="M8.5 6.5h12M8.5 12h12M8.5 17.5h12M4 6.5h.01M4 12h.01M4 17.5h.01" />,
   chevronLeft: <path d="M14.5 6l-6 6 6 6" />,
+  chevronDown: <path d="M6 9.5l6 6 6-6" />,
   chevronRight: <path d="M9.5 6l6 6-6 6" />,
   arrowLeft: <path d="M19 12H5M11 6l-6 6 6 6" />,
   mapPin: (
