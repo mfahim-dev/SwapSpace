@@ -4,19 +4,23 @@ import {
   createExchangeRequest,
   getExchangeRequest,
   listMyExchangeRequests,
+  performExchangeAction,
   type ExchangeRequestView,
 } from "../src/services/exchange.service.js";
+import { AppError } from "../src/utils/AppError.js";
 import { createTestAuth, SARA_EMAIL, SARA_ID } from "./helpers/testAuth.js";
 
 vi.mock("../src/services/exchange.service.js", () => ({
   createExchangeRequest: vi.fn(),
   getExchangeRequest: vi.fn(),
   listMyExchangeRequests: vi.fn(),
+  performExchangeAction: vi.fn(),
 }));
 const mocks = {
   create: vi.mocked(createExchangeRequest),
   get: vi.mocked(getExchangeRequest),
   list: vi.mocked(listMyExchangeRequests),
+  act: vi.mocked(performExchangeAction),
 };
 
 let auth: Awaited<ReturnType<typeof createTestAuth>>;
@@ -38,6 +42,10 @@ describe("exchange request routes", () => {
     ["get", "/api/v1/exchange-requests"],
     ["post", "/api/v1/exchange-requests"],
     ["get", `/api/v1/exchange-requests/${EXCHANGE_ID}`],
+    ["post", `/api/v1/exchange-requests/${EXCHANGE_ID}/accept`],
+    ["post", `/api/v1/exchange-requests/${EXCHANGE_ID}/reject`],
+    ["post", `/api/v1/exchange-requests/${EXCHANGE_ID}/withdraw`],
+    ["post", `/api/v1/exchange-requests/${EXCHANGE_ID}/status`],
   ] as const)("%s %s needs a signed-in user (401)", async (method, path) => {
     const res = await request(auth.app)[method](path);
     expect(res.status).toBe(401);
@@ -94,5 +102,58 @@ describe("exchange request routes", () => {
 
     expect(res.status).toBe(200);
     expect(mocks.get).toHaveBeenCalledWith(saraUser, EXCHANGE_ID);
+  });
+
+  it.each([
+    ["accept", "accept"],
+    ["reject", "reject"],
+    ["withdraw", "withdraw"],
+  ] as const)("POST /:id/%s runs the %s action for the token's user", async (path, action) => {
+    mocks.act.mockResolvedValue(view);
+
+    const res = await request(auth.app).post(`/api/v1/exchange-requests/${EXCHANGE_ID}/${path}`).set("Authorization", await auth.bearer());
+
+    expect(res.status).toBe(200);
+    expect(mocks.act).toHaveBeenCalledWith(saraUser, EXCHANGE_ID, action);
+  });
+
+  it.each([
+    ["in_progress", "start"],
+    ["completed", "confirm"],
+    ["cancelled", "cancel"],
+  ] as const)("POST /:id/status { status: %s } runs %s", async (status, action) => {
+    mocks.act.mockResolvedValue(view);
+
+    const res = await request(auth.app)
+      .post(`/api/v1/exchange-requests/${EXCHANGE_ID}/status`)
+      .set("Authorization", await auth.bearer())
+      .send({ status });
+
+    expect(res.status).toBe(200);
+    expect(mocks.act).toHaveBeenCalledWith(saraUser, EXCHANGE_ID, action);
+  });
+
+  it.each([{ status: "accepted" }, { status: "rejected" }, { status: "pending" }, {}, { status: "completed", by: SARA_ID }])(
+    "POST /:id/status rejects %j (400): clients can't set arbitrary statuses",
+    async (body) => {
+      const res = await request(auth.app)
+        .post(`/api/v1/exchange-requests/${EXCHANGE_ID}/status`)
+        .set("Authorization", await auth.bearer())
+        .send(body);
+
+      expect(res.status).toBe(400);
+      expect(mocks.act).not.toHaveBeenCalled();
+    },
+  );
+
+  it("passes the service's 409 through in the standard error format", async () => {
+    mocks.act.mockRejectedValue(new AppError(409, "INVALID_TRANSITION", "This request is Accepted, so it can't be accepted.", { status: "accepted" }));
+
+    const res = await request(auth.app).post(`/api/v1/exchange-requests/${EXCHANGE_ID}/accept`).set("Authorization", await auth.bearer());
+
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({
+      error: { code: "INVALID_TRANSITION", message: "This request is Accepted, so it can't be accepted.", details: { status: "accepted" } },
+    });
   });
 });

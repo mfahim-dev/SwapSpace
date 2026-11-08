@@ -57,3 +57,22 @@ export const myExchangeRequestsQuerySchema = z.object({
 });
 
 export type MyExchangeRequestsQuery = z.output<typeof myExchangeRequestsQuerySchema>;
+
+// POST /api/v1/exchange-requests/:id/status
+// The statuses a participant may ASK for (the API decides if it's allowed right now):
+//   in_progress = "handed over" / "session happened"
+//   completed   = "I confirm it's done" (completes once both sides confirmed; give-away: the receiver)
+//   cancelled   = call off an accepted exchange (a pending one is withdrawn instead)
+// pending, accepted and rejected have their own endpoints or can't be asked for.
+export const STATUS_ACTIONS = { in_progress: "start", completed: "confirm", cancelled: "cancel" } as const;
+
+export const exchangeStatusChangeSchema = z.strictObject(
+  {
+    status: z.enum(["in_progress", "completed", "cancelled"], {
+      error: "status must be in_progress, completed or cancelled",
+    }),
+  },
+  { error: "Request body must be a JSON object" },
+);
+
+export type ExchangeStatusChangeInput = z.output<typeof exchangeStatusChangeSchema>;

@@ -1,6 +1,17 @@
 import type { RequestHandler } from "express";
-import { createExchangeRequestSchema, myExchangeRequestsQuerySchema } from "../schemas/exchange.schema.js";
-import { createExchangeRequest, getExchangeRequest, listMyExchangeRequests } from "../services/exchange.service.js";
+import {
+  createExchangeRequestSchema,
+  exchangeStatusChangeSchema,
+  myExchangeRequestsQuerySchema,
+  STATUS_ACTIONS,
+} from "../schemas/exchange.schema.js";
+import {
+  createExchangeRequest,
+  getExchangeRequest,
+  listMyExchangeRequests,
+  performExchangeAction,
+} from "../services/exchange.service.js";
+import type { ExchangeAction } from "../services/exchangeRules.js";
 import { currentUser } from "../utils/currentUser.js";
 import { parseInput } from "../utils/validation.js";
 
@@ -24,4 +35,23 @@ export const postExchangeRequest: RequestHandler = async (req, res) => {
 // GET /api/v1/exchange-requests/:id
 export const getExchangeRequestById: RequestHandler<ExchangeParams> = async (req, res) => {
   res.status(200).json(await getExchangeRequest(currentUser(req), req.params.id));
+};
+
+// POST /api/v1/exchange-requests/:id/accept | reject | withdraw
+// No body: who may do it, and when, is decided by the service from the token and the row.
+function actionHandler(action: ExchangeAction): RequestHandler<ExchangeParams> {
+  return async (req, res) => {
+    res.status(200).json(await performExchangeAction(currentUser(req), req.params.id, action));
+  };
+}
+
+export const postAccept = actionHandler("accept");
+export const postReject = actionHandler("reject");
+export const postWithdraw = actionHandler("withdraw");
+
+// POST /api/v1/exchange-requests/:id/status  { "status": "in_progress" | "completed" | "cancelled" }
+export const postStatus: RequestHandler<ExchangeParams> = async (req, res) => {
+  const user = currentUser(req);
+  const { status } = parseInput(exchangeStatusChangeSchema, req.body);
+  res.status(200).json(await performExchangeAction(user, req.params.id, STATUS_ACTIONS[status]));
 };

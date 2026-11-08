@@ -39,6 +39,27 @@ export const EXCHANGE_ACTIONS: Record<ExchangeAction, ActionRule> = {
   confirm: { from: "in_progress", who: ["requester", "owner"], to: "completed", event: "completed" },
 };
 
+// Status names shown to people (same words everywhere: HCI consistency). Used in API
+// messages now; clients will get them from the API too (never hard-coded in a client).
+export const EXCHANGE_STATUS_LABELS: Record<ExchangeStatus, string> = {
+  pending: "Pending",
+  accepted: "Accepted",
+  in_progress: "In progress",
+  completed: "Completed",
+  rejected: "Rejected",
+  cancelled: "Cancelled",
+};
+
+// "This request is Accepted, so it can't be withdrawn": the verb for each action.
+export const EXCHANGE_ACTION_VERBS: Record<ExchangeAction, string> = {
+  accept: "accepted",
+  reject: "rejected",
+  withdraw: "withdrawn",
+  cancel: "cancelled",
+  start: "marked as started",
+  confirm: "confirmed as completed",
+};
+
 export const TERMINAL_STATUSES: readonly ExchangeStatus[] = ["completed", "rejected", "cancelled"];
 export const OPEN_STATUSES: readonly ExchangeStatus[] = ["pending", "accepted", "in_progress"];
 

@@ -5,10 +5,22 @@ import type { CreateExchangeRequestInput, MyExchangeRequestsQuery } from "../sch
 import { toPage, type Page } from "../schemas/pagination.js";
 import { AppError } from "../utils/AppError.js";
 import { fieldError } from "../utils/validation.js";
-import { EXCHANGE_LIMITS, OPEN_STATUSES, viewerCanFor, type ExchangeParty, type ExchangeViewerCan } from "./exchangeRules.js";
+import {
+  actionBlock,
+  confirmOutcome,
+  EXCHANGE_ACTION_VERBS,
+  EXCHANGE_ACTIONS,
+  EXCHANGE_LIMITS,
+  EXCHANGE_STATUS_LABELS,
+  OPEN_STATUSES,
+  viewerCanFor,
+  type ExchangeAction,
+  type ExchangeParty,
+  type ExchangeViewerCan,
+} from "./exchangeRules.js";
 import { EXCHANGE_MODE_LABELS } from "./listingRules.js";
 import { requireDatabase } from "./profile.service.js";
-import { isUniqueViolation } from "./serviceHelpers.js";
+import { isRecordNotFound, isUniqueViolation } from "./serviceHelpers.js";
 
 // Exchange requests (M4, spec: docs/exchange-flow.md). Only the two participants ever see
 // one; everyone else gets the same 404 as for an id that doesn't exist.
@@ -233,4 +245,148 @@ export async function listMyExchangeRequests(
     query.page,
     query.limit,
   );
+}
+
+// ---------------------------------------------------------------------------------------
+// Transitions: accept, reject, withdraw, cancel, start, confirm (M4b)
+// ---------------------------------------------------------------------------------------
+
+const FORBIDDEN_MESSAGES: Partial<Record<ExchangeAction, string>> = {
+  accept: "Only the listing's owner can accept this request",
+  reject: "Only the listing's owner can reject this request",
+  withdraw: "Only the student who sent this request can withdraw it",
+};
+
+// Accepting promises the listing, so it must still be on offer in the requested way, and a
+// swap's offered item must still be available. (Archiving cancels pending requests, but a
+// listing can be edited, or archived at the very same moment.)
+async function checkStillAvailable(row: ExchangeDetailRow): Promise<void> {
+  const db = requireDatabase();
+  const listing = await db.listing.findUnique({
+    where: { id: row.listingId },
+    select: { status: true, exchangeModes: true },
+  });
+  if (!listing || listing.status !== "active") {
+    throw new AppError(409, "LISTING_UNAVAILABLE", "This listing is archived, so the request can't be accepted");
+  }
+  if (!listing.exchangeModes.includes(row.mode)) {
+    throw new AppError(
+      409,
+      "LISTING_UNAVAILABLE",
+      `This listing is no longer offered as "${EXCHANGE_MODE_LABELS[row.mode].label}"`,
+    );
+  }
+  if (row.offeredListingId) {
+    const offered = await db.listing.findUnique({ where: { id: row.offeredListingId }, select: { status: true } });
+    if (!offered || offered.status !== "active") {
+      throw new AppError(409, "OFFERED_LISTING_UNAVAILABLE", "The item offered in return is no longer available");
+    }
+  }
+}
+
+// One function for every transition, driven by the EXCHANGE_ACTIONS table:
+//   404 not a participant -> 403 wrong person -> 409 wrong moment -> (accept) still available?
+//   -> ONE transaction: the timeline event + the status change.
+// The UPDATE repeats the state we based our decision on (status, and for "confirm" both
+// confirmations). If the row changed in between (the other person clicked at the same
+// moment), nothing is written and we decide again from the fresh row: either it now works
+// (e.g. both confirmed -> completed) or the caller gets an honest 409.
+export async function performExchangeAction(
+  viewer: SignedInUser,
+  id: string,
+  action: ExchangeAction,
+  attempt = 1,
+): Promise<ExchangeRequestView> {
+  const db = requireDatabase();
+  if (!z.uuid().safeParse(id).success) throw exchangeNotFound();
+  const row = await db.exchangeRequest.findUnique({ where: { id }, include: exchangeDetailInclude });
+  const party = row ? partyOf(row, viewer) : null;
+  if (!row || !party) throw exchangeNotFound();
+
+  const block = actionBlock(row, party, action);
+  if (block === "not_allowed_for_party") {
+    throw new AppError(403, "FORBIDDEN", FORBIDDEN_MESSAGES[action] ?? "You can't do that on this exchange");
+  }
+  if (block === "already_confirmed") {
+    throw new AppError(409, "ALREADY_CONFIRMED", "You've already confirmed; waiting for the other person", {
+      status: row.status,
+    });
+  }
+  if (block === "wrong_status") {
+    const hint = action === "cancel" && row.status === "pending" && party === "requester" ? " Withdraw it instead." : "";
+    throw new AppError(
+      409,
+      "INVALID_TRANSITION",
+      `This request is ${EXCHANGE_STATUS_LABELS[row.status]}, so it can't be ${EXCHANGE_ACTION_VERBS[action]}.${hint}`,
+      { status: row.status },
+    );
+  }
+  if (action === "accept") await checkStillAvailable(row);
+
+  const now = new Date();
+  const rule = EXCHANGE_ACTIONS[action];
+  let toStatus = rule.to;
+  let eventType = rule.event;
+  const data: Prisma.ExchangeRequestUpdateInput = {};
+  const where: Prisma.ExchangeRequestWhereUniqueInput = { id: row.id, status: rule.from };
+
+  if (action === "confirm") {
+    // Each side's confirmation is its own column; the WHERE pins both as we saw them.
+    where.requesterConfirmedAt = row.requesterConfirmedAt;
+    where.ownerConfirmedAt = row.ownerConfirmedAt;
+    data[party === "requester" ? "requesterConfirmedAt" : "ownerConfirmedAt"] = now;
+    if (confirmOutcome(row, party) === "waiting") {
+      toStatus = "in_progress";
+      eventType = "confirmed";
+    }
+  }
+  data.status = toStatus;
+  if (toStatus === "accepted") data.acceptedAt = now;
+  if (toStatus === "completed" || toStatus === "rejected" || toStatus === "cancelled") data.endedAt = now;
+
+  try {
+    // Array form = one database transaction: the event is only kept if the update succeeds.
+    const [, updated] = await db.$transaction([
+      db.exchangeEvent.create({
+        data: { exchangeId: row.id, actorId: viewer.userId, type: eventType, fromStatus: row.status, toStatus },
+      }),
+      db.exchangeRequest.update({ where, data, include: exchangeDetailInclude }),
+    ]);
+    return toExchangeView(updated, party);
+  } catch (err) {
+    if (isRecordNotFound(err) && attempt < 3) return performExchangeAction(viewer, id, action, attempt + 1);
+    if (isRecordNotFound(err)) {
+      throw new AppError(409, "INVALID_TRANSITION", "This request just changed. Reload it and try again.");
+    }
+    throw err;
+  }
+}
+
+// Archiving a listing cancels its PENDING requests (inside the archive's transaction);
+// accepted and in-progress exchanges carry on. Returns how many were cancelled.
+export async function cancelPendingRequestsForListing(
+  tx: Prisma.TransactionClient,
+  listingId: string,
+  actorId: string,
+  now: Date,
+): Promise<number> {
+  // updateManyAndReturn tells us exactly which rows changed, so each gets its event even if
+  // one was accepted a moment earlier (that one simply isn't pending any more).
+  const cancelled = await tx.exchangeRequest.updateManyAndReturn({
+    where: { listingId, status: "pending" },
+    data: { status: "cancelled", endedAt: now },
+    select: { id: true },
+  });
+  if (cancelled.length > 0) {
+    await tx.exchangeEvent.createMany({
+      data: cancelled.map(({ id }) => ({
+        exchangeId: id,
+        actorId,
+        type: "listing_archived" as const,
+        fromStatus: "pending" as const,
+        toStatus: "cancelled" as const,
+      })),
+    });
+  }
+  return cancelled.length;
 }

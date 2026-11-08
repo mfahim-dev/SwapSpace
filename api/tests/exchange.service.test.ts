@@ -1,13 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SignedInUser } from "../src/lib/auth/types.js";
 import type { CreateExchangeRequestInput } from "../src/schemas/exchange.schema.js";
-import { createExchangeRequest, getExchangeRequest, listMyExchangeRequests } from "../src/services/exchange.service.js";
+import {
+  createExchangeRequest,
+  getExchangeRequest,
+  listMyExchangeRequests,
+  performExchangeAction,
+} from "../src/services/exchange.service.js";
 
 const { db } = vi.hoisted(() => ({
   db: {
     profile: { findUnique: vi.fn() },
     listing: { findUnique: vi.fn(), findFirst: vi.fn() },
-    exchangeRequest: { count: vi.fn(), findFirst: vi.fn(), create: vi.fn(), findUnique: vi.fn(), findMany: vi.fn() },
+    exchangeRequest: {
+      count: vi.fn(),
+      findFirst: vi.fn(),
+      create: vi.fn(),
+      findUnique: vi.fn(),
+      findMany: vi.fn(),
+      update: vi.fn(),
+    },
+    exchangeEvent: { create: vi.fn() },
     $transaction: vi.fn((queries: Promise<unknown>[]) => Promise.all(queries)),
   },
 }));
@@ -72,7 +85,20 @@ beforeEach(() => {
   db.exchangeRequest.create.mockReset().mockResolvedValue(exchangeRow());
   db.exchangeRequest.findUnique.mockReset().mockResolvedValue({ ...exchangeRow(), events: [] });
   db.exchangeRequest.findMany.mockReset().mockResolvedValue([exchangeRow()]);
+  // The update returns the row as it would be after the change.
+  db.exchangeRequest.update.mockReset().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+    ...exchangeRow(),
+    ...data,
+    events: [],
+  }));
+  db.exchangeEvent.create.mockReset().mockResolvedValue({});
 });
+
+// Makes the stored exchange look like this before the action.
+function stored(overrides: Record<string, unknown>) {
+  db.exchangeRequest.findUnique.mockResolvedValue({ ...exchangeRow(overrides), events: [] });
+}
+const raceLost = () => Object.assign(new Error("Record not found"), { code: "P2025" });
 
 describe("createExchangeRequest", () => {
   it("saves the request with its first timeline event; requester from the token, owner from the listing", async () => {
@@ -194,5 +220,184 @@ describe("listMyExchangeRequests", () => {
       OR: [{ requesterId: ali.userId }, { ownerId: ali.userId }],
     });
     expect(page).toMatchObject({ total: 0, items: [{ viewerRole: "requester" }] });
+  });
+});
+
+describe("performExchangeAction: the CLAUDE.md worked example", () => {
+  it("Ali (requester) can't accept: 403; Sara (owner) can: accepted, with an event, in one transaction", async () => {
+    await expect(performExchangeAction(ali, EXCHANGE_ID, "accept")).rejects.toMatchObject({ statusCode: 403, code: "FORBIDDEN" });
+    expect(db.$transaction).not.toHaveBeenCalled();
+
+    vi.useFakeTimers({ now: new Date("2026-11-09T09:00:00Z") });
+    const view = await performExchangeAction(sara, EXCHANGE_ID, "accept");
+    vi.useRealTimers();
+
+    expect(db.exchangeEvent.create).toHaveBeenCalledWith({
+      data: { exchangeId: EXCHANGE_ID, actorId: sara.userId, type: "accepted", fromStatus: "pending", toStatus: "accepted" },
+    });
+    expect(db.exchangeRequest.update).toHaveBeenCalledWith({
+      where: { id: EXCHANGE_ID, status: "pending" }, // only if still pending
+      data: { status: "accepted", acceptedAt: new Date("2026-11-09T09:00:00Z") },
+      include: expect.any(Object),
+    });
+    expect(db.$transaction).toHaveBeenCalledTimes(1);
+    expect(view).toMatchObject({ status: "accepted", viewerCan: { start: true, cancel: true, accept: false } });
+  });
+
+  it("Sara can't confirm completion before it's in progress: 409 with the current status", async () => {
+    stored({ status: "accepted", acceptedAt: new Date() });
+    await expect(performExchangeAction(sara, EXCHANGE_ID, "confirm")).rejects.toMatchObject({
+      statusCode: 409,
+      code: "INVALID_TRANSITION",
+      message: "This request is Accepted, so it can't be confirmed as completed.",
+      details: { status: "accepted" },
+    });
+  });
+});
+
+describe("performExchangeAction: who and when", () => {
+  it("returns 404 to non-participants and for malformed ids", async () => {
+    await expect(performExchangeAction(bilal, EXCHANGE_ID, "accept")).rejects.toMatchObject({ statusCode: 404 });
+    await expect(performExchangeAction(admin, EXCHANGE_ID, "reject")).rejects.toMatchObject({ statusCode: 404 });
+    await expect(performExchangeAction(ali, "nope", "withdraw")).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  it("lets only the requester withdraw, and only while pending", async () => {
+    await expect(performExchangeAction(sara, EXCHANGE_ID, "withdraw")).rejects.toMatchObject({ statusCode: 403 });
+
+    const view = await performExchangeAction(ali, EXCHANGE_ID, "withdraw");
+    expect(db.exchangeEvent.create.mock.calls[0]![0].data).toMatchObject({ type: "withdrawn", toStatus: "cancelled" });
+    expect(db.exchangeRequest.update.mock.calls[0]![0].data).toMatchObject({ status: "cancelled", endedAt: expect.any(Date) });
+    expect(view.viewerCan).toEqual({ accept: false, reject: false, withdraw: false, cancel: false, start: false, confirm: false });
+  });
+
+  it("points a requester who tries to cancel a pending request to withdraw", async () => {
+    await expect(performExchangeAction(ali, EXCHANGE_ID, "cancel")).rejects.toMatchObject({
+      statusCode: 409,
+      message: expect.stringContaining("Withdraw it instead"),
+    });
+  });
+
+  it("rejecting ends it; nothing more is possible afterwards", async () => {
+    await performExchangeAction(sara, EXCHANGE_ID, "reject");
+    expect(db.exchangeRequest.update.mock.calls[0]![0].data).toMatchObject({ status: "rejected", endedAt: expect.any(Date) });
+
+    stored({ status: "rejected", endedAt: new Date() });
+    await expect(performExchangeAction(sara, EXCHANGE_ID, "accept")).rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  it("either side can start or cancel an accepted exchange, but not cancel once in progress", async () => {
+    stored({ status: "accepted", acceptedAt: new Date() });
+    await performExchangeAction(ali, EXCHANGE_ID, "start");
+    expect(db.exchangeRequest.update.mock.calls[0]![0]).toMatchObject({
+      where: { id: EXCHANGE_ID, status: "accepted" },
+      data: { status: "in_progress" },
+    });
+    await performExchangeAction(sara, EXCHANGE_ID, "cancel");
+    expect(db.exchangeEvent.create.mock.calls[1]![0].data).toMatchObject({ type: "cancelled", actorId: sara.userId });
+
+    stored({ status: "in_progress", acceptedAt: new Date() });
+    await expect(performExchangeAction(ali, EXCHANGE_ID, "cancel")).rejects.toMatchObject({ statusCode: 409 });
+  });
+});
+
+describe("performExchangeAction: accept re-checks the listing", () => {
+  it("409 when the listing was archived or no longer offers the mode", async () => {
+    db.listing.findUnique.mockResolvedValueOnce(listing({ status: "archived" }));
+    await expect(performExchangeAction(sara, EXCHANGE_ID, "accept")).rejects.toMatchObject({ code: "LISTING_UNAVAILABLE" });
+
+    db.listing.findUnique.mockResolvedValueOnce(listing({ exchangeModes: ["swap"] })); // lend removed
+    await expect(performExchangeAction(sara, EXCHANGE_ID, "accept")).rejects.toMatchObject({
+      statusCode: 409,
+      message: 'This listing is no longer offered as "Lend"',
+    });
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("409 when a swap's offered item is no longer available", async () => {
+    stored({ mode: "swap", returnDueOn: null, offeredListingId: ALIS_LISTING_ID });
+    db.listing.findUnique
+      .mockResolvedValueOnce(listing()) // Sara's listing: fine
+      .mockResolvedValueOnce({ status: "archived" }); // Ali's calculator: archived meanwhile
+
+    await expect(performExchangeAction(sara, EXCHANGE_ID, "accept")).rejects.toMatchObject({ code: "OFFERED_LISTING_UNAVAILABLE" });
+  });
+});
+
+describe("performExchangeAction: confirming completion", () => {
+  const started = { status: "in_progress", acceptedAt: new Date("2026-11-09T09:00:00Z") };
+
+  it("the first confirmation keeps it in progress; the WHERE pins both confirmations as seen", async () => {
+    stored(started);
+
+    const view = await performExchangeAction(sara, EXCHANGE_ID, "confirm");
+
+    expect(db.exchangeEvent.create.mock.calls[0]![0].data).toMatchObject({ type: "confirmed", fromStatus: "in_progress", toStatus: "in_progress" });
+    expect(db.exchangeRequest.update.mock.calls[0]![0]).toMatchObject({
+      where: { id: EXCHANGE_ID, status: "in_progress", requesterConfirmedAt: null, ownerConfirmedAt: null },
+      data: { status: "in_progress", ownerConfirmedAt: expect.any(Date) },
+    });
+    expect(view.viewerCan.confirm).toBe(false); // already confirmed
+  });
+
+  it("the second confirmation completes it", async () => {
+    const saraConfirmed = new Date("2026-11-10T09:00:00Z");
+    stored({ ...started, ownerConfirmedAt: saraConfirmed });
+
+    const view = await performExchangeAction(ali, EXCHANGE_ID, "confirm");
+
+    expect(db.exchangeEvent.create.mock.calls[0]![0].data).toMatchObject({ type: "completed", toStatus: "completed" });
+    expect(db.exchangeRequest.update.mock.calls[0]![0].where).toMatchObject({ ownerConfirmedAt: saraConfirmed, requesterConfirmedAt: null });
+    expect(view).toMatchObject({ status: "completed", endedAt: expect.any(String) });
+  });
+
+  it("a give-away completes on the receiver's confirmation alone", async () => {
+    stored({ ...started, mode: "give_away", returnDueOn: null });
+    await performExchangeAction(ali, EXCHANGE_ID, "confirm");
+    expect(db.exchangeRequest.update.mock.calls[0]![0].data).toMatchObject({ status: "completed" });
+  });
+
+  it("confirming twice is 409 ALREADY_CONFIRMED", async () => {
+    stored({ ...started, ownerConfirmedAt: new Date() });
+    await expect(performExchangeAction(sara, EXCHANGE_ID, "confirm")).rejects.toMatchObject({ statusCode: 409, code: "ALREADY_CONFIRMED" });
+  });
+
+  it("both confirming at the same moment still completes (the loser decides again from the fresh row)", async () => {
+    // Sara saw "nobody confirmed yet", but Ali's confirmation landed first, so her UPDATE
+    // matched no row. Re-reading shows Ali's confirmation -> her click completes it.
+    db.exchangeRequest.findUnique
+      .mockResolvedValueOnce({ ...exchangeRow(started), events: [] })
+      .mockResolvedValueOnce({ ...exchangeRow({ ...started, requesterConfirmedAt: new Date() }), events: [] });
+    db.exchangeRequest.update.mockRejectedValueOnce(raceLost());
+
+    const view = await performExchangeAction(sara, EXCHANGE_ID, "confirm");
+
+    expect(view.status).toBe("completed");
+    expect(db.exchangeRequest.update).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("performExchangeAction: other races", () => {
+  it("accept vs withdraw at the same moment: the loser gets an honest 409", async () => {
+    db.exchangeRequest.findUnique
+      .mockResolvedValueOnce({ ...exchangeRow(), events: [] })
+      .mockResolvedValueOnce({ ...exchangeRow({ status: "cancelled", endedAt: new Date() }), events: [] });
+    db.exchangeRequest.update.mockRejectedValueOnce(raceLost());
+
+    await expect(performExchangeAction(sara, EXCHANGE_ID, "accept")).rejects.toMatchObject({
+      statusCode: 409,
+      message: "This request is Cancelled, so it can't be accepted.",
+    });
+  });
+
+  it("gives up after three lost races instead of looping", async () => {
+    db.exchangeRequest.update.mockRejectedValue(raceLost());
+    await expect(performExchangeAction(sara, EXCHANGE_ID, "accept")).rejects.toMatchObject({ statusCode: 409 });
+    expect(db.exchangeRequest.update).toHaveBeenCalledTimes(3);
+  });
+
+  it("doesn't hide unexpected database errors as 409", async () => {
+    db.exchangeRequest.update.mockRejectedValueOnce(new Error("connection lost"));
+    await expect(performExchangeAction(sara, EXCHANGE_ID, "accept")).rejects.toThrow("connection lost");
   });
 });
