@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: SwapSpace API
-  version: 0.8.0
+  version: 0.9.0
   description: |
     Campus exchange of resources and skills. JSON only.
     Protected endpoints need `Authorization: Bearer <Supabase access token>`.
@@ -227,6 +227,19 @@ components:
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
+    ListingPage:
+      type: object
+      description: A page of listings. Every paginated list in the API has this shape.
+      required: [items, page, limit, total, totalPages]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Listing" }
+        page: { type: integer, minimum: 1, example: 1 }
+        limit: { type: integer, minimum: 1, maximum: 50, example: 20 }
+        total: { type: integer, minimum: 0, description: Matching rows across all pages., example: 26 }
+        totalPages: { type: integer, minimum: 1, example: 2 }
+
     UpdateListing:
       type: object
       description: |
@@ -297,6 +310,16 @@ components:
         database: { type: string, enum: [connected, unreachable, not_configured] }
         uptimeSeconds: { type: integer }
         timestamp: { type: string, format: date-time }
+
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
 
   responses:
     ListingNotFound:
@@ -578,3 +601,30 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+
+  /api/v1/me/listings:
+    get:
+      summary: My listings
+      description: |
+        The caller's own listings, newest first (ties broken by id, so paging is stable).
+        Without `status`, both active and archived are returned. Unknown query parameters are ignored.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/ListingStatus" }
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: One page of the caller's listings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ListingPage" }
+        "400":
+          description: "Invalid `page`, `limit` or `status`, e.g. `limit=51` → \"limit can be at most 50\"."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/EmailDomainNotAllowed" }
