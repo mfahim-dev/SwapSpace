@@ -158,6 +158,8 @@ await prisma.listing.findMany({ where: { ownerId: userId } });
 
 ## 5. The database
 
+**How students will connect (M4):** see [`exchange-flow.md`](exchange-flow.md): request first, meeting at a campus spot planned in the app, WhatsApp/Instagram shared only after acceptance with a mutual reveal.
+
 **Status (M3 in progress):** `profiles` (id = Supabase user id, private email, display name, bio, `role`, `account_status`) and `categories` (subject areas such as Databases or Physics, shared by offers and needs), both with Row Level Security on. and `listings` (offers: physical items, digital notes, skills). `needs` is next.
 
 ### Two connection strings

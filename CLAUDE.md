@@ -22,6 +22,7 @@ Coursework project for **HCI** and **App Development**. **Solo developer** (M.Fa
   - M3d: API `GET /api/v1/me/listings` (status filter, pagination via shared `schemas/pagination.ts`: `{ items, page, limit, total, totalPages }`, max limit 50, ordered `createdAt desc, id desc`). Web: `/listings/new`, `/listings/:id`, `/listings/:id/edit`, `/me/listings` (tab + page in the URL); `ListingForm` builds type cards, allowed modes, condition and rights checkbox from `GET /listing-options` (no rules hard-coded); categories/options cached once per visit (`loadListingMeta`); availability is an accessible `AvailabilityGrid` (days = rows, parts = columns; day/part headers fill a row/column; read-only grid + screen-reader sentence on the detail page); category picker is our own `SelectMenu` (WAI-ARIA select-only combobox, shows each category's description; use it instead of native `<select>` for consistency); archive uses a native `<dialog>` confirm; header shows My listings (>=768px) + Post a listing (labels >=1024px). New token `--color-danger-solid`. **Visual check at 390/768/1366/1920 still to do by hand:** headless Brave screenshots were blocked by the command sandbox in this session.
 - **DECIDED (2026-11-08): Vertical slices from M3d on.** M1–M3b built API first; from now on each area's web screen is built right after its API (and before the next area), so every milestone ends usable in the browser, matching the Definition of done (UI -> API -> DB).
 - **DECIDED (2026-11-08): Past Papers deferred to a future version (v2), after the v1 release (M8).** Do **not** build it in v1 unless the user says so. Reason: v1 time goes to the graded core (exchange flow, matching, moderation); past papers add a separate upload/storage/moderation system with copyright and privacy risks. The full spec stays in `docs/past-papers.md` (decisions D1–D13, data model, lifecycle, API, upload pipeline, screens, tests, slices PPa–PPh) and is cited as designed future work in the report. During HCI interviews, ask 1–2 questions about how students find past papers, to validate demand. Key points of the design: separate section (not a listing type); signed-in campus users only; uploads `pending_review` until a moderator approves; question papers + labelled unofficial student solutions only (no assignments, no official keys, no named answer sheets); uploader hidden from other students; files via the API into a private Supabase Storage bucket, downloads via 60 s signed URLs; PDF or photos combined to PDF, metadata stripped. Open items for the user (official course list CSV, exam names, earliest year, pilot moderators) are listed in the spec; **don't invent course codes**.
+- **DECIDED (2026-11-08): How students connect (M4).** Full spec in `docs/exchange-flow.md`. Exchange request first (nothing visible before acceptance); meeting planned in-app (admin-managed campus spot + date/time); contacts shared **after acceptance, by choice, mutual reveal**: WhatsApp (PK mobile -> E.164, `wa.me` button) or Instagram handle; consent per exchange; contacts hidden when the exchange ends. Skill sessions: in person or "online, arranged between you" (**no Zoom/Teams links**). **Never use native date/time inputs**: build our own accessible `DateTimePicker` in M4 (like `SelectMenu`). Open items (uni email as 3rd option, campus spots list, visibility window) are in the spec.
 - **DECIDED (2026-11-07): Campus-only sign-up.** Only `@cuiatd.edu.pk` emails (COMSATS Abbottabad) may use the API; enforced in `requireAuth` via `ALLOWED_EMAIL_DOMAINS` (exact domain match, default `cuiatd.edu.pk`), others get 403. Supabase "Confirm email" must stay ON.
 - **DECIDED (2026-11-08): Polished website first, Figma later.** No Figma designs yet; the website is built with a full design system (`web/src/styles/tokens.css`, WCAG AA-checked). Figma screens will be made from the built site when the HCI course needs them; describe this honestly in the HCI report (code prototype first). Usability tests can run on the live site.
 - **UI rules:** sleek modern look in **both light and dark themes** (tokens in `web/src/styles/tokens.css`, WCAG AA checked in both); verify every screen at ~390 / 768 / 1366 / 1920px. Emails are stored lowercase (API) but shown with COMSATS registration numbers uppercased (`web/src/lib/displayEmail.ts`).
@@ -192,6 +193,9 @@ Status codes: 200 read/update, 201 created, 204 no body, 400 malformed, 401 unau
 | `POST /api/v1/exchange-requests/:id/reject` | reject | recipient |
 | `POST /api/v1/exchange-requests/:id/withdraw` | withdraw pending | proposer |
 | `POST /api/v1/exchange-requests/:id/status` | advance valid status | participant |
+| `PATCH /api/v1/exchange-requests/:id/meeting` | campus spot + time + format | participant |
+| `PUT /api/v1/exchange-requests/:id/contact` | share my WhatsApp/Instagram (mutual reveal) | participant, after accept |
+| `GET /api/v1/campus-spots` | meeting places | signed in |
 | `POST /api/v1/reports` | report listing/user | signed in |
 | `GET/PATCH /api/v1/admin/reports[/:id]` | moderation queue | moderator/admin |
 
@@ -206,7 +210,8 @@ v2 past-paper routes (`/courses`, `/past-papers`, `/admin/past-papers`...) are s
 - Uploads: limit size and MIME types, do not trust extensions.
 - Email, phone, exact contact details **private by default**.
 - Reporter identity is never exposed publicly. Moderator actions write an audit entry.
-- No public live location tracking. Show safe campus handover guidance instead.
+- No public live location tracking. Show safe campus handover guidance instead (meetings at admin-managed campus spots).
+- Contact details (WhatsApp/Instagram) only after acceptance, by choice, mutual reveal, per exchange, hidden after it ends (`docs/exchange-flow.md`).
 - Ratings and verification are signals, not safety guarantees. Say so in the UI.
 - Digital materials: only things the user has the right to share (no pirated textbooks).
 - (v2) Past papers: campus-only (all endpoints signed in), pre-moderated, uploader hidden from other students, no instructor names, files checked by magic bytes, re-saved with metadata (EXIF/GPS, PDF author) stripped, stored privately, downloaded via short-lived signed URLs. Upload limit 10 per user per 24 h. `SUPABASE_SERVICE_ROLE_KEY` stays in `api/.env` only.
@@ -231,7 +236,7 @@ Out of scope: payments, AI matching, group barter, emergency support, AI-generat
 | M1 | Skeleton: repo, chosen client(s), Express `/health`, DB connection | everything starts, `/health` returns OK | ✅ Done (PRs #1, #3) |
 | M2 | Auth, profile, roles | protected route rejects anonymous access | ✅ Done 2026-11-08 (PRs #4–#9) |
 | M3 | Listings and needs, search/filter | CRUD works on chosen client(s) with validation | 🚧 In progress |
-| M4 | Exchange workflow | valid transitions work, invalid return 409 | Planned |
+| M4 | Exchange workflow (spec: `docs/exchange-flow.md`) | valid transitions work, invalid return 409; contacts only revealed mutually after acceptance | Planned |
 | M5 | Matching with reason strings | suggestions tested, explainable, paginated | Planned |
 | M6 | Reports and moderation | normal users cannot do admin actions | Planned |
 | M7 | HCI refinement | issues prioritised, key flows retested | Planned |
