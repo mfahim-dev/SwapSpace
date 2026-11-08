@@ -5,6 +5,7 @@ import { SetupNotice } from './components/SetupNotice'
 import { AppLayout } from './layout/AppLayout'
 import { AuthConfirmedPage } from './pages/AuthConfirmedPage'
 import { CheckEmailPage } from './pages/CheckEmailPage'
+import { BrowsePage } from './pages/listings/BrowsePage'
 import { CreateListingPage } from './pages/listings/CreateListingPage'
 import { EditListingPage } from './pages/listings/EditListingPage'
 import { ListingDetailPage } from './pages/listings/ListingDetailPage'
@@ -30,6 +31,7 @@ export function AppRoutes() {
           <Route path="signup/check-email" element={<CheckEmailPage />} />
           <Route path="auth/confirmed" element={<AuthConfirmedPage />} />
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="listings" element={<BrowsePage />} />
           <Route path="listings/new" element={<CreateListingPage />} />
           <Route path="listings/:id" element={<ListingDetailPage />} />
           <Route path="listings/:id/edit" element={<EditListingPage />} />

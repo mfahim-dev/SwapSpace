@@ -237,6 +237,15 @@ code {
 @media (min-width: 48rem) {
   .site-nav .nav-from-tablet { display: inline-flex; }
 }
+/* Header safety net (M3f): the logo shows without its name on narrow phones, buttons
+   never shrink, and the profile chip's name is the one thing allowed to shrink (with an
+   ellipsis), so a long display name can never push the header wider than the screen. */
+.site-header__inner > .brand { flex: none; }
+.brand__name { display: none; }
+@media (min-width: 36rem) { .brand__name { display: inline; } }
+.site-nav { min-width: 0; }
+.site-nav > * { flex: none; }
+.site-nav > .user-chip { flex: 0 1 auto; min-width: 0; }
 
 .avatar {
   display: inline-grid;
@@ -1448,3 +1457,51 @@ code {
 .availability-grid--readonly th[scope='row'] { width: 2.5rem; text-align: left; }
 .availability-grid--readonly .slot__box { height: 1.75rem; }
 @media (prefers-reduced-motion: reduce) { .slot__box { transition: none; } }
+
+/* =====================================================================
+   Browse (M3f)
+   ===================================================================== */
+@media (min-width: 64rem) { .quick-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+.search-box { position: relative; display: flex; gap: var(--space-2); margin-bottom: var(--space-6); }
+.search-box__icon { position: absolute; left: var(--space-4); top: 50%; transform: translateY(-50%); color: var(--color-text-muted); pointer-events: none; }
+.search-box__input { flex: 1; min-width: 0; padding-left: 2.85rem; min-height: 3.25rem; }
+.search-box .button { min-height: 3.25rem; flex: none; }
+
+.browse-layout { display: grid; gap: var(--space-6); align-items: start; }
+@media (min-width: 64rem) {
+  .browse-layout { grid-template-columns: 17.5rem minmax(0, 1fr); }
+  .browse-layout__filters { position: sticky; top: calc(var(--header-height) + var(--space-4)); max-height: calc(100vh - var(--header-height) - var(--space-8)); overflow-y: auto; }
+}
+.browse-filters-toggle { width: 100%; }
+@media (min-width: 64rem) { .browse-filters-toggle { display: none; } }
+.browse-filters { display: grid; gap: var(--space-5); padding: var(--space-5); }
+/* Below the desktop breakpoint the panel is a disclosure opened by the toggle button. */
+@media (max-width: 63.99rem) {
+  .browse-filters:not(.is-open) { display: none; }
+  .browse-filters { margin-top: var(--space-3); }
+}
+.browse-filters__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.browse-filters__title { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--text-lg); }
+.browse-filters__when { border-top: 1px solid var(--color-border); padding-top: var(--space-4); }
+.browse-filters__when > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+  font-weight: 600;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  list-style: none;
+}
+.browse-filters__when > summary::-webkit-details-marker { display: none; }
+.browse-filters__when > summary::after { content: '+'; margin-left: auto; font-size: 1.25rem; color: var(--color-text-muted); }
+.browse-filters__when[open] > summary::after { content: '−'; }
+.browse-filters__when[open] > summary { margin-bottom: var(--space-3); }
+
+.results-bar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-4); }
+.results-bar .results-count { margin: 0; }
+.listing-grid--browse { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 48rem) { .listing-grid--browse { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.listing-grid.is-stale { opacity: 0.55; transition: opacity 150ms ease; }
+@media (prefers-reduced-motion: reduce) { .listing-grid.is-stale { transition: none; } }

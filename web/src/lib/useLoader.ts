@@ -34,9 +34,12 @@ export function useLoader<T>(key: string, load: () => Promise<T>) {
   }, [request])
 
   const state: LoadState<T> = result?.request === request ? result.state : { status: 'loading' }
+  // While a NEW request loads, the last successful data (e.g. the previous search results),
+  // so a screen can keep showing it dimmed instead of flashing an empty spinner.
+  const previousData = state.status === 'loading' && result?.state.status === 'ready' ? result.state.data : undefined
   const reload = useCallback(() => setAttempt((n) => n + 1), [])
   // Replace the data after a successful action (e.g. archive returns the updated listing).
   const setData = useCallback((data: T) => setResult({ request, state: { status: 'ready', data } }), [request])
 
-  return { state, reload, setData }
+  return { state, previousData, reload, setData }
 }

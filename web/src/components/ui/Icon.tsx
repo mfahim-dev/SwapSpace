@@ -108,6 +108,13 @@ const paths = {
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4.5 4.5" />
+    </>
+  ),
+  filter: <path d="M4 6h16M7 12h10M10 18h4" />,
   archive: (
     <>
       <rect x="3.5" y="4" width="17" height="4.5" rx="1" />

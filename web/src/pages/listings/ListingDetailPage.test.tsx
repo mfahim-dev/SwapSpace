@@ -108,6 +108,18 @@ describe('ListingDetailPage', () => {
     expect(await screen.findByRole('heading', { name: 'Listing not found' })).toBeInTheDocument()
   })
 
+  it('offers "Back to results" (with the filters) when opened from browse', async () => {
+    getListingMock.mockResolvedValue(makeListing({ viewerCan: { edit: false, archive: false } }))
+    renderWithAuth(<ListingDetailPage />, {
+      path: '/listings/:id',
+      route: { pathname: '/listings/3f9a1c7e-5b2d-4e8f-9a6c-0d1e2f3a4b5c', state: { from: '/listings?q=sql&type=skill' } },
+      session: SIGNED_IN,
+      account: { status: 'ready', profile: SARA_WITH_NAME },
+    })
+
+    expect(await screen.findByRole('link', { name: 'Back to results' })).toHaveAttribute('href', '/listings?q=sql&type=skill')
+  })
+
   it('offers a retry for other errors', async () => {
     renderDetail(new ApiError(0, 'NETWORK_ERROR', "Can't reach the SwapSpace server."))
 
