@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: SwapSpace API
-  version: 0.12.0
+  version: 0.13.0
   description: |
     Campus exchange of resources and skills. JSON only.
     Protected endpoints need `Authorization: Bearer <Supabase access token>`.
@@ -410,6 +410,101 @@ components:
       required: [items, page, limit, total, totalPages]
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/Need" } }
+        page: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+        totalPages: { type: integer }
+
+    ExchangeStatus:
+      type: string
+      enum: [pending, accepted, in_progress, completed, rejected, cancelled]
+      description: "Terminal: completed, rejected, cancelled. Transitions are enforced by the API (docs/exchange-flow.md §8)."
+
+    ExchangeEventType:
+      type: string
+      enum: [requested, accepted, rejected, withdrawn, cancelled, started, confirmed, completed, listing_archived]
+
+    PersonSummary:
+      type: object
+      required: [id, displayName]
+      properties: { id: { type: string, format: uuid }, displayName: { type: [string, "null"] } }
+
+    ListingSummary:
+      type: object
+      required: [id, title, type, status]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        type: { $ref: "#/components/schemas/ListingType" }
+        status: { $ref: "#/components/schemas/ListingStatus" }
+
+    CreateExchangeRequest:
+      type: object
+      additionalProperties: false
+      required: [listingId, mode, note]
+      description: |
+        `mode` must be one of the listing's modes. `swap` requires `offeredListingId` (one of the caller's own
+        active items/notes); `skill_exchange` allows it; other modes reject it. `lend` requires `returnDueOn`
+        (campus date, tomorrow to 120 days ahead); other modes reject it. Requester/owner/status can't be sent.
+      properties:
+        listingId: { type: string, format: uuid }
+        mode: { $ref: "#/components/schemas/ExchangeMode" }
+        note: { type: string, minLength: 10, maxLength: 500 }
+        offeredListingId: { type: string, format: uuid }
+        returnDueOn: { type: string, format: date, example: "2026-12-01" }
+
+    ExchangeRequest:
+      type: object
+      required: [id, status, mode, note, listing, offeredListing, returnDueOn, requester, owner, viewerRole, confirmations, acceptedAt, endedAt, viewerCan, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: "#/components/schemas/ExchangeStatus" }
+        mode: { $ref: "#/components/schemas/ExchangeMode" }
+        note: { type: string }
+        listing: { $ref: "#/components/schemas/ListingSummary" }
+        offeredListing: { oneOf: [{ $ref: "#/components/schemas/ListingSummary" }, { type: "null" }] }
+        returnDueOn: { type: [string, "null"], format: date }
+        requester: { $ref: "#/components/schemas/PersonSummary" }
+        owner: { $ref: "#/components/schemas/PersonSummary" }
+        viewerRole: { type: string, enum: [requester, owner] }
+        confirmations:
+          type: object
+          required: [requester, owner]
+          properties: { requester: { type: [string, "null"], format: date-time }, owner: { type: [string, "null"], format: date-time } }
+        acceptedAt: { type: [string, "null"], format: date-time }
+        endedAt: { type: [string, "null"], format: date-time, description: When it became completed/rejected/cancelled. }
+        viewerCan:
+          type: object
+          description: The actions the caller may take right now; clients show exactly these.
+          required: [accept, reject, withdraw, cancel, start, confirm]
+          properties:
+            accept: { type: boolean }
+            reject: { type: boolean }
+            withdraw: { type: boolean }
+            cancel: { type: boolean }
+            start: { type: boolean }
+            confirm: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        events:
+          type: array
+          description: Timeline, oldest first. Only on `GET /exchange-requests/{id}`.
+          items:
+            type: object
+            required: [id, type, fromStatus, toStatus, actor, createdAt]
+            properties:
+              id: { type: string, format: uuid }
+              type: { $ref: "#/components/schemas/ExchangeEventType" }
+              fromStatus: { oneOf: [{ $ref: "#/components/schemas/ExchangeStatus" }, { type: "null" }] }
+              toStatus: { $ref: "#/components/schemas/ExchangeStatus" }
+              actor: { $ref: "#/components/schemas/PersonSummary" }
+              createdAt: { type: string, format: date-time }
+
+    ExchangeRequestPage:
+      type: object
+      required: [items, page, limit, total, totalPages]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ExchangeRequest" } }
         page: { type: integer }
         limit: { type: integer }
         total: { type: integer }
@@ -868,3 +963,49 @@ paths:
         "200": { description: A page of my needs., content: { application/json: { schema: { $ref: "#/components/schemas/NeedPage" } } } }
         "400": { description: Invalid status or paging., content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
         "401": { $ref: "#/components/responses/Unauthenticated" }
+
+  /api/v1/exchange-requests:
+    get:
+      summary: My exchange requests
+      description: Requests I sent (`role=sent`), received (`role=received`) or both (no role). Most recently changed first. `status` is a comma list or repeated.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: role, in: query, schema: { type: string, enum: [sent, received] } }
+        - { name: status, in: query, schema: { type: string }, example: "pending,accepted" }
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200": { description: A page of exchange requests (without events)., content: { application/json: { schema: { $ref: "#/components/schemas/ExchangeRequestPage" } } } }
+        "400": { description: Unknown role/status or invalid paging., content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/EmailDomainNotAllowed" }
+    post:
+      summary: Request an exchange on a listing
+      description: |
+        The caller is the requester; the owner comes from the listing. Starts `pending` with a `requested` event.
+        Rules: docs/exchange-flow.md §8.
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CreateExchangeRequest" } } } }
+      responses:
+        "201": { description: "Created; `Location: /api/v1/exchange-requests/{id}`.", content: { application/json: { schema: { $ref: "#/components/schemas/ExchangeRequest" } } } }
+        "400": { description: Invalid fields, a mode the listing doesn't offer, or an offered listing that isn't the caller's active item., content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/EmailDomainNotAllowed" }
+        "404": { $ref: "#/components/responses/ListingNotFound" }
+        "409":
+          description: |
+            `OWN_LISTING`, `PROFILE_INCOMPLETE`, `TOO_MANY_PENDING` (20 pending sent),
+            `REQUEST_ALREADY_OPEN` (`details.exchangeRequestId` = the open one, or null after a race).
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /api/v1/exchange-requests/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: One exchange request with its timeline
+      description: Only the requester and the owner; everyone else (including staff, until M6) gets 404.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: The exchange with `events` and `viewerCan`., content: { application/json: { schema: { $ref: "#/components/schemas/ExchangeRequest" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: "`NOT_FOUND`", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

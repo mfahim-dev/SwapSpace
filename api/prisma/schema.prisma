@@ -25,18 +25,21 @@ enum AccountStatus {
 // this table stores everything SwapSpace itself needs to know.
 model Profile {
   // Same UUID as the Supabase Auth user (the token's "sub" claim), so no extra lookup table.
-  id            String        @id @db.Uuid
+  id               String            @id @db.Uuid
   // Private: only ever returned to the owner (GET /me), never on public listings.
-  email         String        @unique
+  email            String            @unique
   // Null until the user picks one, so we never guess a public name from their email.
-  displayName   String?       @map("display_name") @db.VarChar(50)
-  bio           String?       @db.VarChar(300)
-  role          Role          @default(member)
-  accountStatus AccountStatus @default(active) @map("account_status")
-  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz
-  listings      Listing[]
-  needs         Need[]
+  displayName      String?           @map("display_name") @db.VarChar(50)
+  bio              String?           @db.VarChar(300)
+  role             Role              @default(member)
+  accountStatus    AccountStatus     @default(active) @map("account_status")
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+  listings         Listing[]
+  needs            Need[]
+  sentRequests     ExchangeRequest[] @relation("ExchangeRequester")
+  receivedRequests ExchangeRequest[] @relation("ExchangeOwner")
+  exchangeEvents   ExchangeEvent[]
 
   @@map("profiles")
 }
@@ -125,24 +128,26 @@ enum ListingStatus {
 }
 
 model Listing {
-  id               String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   // Always the signed-in user from the token, never from the request body.
-  ownerId          String         @map("owner_id") @db.Uuid
-  owner            Profile        @relation(fields: [ownerId], references: [id], onDelete: Restrict)
-  categoryId       String         @map("category_id") @db.Uuid
-  category         Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  ownerId          String            @map("owner_id") @db.Uuid
+  owner            Profile           @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  categoryId       String            @map("category_id") @db.Uuid
+  category         Category          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   type             ListingType
-  title            String         @db.VarChar(80)
-  description      String         @db.VarChar(2000)
-  exchangeModes    ExchangeMode[] @map("exchange_modes")
+  title            String            @db.VarChar(80)
+  description      String            @db.VarChar(2000)
+  exchangeModes    ExchangeMode[]    @map("exchange_modes")
   condition        ItemCondition?
-  availability     Availability[] @default([])
+  availability     Availability[]    @default([])
   // When the owner confirmed they have the right to share (digital resources only).
-  rightsDeclaredAt DateTime?      @map("rights_declared_at") @db.Timestamptz
-  status           ListingStatus  @default(active)
-  archivedAt       DateTime?      @map("archived_at") @db.Timestamptz
-  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+  rightsDeclaredAt DateTime?         @map("rights_declared_at") @db.Timestamptz
+  status           ListingStatus     @default(active)
+  archivedAt       DateTime?         @map("archived_at") @db.Timestamptz
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+  exchangeRequests ExchangeRequest[] @relation("RequestedListing")
+  offeredIn        ExchangeRequest[] @relation("OfferedListing")
 
   @@index([ownerId]) // "my listings"
   @@index([categoryId]) // filter by category
@@ -181,4 +186,80 @@ model Need {
   @@index([categoryId]) // filter by category
   @@index([status, createdAt]) // browse: newest open first
   @@map("needs")
+}
+
+// ---------------------------------------------------------------------------------------
+// Exchanges (M4, spec: docs/exchange-flow.md). The state machine lives in
+// services/exchangeRules.ts; CHECK constraints in the migration mirror it.
+
+enum ExchangeStatus {
+  pending // waiting for the owner
+  accepted // agreed; meeting and contacts get planned
+  in_progress // item handed over / session happened, waiting for confirmations
+  completed // both confirmed (give-away: the receiver) - terminal
+  rejected // owner said no - terminal
+  cancelled // requester withdrew while pending, or either side cancelled after accepting - terminal
+}
+
+// One student (requester) asks for another student's listing (owner).
+model ExchangeRequest {
+  id                   String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  listingId            String          @map("listing_id") @db.Uuid
+  listing              Listing         @relation("RequestedListing", fields: [listingId], references: [id], onDelete: Restrict)
+  // From the token, never from the body.
+  requesterId          String          @map("requester_id") @db.Uuid
+  requester            Profile         @relation("ExchangeRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  // Copied from the listing when the request is made, so "received" lists need no join.
+  ownerId              String          @map("owner_id") @db.Uuid
+  owner                Profile         @relation("ExchangeOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  mode                 ExchangeMode
+  note                 String          @db.VarChar(500)
+  // swap (required) / skill_exchange (optional): one of the requester's own listings.
+  offeredListingId     String?         @map("offered_listing_id") @db.Uuid
+  offeredListing       Listing?        @relation("OfferedListing", fields: [offeredListingId], references: [id], onDelete: Restrict)
+  // lend only: the day the item comes back (a calendar date, campus time).
+  returnDueOn          DateTime?       @map("return_due_on") @db.Date
+  status               ExchangeStatus  @default(pending)
+  acceptedAt           DateTime?       @map("accepted_at") @db.Timestamptz
+  requesterConfirmedAt DateTime?       @map("requester_confirmed_at") @db.Timestamptz
+  ownerConfirmedAt     DateTime?       @map("owner_confirmed_at") @db.Timestamptz
+  // When it reached rejected / cancelled / completed (contacts disappear 7 days after completion).
+  endedAt              DateTime?       @map("ended_at") @db.Timestamptz
+  createdAt            DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+  events               ExchangeEvent[]
+
+  @@index([requesterId, updatedAt]) // "sent"
+  @@index([ownerId, updatedAt]) // "received"
+  @@index([listingId, status]) // archive cancels pending requests
+  @@map("exchange_requests")
+}
+
+// What happened in an exchange, in order: the status timeline (HCI: visibility of status)
+// and the audit trail. Rows are only ever inserted, never changed.
+enum ExchangeEventType {
+  requested
+  accepted
+  rejected
+  withdrawn
+  cancelled
+  started
+  confirmed // one side confirmed completion (status may stay in_progress)
+  completed
+  listing_archived // the owner archived the listing, which cancelled this pending request
+}
+
+model ExchangeEvent {
+  id         String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  exchangeId String            @map("exchange_id") @db.Uuid
+  exchange   ExchangeRequest   @relation(fields: [exchangeId], references: [id], onDelete: Restrict)
+  actorId    String            @map("actor_id") @db.Uuid
+  actor      Profile           @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  type       ExchangeEventType
+  fromStatus ExchangeStatus?   @map("from_status") // null for "requested"
+  toStatus   ExchangeStatus    @map("to_status")
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([exchangeId, createdAt])
+  @@map("exchange_events")
 }
