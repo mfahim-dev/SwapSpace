@@ -15,7 +15,8 @@ Coursework project for **HCI** and **App Development**. **Solo developer** (M.Fa
   - API: `profiles` table (RLS on), Supabase JWT check (ES256 via JWKS, `jose`), campus-only emails, `GET/PATCH /api/v1/me` with Zod (`schemas/`, `utils/validation.ts` `parseInput`), role/status read from DB on every request (suspended -> 403), `requireRole(...)`, `npm run account:set` (first admin, suspend/reinstate), public `GET /api/v1/auth/config`.
   - Web: sign up / log in / email confirmation (`@supabase/supabase-js`, `react-router` v7), `AuthProvider` + `RequireSignedIn`, `/profile` page (API validation messages per field, live preview), light/dark themes, Geist + Bricolage Grotesque + Instrument Serif, showcase hero, registration-number email display.
   - Tests: 83 API, 72 web.
-- **Next: M3** (listings and needs, search/filter): `categories`, `listings`, `needs` tables; listing CRUD with owner checks and archive; search/filter with pagination; needs; web browse/detail/create/edit/"my listings" screens.
+- **M3 in progress** (listings and needs, search/filter). Slice plan: M3a categories ✅ -> M3b listings table + create -> M3c listing detail/edit/archive -> M3d browse/search/filter + pagination -> M3e needs -> M3f+ web screens (browse, detail, create/edit, my listings, needs).
+  - M3a: `categories` table (subject-based, shared by offers and needs; 13 starter rows inserted by the migration; hidden via `is_active`, never deleted), public `GET /api/v1/categories` returns `{ items }`. List responses use `{ items }` (paginated ones will add page info).
 - **DECIDED (2026-11-07): Campus-only sign-up.** Only `@cuiatd.edu.pk` emails (COMSATS Abbottabad) may use the API; enforced in `requireAuth` via `ALLOWED_EMAIL_DOMAINS` (exact domain match, default `cuiatd.edu.pk`), others get 403. Supabase "Confirm email" must stay ON.
 - **DECIDED (2026-11-08): Polished website first, Figma later.** No Figma designs yet; the website is built with a full design system (`web/src/styles/tokens.css`, WCAG AA-checked). Figma screens will be made from the built site when the HCI course needs them; describe this honestly in the HCI report (code prototype first). Usability tests can run on the live site.
 - **UI rules:** sleek modern look in **both light and dark themes** (tokens in `web/src/styles/tokens.css`, WCAG AA checked in both); verify every screen at ~390 / 768 / 1366 / 1920px. Emails are stored lowercase (API) but shown with COMSATS registration numbers uppercased (`web/src/lib/displayEmail.ts`).
@@ -204,7 +205,7 @@ Out of scope: payments, AI matching, group barter, emergency support.
 |---|---|---|---|
 | M1 | Skeleton: repo, chosen client(s), Express `/health`, DB connection | everything starts, `/health` returns OK | ✅ Done (PRs #1, #3) |
 | M2 | Auth, profile, roles | protected route rejects anonymous access | ✅ Done 2026-11-08 (PRs #4–#9) |
-| M3 | Listings and needs, search/filter | CRUD works on chosen client(s) with validation | ⏭ Next |
+| M3 | Listings and needs, search/filter | CRUD works on chosen client(s) with validation | 🚧 In progress |
 | M4 | Exchange workflow | valid transitions work, invalid return 409 | Planned |
 | M5 | Matching with reason strings | suggestions tested, explainable, paginated | Planned |
 | M6 | Reports and moderation | normal users cannot do admin actions | Planned |
