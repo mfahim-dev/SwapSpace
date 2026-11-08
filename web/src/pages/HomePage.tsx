@@ -225,7 +225,8 @@ function Dashboard({ profile }: { profile: MyProfile }) {
         </span>
         <div className="welcome__text">
           <h1 id="welcome-heading">Welcome, {name}</h1>
-          <p>Signed in as {displayEmail(profile.email)}</p>
+          {/* Just the email (registration number in capitals), no "Signed in as" label. */}
+          <p className="welcome__email">{displayEmail(profile.email)}</p>
         </div>
       </section>
 
