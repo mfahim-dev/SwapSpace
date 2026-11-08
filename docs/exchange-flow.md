@@ -18,6 +18,7 @@ Two existing rules shape everything here: contact details stay **private by defa
 | E7 | Skill sessions are **in person** (campus spot + time) **or "online, arranged between you"**. No Zoom/Teams links in the app | Students arrange calls on WhatsApp anyway; the app still tracks the status |
 | E8 | **Our own date-time picker** (calendar grid + time choices), never the browser's native date/time inputs | Consistent design in every browser, like `SelectMenu`; accessible (WAI-ARIA date picker pattern) |
 | E9 | Every step writes an `exchange_events` row; invalid steps return **409** | Visibility of status (HCI) and an audit trail; already in CLAUDE.md |
+| E10 | **University email** is a third contact option (answer 2026-11-08) | Verified and campus-only; for students who won't share a number |
 
 ---
 
@@ -73,11 +74,11 @@ profiles ──< exchange_requests >── listings
 ```
 
 **`exchange_requests`** (main columns): `listing_id`, `requester_id`, `owner_id` (copied from the listing at request time), `mode` (one of the listing's modes), `note`, `offered_listing_id` (swap), `return_due_at` (lend), `meeting_spot_id`, `meeting_at`, `session_format` (`in_person` / `online_arranged`), `status`, `requester_confirmed_at`, `owner_confirmed_at`, timestamps.
-Constraints: requester ≠ owner (can't request your own listing); listing must be active; one open request per requester per listing; `return_due_at` only for lend and after `meeting_at`; CHECKs mirror the status rules.
+Constraints: requester ≠ owner (can't request your own listing); listing must be active; one open request per requester per listing; `return_due_on` (a date) only for lend and after `meeting_at`; CHECKs mirror the status rules. Timestamps `accepted_at` and `ended_at` (rejected/cancelled/completed; the 7-day contact window counts from it). Meeting columns arrive with M4d, `contact_shares` with M4f.
 
 **`campus_spots`**: `name` ("Library entrance"), `description`, `is_active`, `sort_order`. Seeded with a few real public places on campus that the user confirms (not invented).
 
-**`contact_shares`**: one row per (exchange, user); `whatsapp_e164`, `instagram_handle`, `shared_at`. Private profile fields `whatsapp_e164` / `instagram_handle` on `profiles` only prefill.
+**`contact_shares`**: one row per (exchange, user); `whatsapp_e164`, `instagram_handle`, `share_uni_email` (the address itself comes from the profile), `shared_at`. Private profile fields `whatsapp_e164` / `instagram_handle` on `profiles` only prefill.
 
 Every status change + its `exchange_events` row (+ notification later) happens in **one transaction** (architecture rule 6).
 
@@ -109,7 +110,55 @@ Worked example (from CLAUDE.md): Ali requests Sara's SQL help → `pending`. Ali
 
 ---
 
-## 7. Open items for the user (before M4)
-1. **University email as a third contact option** next to WhatsApp and Instagram? (Verified and campus-only, so it's safe.)
-2. **Campus spots list:** 5–8 real public places at COMSATS Abbottabad (e.g. library entrance, cafeteria) to seed. Not invented.
-3. **Contact visibility after completion:** 7 days is the proposal; shorter or longer?
+## 7. Answers to the open items (user, 2026-11-08)
+1. **University email is a third contact option** (E10), next to WhatsApp and Instagram. It's verified and campus-only. Shared per exchange like the others (mutual reveal).
+2. **Campus spots: seed none for now.** M4 builds the table, `GET /campus-spots` and an admin script to add spots; the user adds the real places later. Until a spot exists, only "online, arranged between you" can be planned (the meeting card says so).
+3. **Contacts stay visible 7 days after completion**, then disappear (rejected/cancelled: at once).
+4. **M4 is listings only.** You request an exchange on an *offer*. Responding to a *need* ("I can help") is not in M4; M5 matching links needs to fitting listings, and a need-response flow can come after the core demo works.
+
+---
+
+## 8. Exact rules (M4, enforced in the API; code: `api/src/services/exchangeRules.ts`)
+
+**Proposing** (`POST /exchange-requests`):
+- The listing must be **active**, owned by an **active** (not suspended) student, and **not yours** (yours -> 409 `OWN_LISTING`; can't see it -> 404).
+- `mode` must be one of the listing's modes (400).
+- A **note** (10–500 chars) is always required: what you need, or what you offer.
+- `swap`: `offeredListingId` **required**, one of **your own active** listings (not the requested one). `skill_exchange`: `offeredListingId` optional (a skill you'll teach), otherwise say it in the note. Other modes: not allowed.
+- `lend`: `returnDueOn` **required**, a date (campus time, Asia/Karachi) from **tomorrow** to **120 days** ahead. Other modes: not allowed.
+- Display name required (409 `PROFILE_INCOMPLETE`), like posting.
+- **One open request per student per listing** (pending/accepted/in progress): 409 `REQUEST_ALREADY_OPEN` (a partial unique index guarantees it even under a race).
+- At most **20 pending requests sent** at a time: 409 `TOO_MANY_PENDING` (cheap spam brake).
+
+**Transitions** (anything else -> 409 `INVALID_TRANSITION`; wrong person -> 403; not a participant -> 404):
+
+| From | Action | Who | To |
+|---|---|---|---|
+| pending | accept | owner | accepted |
+| pending | reject | owner | rejected (terminal) |
+| pending | withdraw | requester | cancelled (terminal) |
+| accepted | cancel | either | cancelled (terminal) |
+| accepted | mark started ("handed over" / "session happened") | either | in_progress |
+| in_progress | confirm completion | each side once | stays in_progress until both confirmed -> completed (terminal) |
+
+- **Give-away:** the receiver's (requester's) confirmation alone completes it (spec §2).
+- **No cancel once in progress** (the item has changed hands). A stuck exchange is reported (M6). `disputed` is not built in M4.
+- **Accept re-checks** the listing is still active and still offers the mode, and a swap's offered listing is still active (409 otherwise).
+- **Archiving a listing cancels its pending requests** (with an event); accepted/in-progress exchanges carry on.
+- Several students may have pending requests on one listing; the owner decides each one.
+- Every change writes an `exchange_events` row in the **same transaction**, and updates repeat the expected status in the UPDATE's WHERE (two clicks: one wins, the other gets 409).
+- Only the two participants can see an exchange (others, including staff, get 404 until M6 adds audited moderator access).
+
+---
+
+## 9. Slices (vertical: API, then its screen)
+
+| Slice | Build |
+|---|---|
+| M4a | API: `exchange_requests` + `exchange_events` tables; propose, list mine (sent/received), view one |
+| M4b | API: accept / reject / withdraw / cancel / started / confirm completion; archive cancels pending |
+| M4c | Web: "Request exchange" form on the listing page, **Exchanges** page (Received / Sent), exchange page (timeline, actions) |
+| M4d | API: `campus_spots` + admin script + `GET /campus-spots`; meeting plan (`PATCH …/meeting`, propose/confirm) |
+| M4e | Web: our accessible `DateTimePicker` + meeting card |
+| M4f | API: contact shares (WhatsApp / Instagram / uni email), mutual reveal, 7-day window, profile prefill |
+| M4g | Web: contact card, safety notice, WhatsApp button |
