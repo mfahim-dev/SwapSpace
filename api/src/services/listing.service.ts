@@ -2,7 +2,13 @@ import { z } from "zod";
 import type { Prisma } from "../generated/prisma/client.js";
 import type { AuthUser } from "../lib/auth/tokenVerifier.js";
 import type { SignedInUser } from "../lib/auth/types.js";
-import type { CreateListingInput, MyListingsQuery, UpdateListingInput } from "../schemas/listing.schema.js";
+import {
+  SEARCH_MAX_WORDS,
+  type BrowseListingsQuery,
+  type CreateListingInput,
+  type MyListingsQuery,
+  type UpdateListingInput,
+} from "../schemas/listing.schema.js";
 import { toPage, type Page } from "../schemas/pagination.js";
 import { AppError } from "../utils/AppError.js";
 import { fieldError } from "../utils/validation.js";
@@ -252,6 +258,75 @@ export async function listMyListings(viewer: SignedInUser, query: MyListingsQuer
       // id as a tie-breaker: two listings created in the same millisecond still have a
       // fixed order, so nothing appears on two pages or on none.
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: (query.page - 1) * query.limit,
+      take: query.limit,
+      include: listingInclude,
+    }),
+    db.listing.count({ where }),
+  ]);
+
+  return toPage(
+    rows.map((row) => toListingView(row, viewer)),
+    total,
+    query.page,
+    query.limit,
+  );
+}
+
+// ---------------------------------------------------------------------------------------
+// GET /listings: browse, search and filter
+// ---------------------------------------------------------------------------------------
+
+// Prisma's `contains` becomes SQL LIKE '%word%' WITHOUT escaping LIKE's own wildcards, so
+// a search for "%" would match every listing (tested on the real database). Escaping them
+// makes the user's text match literally. (Not an injection risk either way: Prisma always
+// sends the value as a parameter, never pasted into the SQL.)
+export function escapeLike(text: string): string {
+  return text.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+export async function browseListings(viewer: SignedInUser, query: BrowseListingsQuery): Promise<Page<ListingView>> {
+  const db = requireDatabase();
+
+  // ?category=databases -> its id. An unknown or hidden slug is a mistake worth telling the
+  // client about (400 on that field), rather than silently showing nothing.
+  let categoryId: string | undefined;
+  if (query.category) {
+    const category = await db.category.findFirst({
+      where: { slug: query.category, isActive: true },
+      select: { id: true },
+    });
+    if (!category) throw fieldError("category", "Unknown category");
+    categoryId = category.id;
+  }
+
+  // "sql joins" -> every word must appear, in the title OR the description (case-insensitive).
+  const words = (query.q ?? "").split(" ").filter(Boolean).slice(0, SEARCH_MAX_WORDS);
+
+  const where: Prisma.ListingWhereInput = {
+    status: "active", // archived listings are never browsable
+    owner: { accountStatus: "active" }, // a suspended student's listings disappear at once
+    ...(categoryId ? { categoryId } : {}),
+    ...(query.type ? { type: { in: query.type } } : {}),
+    // "Any of these" (OR) within one filter; different filters combine with AND.
+    ...(query.mode ? { exchangeModes: { hasSome: query.mode } } : {}),
+    ...(query.availability ? { availability: { hasSome: query.availability } } : {}),
+    AND: words.map((word) => {
+      const pattern = escapeLike(word);
+      return {
+        OR: [
+          { title: { contains: pattern, mode: "insensitive" as const } },
+          { description: { contains: pattern, mode: "insensitive" as const } },
+        ],
+      };
+    }),
+  };
+
+  const direction = query.sort === "oldest" ? "asc" : "desc";
+  const [rows, total] = await db.$transaction([
+    db.listing.findMany({
+      where,
+      orderBy: [{ createdAt: direction }, { id: direction }], // id: stable order across pages
       skip: (query.page - 1) * query.limit,
       take: query.limit,
       include: listingInclude,

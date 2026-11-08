@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: SwapSpace API
-  version: 0.10.0
+  version: 0.11.0
   description: |
     Campus exchange of resources and skills. JSON only.
     Protected endpoints need `Authorization: Bearer <Supabase access token>`.
@@ -458,6 +458,37 @@ paths:
               schema: { $ref: "#/components/schemas/ListingOptions" }
 
   /api/v1/listings:
+    get:
+      summary: Browse, search and filter listings
+      description: |
+        Active listings of active (not suspended) students, newest first. Filters combine with AND;
+        list filters (`type`, `mode`, `availability`) match ANY of their values and accept
+        `a,b` or repeated parameters. `q`: every word (max 6) must appear in the title or the
+        description, case-insensitive, matched literally (`%` and `_` are not wildcards).
+        Unknown query parameters are ignored.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 }, example: sql joins }
+        - { name: category, in: query, description: "A category slug", schema: { type: string }, example: databases }
+        - { name: type, in: query, schema: { type: string }, example: "skill,physical_resource" }
+        - { name: mode, in: query, schema: { type: string }, example: "free_help,skill_exchange" }
+        - { name: availability, in: query, description: "Weekly slots; matches listings free at ANY of them", schema: { type: string }, example: "tue_morning,tue_afternoon" }
+        - { name: sort, in: query, schema: { type: string, enum: [newest, oldest], default: newest } }
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: One page of matching listings (each with `viewerCan` for the caller).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ListingPage" }
+        "400":
+          description: "Unknown filter value (`mode.0`: Unknown exchange mode), unknown/hidden `category`, bad paging, search too long."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/EmailDomainNotAllowed" }
     post:
       summary: Create a listing
       description: The caller becomes the owner. Requires a display name on the caller's profile.

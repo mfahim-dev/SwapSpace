@@ -1004,3 +1004,55 @@ CLAUDE.md asks for every screen to be checked at 390, 768, 1366 and 1920px in bo
 3. Publish, open the listing, archive it (try Cancel first, and Esc), then find it under **My listings → Archived**.
 4. **Visual check:** in DevTools' device toolbar, look at each page at 390, 768, 1366 and 1920px, in light and dark themes.
 
+---
+
+### M3e: Browse, search and filter (`GET /api/v1/listings`)
+**Built:** the browse endpoint the next screen (M3f) will use: search words, category, type, exchange modes, availability, sort and pages, all combinable. 22 new tests (205 API tests in total).
+
+**Example:**
+```
+GET /api/v1/listings?q=sql joins&category=databases&mode=free_help,skill_exchange&availability=tue_morning,tue_afternoon
+→ 200 { "items": [ { "title": "SQL joins tutoring", …, "viewerCan": { "edit": false, "archive": false } } ],
+        "page": 1, "limit": 20, "total": 1, "totalPages": 1 }
+
+GET /api/v1/listings?mode=sell            → 400  mode.0: "Unknown exchange mode"
+GET /api/v1/listings?category=astrology   → 400  category: "Unknown category"
+```
+
+#### How the filters combine
+| Filter | Meaning | Prisma / SQL |
+|---|---|---|
+| `q=sql joins` | **every** word appears in the title **or** the description | `AND: [ {OR: [title ILIKE '%sql%', description ILIKE '%sql%']}, {…joins…} ]` |
+| `category=databases` | that category (by slug) | `category_id = …` |
+| `type=skill,physical_resource` | **any** of these types | `type IN (…)` |
+| `mode=free_help,skill_exchange` | offers **any** of these modes | `exchange_modes && ARRAY[…]` (`hasSome`) |
+| `availability=tue_morning,tue_afternoon` | free at **any** of these times | `availability && ARRAY[…]` |
+| always | only active listings of **active** students | `status = 'active' AND owner.account_status = 'active'` |
+
+Rule of thumb: inside one filter = **OR** ("any of"); between filters = **AND**. That's what students expect from shopping-site filters.
+
+#### New concepts
+
+**Query strings are always text.** `?page=2` arrives as `"2"`, and a repeated parameter (`?mode=a&mode=b`) arrives as an array. The schema accepts `mode=a,b` and `mode=a&mode=b`, ignores empty pieces, rejects unknown values with the exact position (`mode.1`), and tidies the result. Unknown parameters are ignored rather than rejected, so things like cache-busters don't break requests.
+
+**A real bug found by testing against the database: LIKE wildcards.** Prisma turns `contains: "100%"` into SQL `LIKE '%100%%'`, and it does **not** escape `%` (any text) or `_` (any one character). On the real database, searching `%` matched every listing and `Calc%ator` matched "Calculator". The fix, `escapeLike()`, puts a backslash before `\`, `%` and `_` so the user's text matches literally. *Viva angle:* this is **not** SQL injection. Prisma still sends the value as a parameter (like PHP prepared statements); it just means the wildcards *inside* the parameter keep their LIKE meaning.
+
+**Hiding suspended students' listings.** Browse joins to the owner and keeps only `account_status = 'active'`. Suspending someone (`npm run account:set`) makes their listings disappear from browse immediately, without touching the listings themselves, so reinstating them brings everything back. Tested with a temporary fictional suspended profile.
+
+**Unknown category = 400, not "no results".** `?category=astrology` is almost certainly a client bug or an old link to a category an admin hid. A clear error on the `category` field helps more than an empty page that looks like "nobody offers anything".
+
+**Why simple ILIKE search (for now)?** At pilot scale (hundreds of listings) a `LIKE` scan takes milliseconds. The upgrade path, if needed, is Postgres **full-text search** (stemming, so "tutoring" finds "tutor", plus ranking) or a **trigram index** (`pg_trgm`) to make `ILIKE` fast. I chose the simplest thing that's correct, and I can explain when I'd change it.
+
+**Same filters for the rows and the total.** `findMany` (one page) and `count` (all matches) use the **same** `where`, in one transaction, so "Page 1 of 3" always matches the results.
+
+#### Questions I should be able to answer
+1. *How does `?mode=free_help,skill_exchange&type=skill` combine?* Modes: any of the two (OR); then AND with the type. So: skills that offer free help or a skill exchange.
+2. *Is your search vulnerable to SQL injection?* No. Prisma sends the text as a bound parameter. The bug I fixed was about LIKE wildcards inside that parameter (`%` matching everything), not injection.
+3. *What happens to a suspended student's listings?* Browse hides them at once by joining on the owner's status. They come back if the account is reinstated.
+4. *How would you make search faster or smarter later?* Full-text search with `tsvector` (stemming and ranking) or a `pg_trgm` GIN index for `ILIKE`. Not needed at pilot scale.
+
+**Try it** (token: see M2a):
+1. `GET /api/v1/listings` and then add `?q=`, `&type=`, `&mode=a,b`, `&availability=…` one at a time and watch the results narrow.
+2. `?q=%`: only listings that literally contain a % sign.
+3. `?mode=sell` and `?category=astrology`: read the 400 messages.
+

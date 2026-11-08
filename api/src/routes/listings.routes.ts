@@ -1,6 +1,7 @@
 import { Router, type RequestHandler } from "express";
 import {
   getListingById,
+  getListings,
   patchListing,
   postArchiveListing,
   postListing,
@@ -12,6 +13,7 @@ import {
 export function createListingsRouter(requireAuth: RequestHandler) {
   const router = Router();
   router.use(requireAuth);
+  router.get("/", getListings); // browse / search / filter
   router.post("/", postListing);
   router.get("/:id", getListingById);
   router.patch("/:id", patchListing);

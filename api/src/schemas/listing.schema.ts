@@ -117,3 +117,53 @@ export const myListingsQuerySchema = z.object({
 });
 
 export type MyListingsQuery = z.output<typeof myListingsQuerySchema>;
+
+// ---------------------------------------------------------------------------------------
+// GET /api/v1/listings: browse, search and filter
+// ---------------------------------------------------------------------------------------
+
+export const SEARCH_MAX_LENGTH = 100;
+export const SEARCH_MAX_WORDS = 6;
+
+// A query-string list. Both ?mode=swap,lend and ?mode=swap&mode=lend become ["swap", "lend"];
+// empty pieces are ignored; values must be known; result is tidy (canonical order).
+function queryList<T extends string>(enumObject: Record<string, T>, message: string) {
+  return z.preprocess(
+    (raw) => {
+      if (raw === undefined) return undefined;
+      const pieces = (Array.isArray(raw) ? raw : [raw])
+        .flatMap((piece) => (typeof piece === "string" ? piece.split(",") : [piece]))
+        .map((piece) => (typeof piece === "string" ? piece.trim() : piece))
+        .filter((piece) => piece !== "");
+      return pieces.length > 0 ? pieces : undefined;
+    },
+    z
+      .array(z.enum(enumObject, { error: message }))
+      .max(Object.keys(enumObject).length, message)
+      .transform(canonical(enumObject))
+      .optional(),
+  );
+}
+
+// z.object (not strict): unknown query parameters are ignored, as for /me/listings.
+export const browseListingsQuerySchema = z.object({
+  q: z
+    .string({ error: "Search must be text" })
+    .trim()
+    .max(SEARCH_MAX_LENGTH, `Search can be at most ${SEARCH_MAX_LENGTH} characters`)
+    .refine((value) => !CONTROL_CHARS.test(value), "Search contains characters that aren't allowed")
+    .transform((value) => value.replace(/\s+/g, " ") || undefined) // "" = no search
+    .optional(),
+  category: z
+    .string({ error: "category must be a category slug" })
+    .trim()
+    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "category must be a category slug, e.g. databases")
+    .optional(),
+  type: queryList(ListingType, "Unknown listing type"),
+  mode: queryList(ExchangeMode, "Unknown exchange mode"),
+  availability: queryList(Availability, "Unknown availability time"),
+  sort: z.enum(["newest", "oldest"], { error: "sort must be newest or oldest" }).default("newest"),
+  ...paginationFields,
+});
+
+export type BrowseListingsQuery = z.output<typeof browseListingsQuerySchema>;
