@@ -279,27 +279,26 @@ const sumOpen = (counts: Record<string, number>) => OPEN.reduce((n, status) => n
 interface Stat {
   key: string
   label: string
-  value: number
+  value: number | string
   icon: IconName
   to: string
   highlight?: boolean
   hint: string
 }
 
-// One short request per card, in parallel: the exchange summary, and my active posts.
-function loadHome() {
-  return Promise.all([getExchangeSummary(), getMyListings({ status: 'active' }), getMyNeeds({ status: 'open' })]).then(
-    ([summary, listings, needs]) => {
-      const open = sumOpen(summary.counts.received) + sumOpen(summary.counts.sent)
-      const yourMove = summary.needsAction.total
-      return {
-        summary,
-        posts: listings.total + needs.total,
-        yourMove,
-        waiting: Math.max(0, open - yourMove), // open exchanges split: your move + waiting on them
-      }
-    },
-  )
+// The exchange summary is the heart of the dashboard; the posts count is secondary. They run
+// in parallel, but a failure of my-listings/my-needs must NOT hide the exchanges that need the
+// user's action — so the posts count falls back to null instead of rejecting the whole load.
+async function loadHome() {
+  const [summary, posts] = await Promise.all([
+    getExchangeSummary(),
+    Promise.all([getMyListings({ status: 'active' }), getMyNeeds({ status: 'open' })])
+      .then(([listings, needs]) => listings.total + needs.total)
+      .catch(() => null),
+  ])
+  const open = sumOpen(summary.counts.received) + sumOpen(summary.counts.sent)
+  const yourMove = summary.needsAction.total
+  return { summary, posts, yourMove, waiting: Math.max(0, open - yourMove) } // open splits: your move + waiting
 }
 
 // The overview: three counts (your move + waiting on others = all open exchanges, so they
@@ -336,9 +335,16 @@ function Overview({ meta }: { meta: ExchangeMeta }) {
       value: waiting,
       icon: 'clock',
       to: '/exchanges',
-      hint: waiting === 1 ? 'in progress' : 'in progress',
+      hint: waiting === 0 ? 'nothing waiting' : 'in progress',
     },
-    { key: 'posts', label: 'Your posts', value: posts, icon: 'box', to: '/me/listings', hint: 'offers and needs' },
+    {
+      key: 'posts',
+      label: 'Your posts',
+      value: posts ?? '\u2014',
+      icon: 'box',
+      to: '/me/listings',
+      hint: posts === null ? 'count unavailable' : 'offers and needs',
+    },
   ]
 
   return (

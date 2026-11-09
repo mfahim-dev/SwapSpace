@@ -93,9 +93,10 @@ export function SiteHeader() {
               onSignOut={() => void signOut()}
             />
           )}
+          {/* Theme is always reachable, including during the brief auth "loading" state. */}
+          {session.status !== 'signedIn' && <ThemeToggle />}
           {session.status === 'signedOut' && (
             <>
-              <ThemeToggle />
               {pathname !== '/login' && (
                 <Link to="/login" className="button button--ghost button--sm">
                   Log in
