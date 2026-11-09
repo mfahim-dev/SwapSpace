@@ -154,35 +154,83 @@ export function ContactCard({ exchange, meta, profile, onUpdated }: ContactCardP
   )
 }
 
+// Defense-in-depth: only ever turn a server-supplied URL into a real link when its scheme is
+// one we expect (https for wa.me/instagram, mailto for email). The API already builds these
+// from CHECK-constrained values, but this makes a future regression that emitted a
+// "javascript:"/"data:" URL harmless — it would render as plain text, never a clickable href.
+function safeHref(url: string): string | null {
+  try {
+    const scheme = new URL(url).protocol
+    return scheme === 'https:' || scheme === 'mailto:' ? url : null
+  } catch {
+    return null
+  }
+}
+
+function ContactLink({
+  label,
+  value,
+  url,
+  external,
+  showArrow,
+}: {
+  label: string
+  value: string
+  url: string
+  external: boolean
+  showArrow: boolean
+}) {
+  const href = safeHref(url)
+  const body = (
+    <>
+      <span className="contact-link__label">{label}</span>
+      <span className="contact-link__value">{value}</span>
+      {href && showArrow && <Icon name="arrowRight" size={16} />}
+    </>
+  )
+  return (
+    <li>
+      {href ? (
+        <a href={href} className="contact-link" {...(external ? { target: '_blank', rel: 'noreferrer noopener' } : {})}>
+          {body}
+        </a>
+      ) : (
+        // Unexpected scheme: show it as plain, non-clickable text.
+        <span className="contact-link">{body}</span>
+      )}
+    </li>
+  )
+}
+
 function ContactLinks({ contacts, mine = false }: { contacts: SharedContacts; mine?: boolean }) {
   return (
     <ul className="contact-links">
       {contacts.whatsapp && (
-        <li>
-          <a href={contacts.whatsapp.url} target="_blank" rel="noreferrer noopener" className="contact-link">
-            <span className="contact-link__label">WhatsApp</span>
-            <span className="contact-link__value">{contacts.whatsapp.display}</span>
-            {!mine && <Icon name="arrowRight" size={16} />}
-          </a>
-        </li>
+        <ContactLink
+          label="WhatsApp"
+          value={contacts.whatsapp.display}
+          url={contacts.whatsapp.url}
+          external
+          showArrow={!mine}
+        />
       )}
       {contacts.instagram && (
-        <li>
-          <a href={contacts.instagram.url} target="_blank" rel="noreferrer noopener" className="contact-link">
-            <span className="contact-link__label">Instagram</span>
-            <span className="contact-link__value">{contacts.instagram.display}</span>
-            {!mine && <Icon name="arrowRight" size={16} />}
-          </a>
-        </li>
+        <ContactLink
+          label="Instagram"
+          value={contacts.instagram.display}
+          url={contacts.instagram.url}
+          external
+          showArrow={!mine}
+        />
       )}
       {contacts.email && (
-        <li>
-          <a href={contacts.email.url} className="contact-link">
-            <span className="contact-link__label">University email</span>
-            <span className="contact-link__value">{displayEmail(contacts.email.address)}</span>
-            {!mine && <Icon name="arrowRight" size={16} />}
-          </a>
-        </li>
+        <ContactLink
+          label="University email"
+          value={displayEmail(contacts.email.address)}
+          url={contacts.email.url}
+          external={false}
+          showArrow={!mine}
+        />
       )}
     </ul>
   )
