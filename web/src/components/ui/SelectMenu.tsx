@@ -135,6 +135,12 @@ export function SelectMenu({ label, placeholder, options, value, onChange, hint,
       <label className="field__label" htmlFor={buttonId}>
         {label}
       </label>
+      {/* Hint before the control, like every other field (DESIGN.md §5). */}
+      {hint && (
+        <p className="field__hint" id={`${id}-hint`}>
+          {hint}
+        </p>
+      )}
       <div ref={rootRef} className={`select-menu${open ? ' is-open' : ''}`}>
         <button
           ref={buttonRef}
@@ -187,11 +193,6 @@ export function SelectMenu({ label, placeholder, options, value, onChange, hint,
           ))}
         </ul>
       </div>
-      {hint && (
-        <p className="field__hint" id={`${id}-hint`}>
-          {hint}
-        </p>
-      )}
       {error && (
         <p className="field__error" id={`${id}-error`}>
           <Icon name="alert" size={16} style={{ marginTop: '0.15rem', flex: 'none' }} />

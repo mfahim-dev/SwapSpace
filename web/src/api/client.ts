@@ -22,7 +22,7 @@ interface ErrorBody {
 }
 
 export interface ApiRequestOptions {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown // sent as JSON
   // Send the signed-in user's token as "Authorization: Bearer <jwt>".
   auth?: boolean

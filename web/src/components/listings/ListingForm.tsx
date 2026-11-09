@@ -70,9 +70,7 @@ export function ListingForm({
   useEffect(() => {
     if (!focusFirstError.current) return
     focusFirstError.current = false
-    const target = formRef.current?.querySelector<HTMLElement>(
-      '[aria-invalid="true"], fieldset[data-invalid] input',
-    )
+    const target = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], fieldset[data-invalid] input')
     target?.focus()
   }, [errors])
 
@@ -171,7 +169,10 @@ export function ListingForm({
     <div className="editor-layout">
       <div className="card">
         {submit.kind === 'error' && (
-          <Alert tone="error" title={mode === 'create' ? "Couldn't publish your listing" : "Couldn't save your changes"}>
+          <Alert
+            tone="error"
+            title={mode === 'create' ? "Couldn't publish your listing" : "Couldn't save your changes"}
+          >
             <p>{submit.message}</p>
           </Alert>
         )}
@@ -199,8 +200,8 @@ export function ListingForm({
                 <Icon name={typeIcon(values.type)} size={18} />
                 {typeRule?.label ?? values.type}
                 <span className="small muted">
-                  <Icon name="lock" size={14} /> Can't be changed. To offer something different, archive this
-                  listing and create a new one.
+                  <Icon name="lock" size={14} /> Can't be changed. To offer something different, archive this listing
+                  and create a new one.
                 </span>
               </p>
             </div>
@@ -235,8 +236,7 @@ export function ListingForm({
             onChange={(categoryId) => update('categoryId', categoryId)}
             error={errors.categoryId}
             hint={
-              category?.description ??
-              "Pick the subject it's most useful for. Each option says what belongs there."
+              category?.description ?? "Pick the subject it's most useful for. Each option says what belongs there."
             }
           />
 

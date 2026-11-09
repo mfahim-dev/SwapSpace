@@ -40,15 +40,12 @@ export function NeedCard({
     <article
       className={`card listing-card${href ? ' card--interactive' : ''}${closed ? ' listing-card--archived' : ''}`}
     >
-      <div className="listing-card__media listing-card__media--need">
-        <span className="type-pill type-pill--need">
-          <Icon name="search" size={14} />
-          Need
-        </span>
-      </div>
-
       <div className="listing-card__body">
         <div className="listing-card__meta">
+          <span className="type-pill type-pill--need">
+            <Icon name="search" size={14} />
+            Need
+          </span>
           <span className="listing-card__category">{need.category?.name ?? 'No category yet'}</span>
           {closed && <span className={`badge badge--${badge.tone} listing-card__status`}>{badge.label}</span>}
         </div>

@@ -7,6 +7,11 @@ export interface MyProfile {
   email: string
   displayName: string | null
   bio: string | null
+  // Private, only for prefilling the contact form (null = nothing saved).
+  savedContacts?: {
+    whatsapp: { number: string; display: string } | null
+    instagram: { handle: string; display: string } | null
+  }
   role: string
   accountStatus: string
   createdAt: string

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { Spinner } from './Feedback'
 
 interface ConfirmDialogProps {
@@ -28,6 +28,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const id = useId() // several dialogs can live on one page
   const ref = useRef<HTMLDialogElement>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
 
@@ -46,18 +47,18 @@ export function ConfirmDialog({
     <dialog
       ref={ref}
       className="dialog"
-      aria-labelledby="confirm-dialog-title"
-      aria-describedby="confirm-dialog-body"
+      aria-labelledby={`${id}-title`}
+      aria-describedby={`${id}-body`}
       // Esc: the browser fires "cancel". Ignore it while the action is running.
       onCancel={(event) => {
         event.preventDefault()
         if (!busy) onCancel()
       }}
     >
-      <h2 id="confirm-dialog-title" className="dialog__title">
+      <h2 id={`${id}-title`} className="dialog__title">
         {title}
       </h2>
-      <div id="confirm-dialog-body" className="dialog__body">
+      <div id={`${id}-body`} className="dialog__body">
         {children}
       </div>
       <div className="dialog__actions">

@@ -16,7 +16,7 @@ export function parseBrowseParams(params: URLSearchParams): BrowseFilters {
     type: list('type'),
     mode: list('mode'),
     availability: list('availability'),
-    sort: params.get('sort') === 'oldest' ? 'oldest' : 'newest',
+    sort: params.get('sort')?.trim() || 'newest', // unknown values: the API answers 400 and the page offers Clear
     page: Number.isFinite(page) && page > 1 ? page : 1,
   }
 }
