@@ -25,11 +25,7 @@ interface FieldErrors {
   bio?: string
 }
 
-type SaveState =
-  | { kind: 'idle' }
-  | { kind: 'saving' }
-  | { kind: 'saved' }
-  | { kind: 'error'; message: string }
+type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved' } | { kind: 'error'; message: string }
 
 function Counter({ length, limit, id }: { length: number; limit: number; id: string }) {
   const over = length > limit
@@ -235,7 +231,8 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
             )}
             <p className="profile-preview__note small">
               <Icon name="shield" size={16} />
-              Your email is never shown to other students.
+              Your contact details stay private. You only share them with someone after an exchange is accepted, and
+              only if you choose to.
             </p>
           </div>
         </aside>

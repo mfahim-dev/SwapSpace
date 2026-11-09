@@ -226,9 +226,6 @@ function Landing() {
 
 const NEWEST: BrowseFilters = { type: [], mode: [], availability: [], sort: 'newest', page: 1 }
 
-// Just the first name keeps the greeting short and friendly ("Welcome back, Muhammad").
-const firstName = (profile: MyProfile) => profile.displayName?.trim().split(/\s+/)[0] ?? emailName(profile.email)
-
 function Dashboard({ profile }: { profile: MyProfile }) {
   useDocumentTitle('Home')
 
@@ -239,7 +236,7 @@ function Dashboard({ profile }: { profile: MyProfile }) {
           {initials(profile.displayName, emailName(profile.email))}
         </span>
         <div className="home-welcome__text">
-          <h1 id="welcome-heading">Welcome back, {firstName(profile)}</h1>
+          <h1 id="welcome-heading">Welcome back, {profile.displayName?.trim() || emailName(profile.email)}</h1>
           {/* Just the email (registration number in capitals), no "Signed in as" label. */}
           <p>{displayEmail(profile.email)}</p>
         </div>

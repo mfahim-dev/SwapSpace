@@ -70,11 +70,12 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --color-bg: #0f1512;
-  --color-surface: #161d19;
-  --color-surface-muted: #1e2621;
-  --color-border: #2a342e;
-  --color-border-strong: #6e7a72; /* 3.8:1 on surface */
+  /* Page sits clearly darker than cards so surfaces lift off it (wider than before). */
+  --color-bg: #0a0e0c;
+  --color-surface: #171f1b;
+  --color-surface-muted: #212b26;
+  --color-border: #313d36; /* a touch lighter, so card edges are visible on the dark page */
+  --color-border-strong: #727e76; /* 3.9:1 on surface */
 
   --color-text: #e9eee9; /* 15.7:1 */
   --color-text-muted: #a5b0a8; /* 7.7:1 on surface */

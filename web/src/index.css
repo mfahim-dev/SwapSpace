@@ -785,7 +785,7 @@ time, .tabular { font-variant-numeric: tabular-nums; }
 }
 .home-welcome__text { min-width: 0; }
 /* Smaller than before: the greeting shouldn't dominate the page. */
-.home-welcome h1 { margin: 0; font-size: clamp(1.4rem, 1.2rem + 0.9vw, 1.85rem); line-height: 1.15; overflow-wrap: anywhere; }
+.home-welcome h1 { margin: 0; font-size: clamp(1.6rem, 1.3rem + 1.1vw, 2.1rem); line-height: 1.12; overflow-wrap: anywhere; }
 .home-welcome p { margin: 0.15rem 0 0; font-size: var(--text-sm); color: var(--color-text-muted); overflow-wrap: anywhere; }
 
 .home-sections { display: grid; gap: var(--space-10); }

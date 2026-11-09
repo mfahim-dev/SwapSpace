@@ -29,7 +29,7 @@ describe('HomePage', () => {
       account: { status: 'ready', profile: { ...SARA, displayName: 'Sara K.' } },
     })
 
-    expect(screen.getByRole('heading', { name: 'Welcome back, Sara' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Welcome back, Sara K.' })).toBeInTheDocument()
     expect(screen.queryByText('Finish setting up your profile')).not.toBeInTheDocument()
   })
 
