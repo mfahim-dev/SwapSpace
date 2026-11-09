@@ -225,6 +225,12 @@ Not yet designed: profile (incl. photo upload and crop), post-a-listing form (in
   - Until a campus photo exists, the landing shows a plain panel with a clearly labelled example exchange.
   - Header and footer only link to pages that exist.
   - Atkinson's slashed zero ("10:00") is kept on purpose: it can't be confused with the letter O.
+- **2026-11-09, dashboard + polish (Claude), from the user's review of the real signed-in site:**
+  - **Signed-in Home** reworked from a big empty "caught up" card into a dashboard: compact welcome (full display name), an overview row (Your move / Waiting on others / Your posts — the first two partition your open exchanges so they never overlap; "Your move" is brand-highlighted when > 0), the action rows only when there are any, and "New on campus" always present so the page never feels empty.
+  - **Header** decluttered: the signed-in right side was Post + theme + avatar + logout (four controls); now it is just Post + an avatar that opens an accessible account menu (name/email, Your profile, light/dark switch, Log out). Signed-out keeps a standalone theme toggle.
+  - **Profile preview** note reworded from "Your email is never shown" to a generic line about contact details staying private until shared after an accepted exchange.
+  - **Dark theme contrast**: the page background was too close to the card surface; page darkened to #0a0e0c and card borders firmed, so surfaces lift off the page (all pairs still AA).
+  - **Offer vs need colour**: dropped the red/rust "need" scheme for a single calm **amber** accent (tokens `--color-need`/`--color-need-soft`), so the app stays one forest-green system and needs are still distinguishable. Offers use the brand green; the unused `--color-offer*` tokens were removed. The user chose this (green + one amber accent) over unifying fully or keeping green/red.
 - **2026-11-09, exchange screens + web redesign (Claude), after the user asked not to copy the prototype line by line:**
   - The prototype was treated as mood and content only; every screen was rethought for its job, and duplicate controls were removed:
     - Home no longer has its own search bar (Browse owns search) or a second "Post" button (the header owns Post). The signed-in Home is now "Needs your action" (from the summary endpoint) + "New on campus", so it answers "what should I do now?".
