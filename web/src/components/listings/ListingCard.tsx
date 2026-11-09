@@ -30,33 +30,19 @@ export function ListingCard({
 }: ListingCardProps) {
   const archived = listing.status === 'archived'
   const badge = statusBadge(listing.status)
-  const isSkill = listing.type === 'skill'
 
   return (
     <article
       className={`card listing-card${href ? ' card--interactive' : ''}${archived ? ' listing-card--archived' : ''}`}
     >
-      {/* Media strip (DESIGN.md §6). Items will show the owner's photo once uploads exist;
-          until then a neutral strip with the type icon. Skills never have a photo: their
-          strip shows the owner, so the treatment itself tells the type. */}
-      <div className={`listing-card__media${isSkill ? ' listing-card__media--skill' : ''}`}>
-        {isSkill ? (
-          <span className="avatar" aria-hidden="true">
-            {initials(listing.owner.displayName, 'S')}
-          </span>
-        ) : (
-          <span className="listing-card__media-icon" aria-hidden="true">
-            <Icon name={typeIcon(listing.type)} size={22} />
-          </span>
-        )}
-        <span className={`type-pill type-pill--${listing.type}`}>
-          <Icon name={typeIcon(listing.type)} size={14} />
-          {listing.type ? labelFor(options.types, listing.type) : 'Type not chosen yet'}
-        </span>
-      </div>
-
+      {/* No picture strip until real item photos exist (DESIGN.md §6: real photos only).
+          An empty grey band with an icon only repeated the type and took space. */}
       <div className="listing-card__body">
         <div className="listing-card__meta">
+          <span className={`type-pill type-pill--${listing.type}`}>
+            <Icon name={typeIcon(listing.type)} size={14} />
+            {listing.type ? labelFor(options.types, listing.type) : 'Type not chosen yet'}
+          </span>
           <span className="listing-card__category">{listing.category?.name ?? 'No category yet'}</span>
           {archived && <span className={`badge badge--${badge.tone} listing-card__status`}>{badge.label}</span>}
         </div>

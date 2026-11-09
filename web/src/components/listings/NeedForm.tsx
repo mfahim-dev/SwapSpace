@@ -29,7 +29,8 @@ interface NeedFormProps {
   onSubmit: (values: NeedFormValues) => Promise<void> // throws ApiError on failure
 }
 
-const same = (a: NeedFormValues, b: NeedFormValues) => FIELD_NAMES.every((n) => JSON.stringify(a[n]) === JSON.stringify(b[n]))
+const same = (a: NeedFormValues, b: NeedFormValues) =>
+  FIELD_NAMES.every((n) => JSON.stringify(a[n]) === JSON.stringify(b[n]))
 
 // "Ask for something". Same patterns as ListingForm: rules from GET /listing-options, the
 // API's messages next to the right field, focus on the first problem, live preview.
@@ -128,7 +129,10 @@ export function NeedForm({ mode, meta, initialValues, ownerName, submitLabel, ca
         })
         return
       }
-      setSubmit({ kind: 'error', message: err instanceof ApiError ? err.message : 'Something went wrong. Please try again.' })
+      setSubmit({
+        kind: 'error',
+        message: err instanceof ApiError ? err.message : 'Something went wrong. Please try again.',
+      })
     }
   }
 
@@ -190,7 +194,12 @@ export function NeedForm({ mode, meta, initialValues, ownerName, submitLabel, ca
             name="desiredTypes"
             variant="cards"
             multiple
-            choices={options.types.map((t) => ({ value: t.value, label: t.label, description: t.description, icon: typeIcon(t.value) }))}
+            choices={options.types.map((t) => ({
+              value: t.value,
+              label: t.label,
+              description: t.description,
+              icon: typeIcon(t.value),
+            }))}
             value={values.desiredTypes}
             onChange={changeTypes}
             error={errors.desiredTypes}

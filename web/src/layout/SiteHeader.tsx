@@ -1,9 +1,11 @@
 import { Link, useLocation } from 'react-router'
+import { getExchangeSummary } from '../api/exchanges'
 import { useAuth } from '../auth/AuthContext'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { Icon, LogoMark } from '../components/ui/Icon'
 import { emailName } from '../lib/displayEmail'
 import { initials } from '../lib/initials'
+import { useLoader } from '../lib/useLoader'
 
 // Header (DESIGN.md §9): logo · text links in the middle · actions on the right.
 // Below 768px the links move to a second row (CSS), so nothing overflows and every link
@@ -13,6 +15,7 @@ export function SiteHeader() {
   const { pathname } = useLocation()
   const profile = account.status === 'ready' ? account.profile : null
   const current = (...paths: string[]) => (paths.includes(pathname) ? ('page' as const) : undefined)
+  const userId = session.status === 'signedIn' ? session.userId : null
 
   return (
     <header className="site-header">
@@ -40,6 +43,9 @@ export function SiteHeader() {
                 >
                   Browse
                 </Link>
+              </li>
+              <li>
+                <ExchangesLink pathname={pathname} userId={userId} />
               </li>
               <li>
                 <Link to="/me/listings" className="nav-link" aria-current={current('/me/listings', '/me/needs')}>
@@ -119,5 +125,28 @@ export function SiteHeader() {
         </div>
       </div>
     </header>
+  )
+}
+
+// "Exchanges" with a count of exchanges waiting for me (from GET /exchange-requests/summary,
+// the same rule as every "Your move" label). Refreshed on every page change; if it fails
+// the link simply shows no count.
+function ExchangesLink({ pathname, userId }: { pathname: string; userId: string | null }) {
+  const { state, previousData } = useLoader(`summary:${userId}:${pathname}`, () =>
+    userId ? getExchangeSummary() : Promise.resolve(null),
+  )
+  // Keep the last count while the next one loads, so the badge doesn't flicker.
+  const summary = state.status === 'ready' ? state.data : previousData
+  const count = summary?.needsAction.total ?? 0
+  return (
+    <Link to="/exchanges" className="nav-link" aria-current={pathname.startsWith('/exchanges') ? 'page' : undefined}>
+      Exchanges
+      {count > 0 && (
+        <span className="nav-badge">
+          {count}
+          <span className="visually-hidden"> waiting for you</span>
+        </span>
+      )}
+    </Link>
   )
 }

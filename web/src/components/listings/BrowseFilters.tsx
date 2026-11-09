@@ -15,7 +15,8 @@ interface BrowseFiltersProps {
   onClear: () => void
 }
 
-const SORT_OPTIONS = [
+// Used only if an older API doesn't send `sorts` yet.
+const FALLBACK_SORTS = [
   { value: 'newest', label: 'Newest first' },
   { value: 'oldest', label: 'Oldest first' },
 ]
@@ -96,9 +97,9 @@ export function BrowseFilters({ id, meta, filters, typeLegend = 'Type', open, on
       <SelectMenu
         label="Sort"
         placeholder="Newest first"
-        options={SORT_OPTIONS}
+        options={options.sorts ?? FALLBACK_SORTS}
         value={filters.sort}
-        onChange={(sort) => onChange({ sort: sort === 'oldest' ? 'oldest' : 'newest' })}
+        onChange={(sort) => onChange({ sort })}
       />
     </aside>
   )

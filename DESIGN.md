@@ -225,6 +225,17 @@ Not yet designed: profile (incl. photo upload and crop), post-a-listing form (in
   - Until a campus photo exists, the landing shows a plain panel with a clearly labelled example exchange.
   - Header and footer only link to pages that exist.
   - Atkinson's slashed zero ("10:00") is kept on purpose: it can't be confused with the letter O.
+- **2026-11-09, exchange screens + web redesign (Claude), after the user asked not to copy the prototype line by line:**
+  - The prototype was treated as mood and content only; every screen was rethought for its job, and duplicate controls were removed:
+    - Home no longer has its own search bar (Browse owns search) or a second "Post" button (the header owns Post). The signed-in Home is now "Needs your action" (from the summary endpoint) + "New on campus", so it answers "what should I do now?".
+    - My posts and Browse lost their page-level "Post" buttons (the header's Post is always there).
+    - The landing's hero actions are "Join with campus email" + "How it works" (not Browse/Post links that bounce a signed-out visitor to a login); the two topic panels lost their browse links for the same reason.
+    - The footer no longer repeats the header's navigation; it only links to things the header lacks, and "How it works"/"Trust and safety" show only to signed-out visitors (they're landing-page sections).
+  - **Exchanges** are a top-level header item with a count of exchanges waiting for you; **Exchange page** is status + a progress stepper, then one "What's next" card with exactly the buttons `viewerCan` allows, then Meeting, Contacts, the request and History.
+  - **Own date picker** built (`DatePicker`): a month calendar with full keyboard support, min/max, campus-time aware; a quarter-hour time list for meetings. Never a native date/time input.
+  - Listing/need cards dropped the empty grey "media strip"; the type pill moved inline above the title. The strip only comes back as a real item photo later.
+  - The listing page shows a quieter "Meeting safely" note (not a tinted block competing with the main action) and the real **Request this** action (was "coming soon").
+  - Read-only availability is now a short per-day list ("Tuesday · Morning, Evening"), not a 21-cell grid of mostly-empty boxes.
 - **Prototype rendering fixes to carry over** (not design changes):
   - White text on brand buttons.
   - The overlaps on the Landing heading, the Request heading, the Exchange title and the History rows.

@@ -37,6 +37,7 @@ export interface ListingOptions {
   availabilityDays: { value: string; label: string; shortLabel: string }[] // grid rows
   availabilityParts: LabelledOption[] // grid columns
   limits: { titleMin: number; titleMax: number; descriptionMin: number; descriptionMax: number }
+  sorts?: { value: string; label: string }[] // browse orders, e.g. A to Z
 }
 
 export interface Listing {
@@ -51,7 +52,7 @@ export interface Listing {
   rightsDeclared: boolean
   status: string
   archivedAt: string | null
-  owner: { id: string; displayName: string | null }
+  owner: { id: string; displayName: string | null; activeListings?: number } // the count: detail only
   // Decided by the API: show Edit/Archive only when it says so.
   viewerCan: { edit: boolean; archive: boolean }
   createdAt: string
@@ -111,7 +112,7 @@ export interface BrowseFilters {
   type: string[]
   mode: string[]
   availability: string[]
-  sort: 'newest' | 'oldest'
+  sort: string // a value from ListingOptions.sorts (newest, oldest, title)
   page: number
 }
 
@@ -129,8 +130,9 @@ export function browseQuery(filters: BrowseFilters): string {
   return query.toString()
 }
 
-export function getListings(filters: BrowseFilters): Promise<Page<Listing>> {
-  const qs = browseQuery(filters)
+// `limit`: how many per page (the API caps it); e.g. 4 for "New on campus" on Home.
+export function getListings(filters: BrowseFilters, limit?: number): Promise<Page<Listing>> {
+  const qs = [browseQuery(filters), limit ? `limit=${limit}` : ''].filter(Boolean).join('&')
   return apiFetch(`/api/v1/listings${qs ? `?${qs}` : ''}`, { auth: true })
 }
 

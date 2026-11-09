@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../api/client'
+import { listExchanges } from '../../api/exchanges'
 import { archiveListing, getListing, labelFor, type Listing, type ListingMeta } from '../../api/listings'
 import { RequireSignedIn } from '../../auth/RequireSignedIn'
 import { AvailabilityView } from '../../components/listings/AvailabilityGrid'
@@ -21,7 +22,10 @@ type Flash = 'created' | 'updated' | 'archived'
 const FLASH_MESSAGES: Record<Flash, { title: string; text: string }> = {
   created: { title: 'Your listing is live', text: 'Other students can now find it.' },
   updated: { title: 'Changes saved', text: 'Other students see the new version right away.' },
-  archived: { title: 'Listing archived', text: "Other students can't see it any more. It stays here for your records." },
+  archived: {
+    title: 'Listing archived',
+    text: "Other students can't see it any more. It stays here for your records.",
+  },
 }
 
 export function ListingDetailPage() {
@@ -103,7 +107,6 @@ function ListingView({ listing, meta, flash, backTo, onArchived }: ListingViewPr
   const archived = listing.status === 'archived'
   const isMine = listing.viewerCan.edit || listing.viewerCan.archive || archived
   const badge = statusBadge(listing.status)
-  const typeRule = options.types.find((t) => t.value === listing.type)
 
   async function confirmArchive() {
     setArchiving(true)
@@ -147,10 +150,13 @@ function ListingView({ listing, meta, flash, backTo, onArchived }: ListingViewPr
                 {labelFor(options.types, listing.type)}
               </span>
               <span className="listing-card__category">{listing.category.name}</span>
-              <span className={`badge badge--${badge.tone}`}>
-                <span className="badge__dot" />
-                {badge.label}
-              </span>
+              {/* Visitors only ever see active listings, so a status badge only helps when archived. */}
+              {archived && (
+                <span className={`badge badge--${badge.tone}`}>
+                  <span className="badge__dot" />
+                  {badge.label}
+                </span>
+              )}
             </div>
             <h1 className="detail-header__title">{listing.title}</h1>
             <p className="small muted">
@@ -169,7 +175,7 @@ function ListingView({ listing, meta, flash, backTo, onArchived }: ListingViewPr
 
           <section className="card" aria-labelledby="about-heading">
             <h2 id="about-heading" className="detail-section-title">
-              About this {typeRule ? typeRule.label.toLowerCase() : 'listing'}
+              Description
             </h2>
             <p className="detail-description">{listing.description}</p>
           </section>
@@ -237,7 +243,14 @@ function ListingView({ listing, meta, flash, backTo, onArchived }: ListingViewPr
               <span className="avatar avatar--lg" aria-hidden="true">
                 {initials(listing.owner.displayName, 'S')}
               </span>
-              <p className="owner-card__name">{listing.owner.displayName ?? 'SwapSpace member'}</p>
+              <div>
+                <p className="owner-card__name">{listing.owner.displayName ?? 'SwapSpace member'}</p>
+                {listing.owner.activeListings !== undefined && !isMine && (
+                  <p className="small muted">
+                    {listing.owner.activeListings} active {listing.owner.activeListings === 1 ? 'listing' : 'listings'}
+                  </p>
+                )}
+              </div>
             </div>
 
             {(listing.viewerCan.edit || listing.viewerCan.archive) && (
@@ -261,23 +274,22 @@ function ListingView({ listing, meta, flash, backTo, onArchived }: ListingViewPr
               </div>
             )}
 
-            {!isMine && (
-              <p className="hint-box small">
-                <Icon name="swap" size={18} />
-                Sending an exchange request is coming soon.
-              </p>
+            {!isMine && <RequestAction listingId={listing.id} />}
+            {isMine && (
+              <Link to="/exchanges?role=received" className="text-link">
+                Requests you've received <Icon name="arrowRight" size={16} />
+              </Link>
             )}
           </section>
 
-          <section className="card safety-card" aria-labelledby="safety-heading">
-            <h2 id="safety-heading" className="detail-section-title">
-              <Icon name="mapPin" size={18} /> Meeting safely
+          <section className="safety-card" aria-labelledby="safety-heading">
+            <h2 id="safety-heading" className="safety-card__title">
+              <Icon name="shield" size={18} /> Meeting safely
             </h2>
             <ul>
-              <li>Meet in a busy place on campus, like the library or cafeteria.</li>
-              <li>Check items before you exchange them.</li>
-              <li>SwapSpace has no payments. Never send money.</li>
-              <li>Something wrong with this listing? Reporting arrives soon.</li>
+              <li>Meet in a busy, public place on campus.</li>
+              <li>Check the item before you hand anything over.</li>
+              <li>SwapSpace never involves money. Don't send any.</li>
             </ul>
           </section>
         </aside>
@@ -298,6 +310,34 @@ function ListingView({ listing, meta, flash, backTo, onArchived }: ListingViewPr
           always post a new listing.
         </p>
       </ConfirmDialog>
+    </div>
+  )
+}
+
+// "Request this", or a link to the request I already have open for this listing
+// (the API allows one open request per student per listing).
+function RequestAction({ listingId }: { listingId: string }) {
+  const { state } = useLoader(`open-request:${listingId}`, () =>
+    listExchanges({ role: 'sent', status: ['pending', 'accepted', 'in_progress'], limit: 50 }),
+  )
+  const existing = state.status === 'ready' ? state.data.items.find((x) => x.listing.id === listingId) : undefined
+  if (existing) {
+    return (
+      <div className="owner-card__actions">
+        <p className="small muted">You already have an open request for this.</p>
+        <Link to={`/exchanges/${existing.id}`} className="button button--secondary button--block">
+          View your request
+        </Link>
+      </div>
+    )
+  }
+  return (
+    <div className="owner-card__actions">
+      <Link to={`/listings/${listingId}/request`} className="button button--lg button--block">
+        <Icon name="swap" size={18} />
+        Request this
+      </Link>
+      <p className="small muted">Nothing about you is shared until they accept.</p>
     </div>
   )
 }

@@ -160,44 +160,37 @@ export function AvailabilityGrid({
   )
 }
 
-// Read-only version for the listing page. The coloured grid is for sighted users; screen
-// readers get the same information as a plain sentence instead of 21 table cells.
+// Read-only version for the listing and need pages: only the days that have times, one
+// line each ("Tuesday · Morning, Evening"). A full 7 x 3 grid of mostly empty boxes took
+// half the page to say three things. It's a plain list, so screen readers read it as is.
 export function AvailabilityView({ options, value }: { options: GridOptions; value: string[] }) {
   if (value.length === 0) return <span>Flexible</span>
   const selected = new Set(value)
-  const labels = options.availability.filter((slot) => selected.has(slot.value)).map((slot) => slot.label)
+  const days = options.availabilityDays
+    .map((day) => ({
+      day,
+      parts: options.availabilityParts.filter((part) => {
+        const slot = slotFor(options, day.value, part.value)
+        return slot ? selected.has(slot.value) : false
+      }),
+    }))
+    .filter((row) => row.parts.length > 0)
 
   return (
-    <div className="availability-view">
-      <p className="visually-hidden">Usually free: {labels.join(', ')}.</p>
-      <table className="availability-grid availability-grid--readonly" aria-hidden="true">
-        <thead>
-          <tr>
-            <td />
-            {options.availabilityParts.map((part) => (
-              <th key={part.value} scope="col">
+    <ul className="availability-days">
+      {days.map(({ day, parts }) => (
+        <li key={day.value}>
+          <span className="availability-days__day">{day.label}</span>
+          <span className="availability-days__parts">
+            {parts.map((part) => (
+              <span key={part.value} className="tag tag--quiet" title={part.description}>
                 {part.label}
-              </th>
+                <span className="visually-hidden"> ({part.description})</span>
+              </span>
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {options.availabilityDays.map((day) => (
-            <tr key={day.value}>
-              <th scope="row">{day.shortLabel}</th>
-              {options.availabilityParts.map((part) => {
-                const slot = slotFor(options, day.value, part.value)
-                const on = slot ? selected.has(slot.value) : false
-                return (
-                  <td key={part.value}>
-                    <span className={`slot__box${on ? ' is-on' : ''}`}>{on && <Icon name="check" size={14} />}</span>
-                  </td>
-                )
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </span>
+        </li>
+      ))}
+    </ul>
   )
 }

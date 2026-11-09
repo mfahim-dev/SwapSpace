@@ -5,6 +5,9 @@ import { SetupNotice } from './components/SetupNotice'
 import { AppLayout } from './layout/AppLayout'
 import { AuthConfirmedPage } from './pages/AuthConfirmedPage'
 import { CheckEmailPage } from './pages/CheckEmailPage'
+import { ExchangePage } from './pages/exchanges/ExchangePage'
+import { ExchangesPage } from './pages/exchanges/ExchangesPage'
+import { RequestExchangePage } from './pages/exchanges/RequestExchangePage'
 import { BrowseNeedsPage, BrowsePage } from './pages/listings/BrowsePage'
 import { CreateNeedPage } from './pages/listings/CreateNeedPage'
 import { EditNeedPage } from './pages/listings/EditNeedPage'
@@ -40,6 +43,9 @@ export function AppRoutes() {
           <Route path="listings/new" element={<CreateListingPage />} />
           <Route path="listings/:id" element={<ListingDetailPage />} />
           <Route path="listings/:id/edit" element={<EditListingPage />} />
+          <Route path="listings/:id/request" element={<RequestExchangePage />} />
+          <Route path="exchanges" element={<ExchangesPage />} />
+          <Route path="exchanges/:id" element={<ExchangePage />} />
           <Route path="me/listings" element={<MyListingsPage />} />
           <Route path="post" element={<PostChooserPage />} />
           <Route path="needs" element={<BrowseNeedsPage />} />

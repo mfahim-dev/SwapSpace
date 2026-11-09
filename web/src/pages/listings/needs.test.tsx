@@ -27,11 +27,19 @@ vi.mock('../../api/needs', () => ({
   getMyNeeds: vi.fn(),
 }))
 
-const page = (items: Need[], extra = {}) => ({ items, page: 1, limit: 20, total: items.length, totalPages: 1, ...extra })
+const page = (items: Need[], extra = {}) => ({
+  items,
+  page: 1,
+  limit: 20,
+  total: items.length,
+  totalPages: 1,
+  ...extra,
+})
 
 beforeEach(() => {
   vi.mocked(loadListingMeta).mockReset().mockResolvedValue(META)
-  for (const fn of [getNeeds, createNeed, getNeed, updateNeed, closeNeed, getMyNeeds, getListings]) vi.mocked(fn).mockReset()
+  for (const fn of [getNeeds, createNeed, getNeed, updateNeed, closeNeed, getMyNeeds, getListings])
+    vi.mocked(fn).mockReset()
 })
 
 function render(ui: React.ReactElement, path: string, route = path, profile: MyProfile = SARA_WITH_NAME) {
@@ -148,8 +156,11 @@ describe('NeedDetailPage', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Need help with SQL joins' })).toBeInTheDocument()
     expect(screen.getByText('Free help')).toBeInTheDocument()
-    expect(screen.getByText('Usually free: Tuesday morning.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Edit need/ })).toHaveAttribute('href', '/needs/4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c7d/edit')
+    expect(screen.getByText('Tuesday')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Edit need/ })).toHaveAttribute(
+      'href',
+      '/needs/4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c7d/edit',
+    )
   })
 
   it('closes after confirming and shows the closed state', async () => {
@@ -169,11 +180,16 @@ describe('NeedDetailPage', () => {
     expect(screen.queryByRole('link', { name: /Edit need/ })).not.toBeInTheDocument()
   })
 
-  it("invites others to post a matching listing instead of showing owner actions", async () => {
-    vi.mocked(getNeed).mockResolvedValue(makeNeed({ owner: { id: 'x', displayName: 'Bilal' }, viewerCan: { edit: false, close: false } }))
+  it('invites others to post a matching listing instead of showing owner actions', async () => {
+    vi.mocked(getNeed).mockResolvedValue(
+      makeNeed({ owner: { id: 'x', displayName: 'Bilal' }, viewerCan: { edit: false, close: false } }),
+    )
     render(<NeedDetailPage />, '/needs/:id', '/needs/4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c7d')
 
-    expect(await screen.findByRole('link', { name: /Have something that fits/ })).toHaveAttribute('href', '/listings/new')
+    expect(await screen.findByRole('link', { name: /Have something that fits/ })).toHaveAttribute(
+      'href',
+      '/listings/new',
+    )
     expect(screen.queryByRole('button', { name: /Close need/ })).not.toBeInTheDocument()
   })
 
@@ -228,10 +244,15 @@ describe('MyNeedsPage', () => {
 
 describe('Browse → Needs tab', () => {
   it('loads needs with the filters from the URL, and the tabs keep those filters', async () => {
-    vi.mocked(getNeeds).mockResolvedValue(page([makeNeed({ owner: { id: 'x', displayName: 'Bilal' }, viewerCan: { edit: false, close: false } })]))
+    vi.mocked(getNeeds).mockResolvedValue(
+      page([makeNeed({ owner: { id: 'x', displayName: 'Bilal' }, viewerCan: { edit: false, close: false } })]),
+    )
     render(<BrowseNeedsPage />, '/needs', '/needs?q=sql&type=skill&page=2')
 
-    expect(await screen.findByRole('link', { name: 'Need help with SQL joins' })).toHaveAttribute('href', '/needs/4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c7d')
+    expect(await screen.findByRole('link', { name: 'Need help with SQL joins' })).toHaveAttribute(
+      'href',
+      '/needs/4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c7d',
+    )
     expect(vi.mocked(getNeeds).mock.lastCall![0]).toMatchObject({ q: 'sql', type: ['skill'], page: 2 })
     expect(screen.getByRole('link', { name: 'Needs' })).toHaveAttribute('aria-current', 'page')
     // Switching to Listings keeps the search and filters, back on page 1:

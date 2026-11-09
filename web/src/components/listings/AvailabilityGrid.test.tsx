@@ -101,10 +101,15 @@ describe('AvailabilityView (listing page)', () => {
     expect(screen.getByText('Flexible')).toBeInTheDocument()
   })
 
-  it('gives screen readers one sentence instead of 21 table cells', () => {
-    render(<AvailabilityView options={OPTIONS} value={['sat_evening', 'tue_morning']} />)
+  it('lists only the days with times, in week order, instead of a 21-cell grid', () => {
+    render(<AvailabilityView options={OPTIONS} value={['sat_evening', 'tue_morning', 'tue_evening']} />)
 
-    expect(screen.getByText('Usually free: Tuesday morning, Saturday evening.')).toBeInTheDocument()
-    expect(screen.queryByRole('table')).not.toBeInTheDocument() // the visual grid is aria-hidden
+    const days = screen.getAllByRole('listitem')
+    expect(days).toHaveLength(2)
+    expect(days[0]).toHaveTextContent('Tuesday')
+    expect(days[0]).toHaveTextContent('Morning')
+    expect(days[0]).toHaveTextContent('Evening')
+    expect(days[1]).toHaveTextContent('Saturday')
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 })

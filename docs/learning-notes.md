@@ -1409,3 +1409,34 @@ The next run showed a second problem: the queued transaction **timed out**. Each
 2. Why are cancel reasons fixed codes instead of a text box?
 3. Why must `/summary` be registered before `/:id`?
 4. What does `/exchange-options` contain, and why is it public?
+
+---
+
+### M4c / M4e / M4g — The exchange screens (web)
+
+The whole exchange flow in the browser: send a request, follow it, plan a meeting, swap contacts, and complete it. These screens are a thin layer over the M4 API — they never re-decide a rule.
+
+**What a student can now do:**
+- From a listing, **Request this** (EXC-01): pick how to exchange (only the ways the listing allows), add a note, set a return date for a loan with our own date picker.
+- **Exchanges** (EXC-02): every request they sent or received, split Open/Past and All/Received/Sent. Rows waiting on them say **"Your move"**.
+- **Exchange page** (EXC-03): the status and a progress line (Requested › Accepted › Meeting agreed › Handed over › Completed), one **"What's next"** card with only the buttons the API allows, then the meeting, contacts, the request note and the History.
+- **Meeting** (M4e): either side suggests a public campus place + a time, the other confirms; changing the plan clears its confirmation.
+- **Contacts** (M4g): share WhatsApp / Instagram / university email, revealed only when both have shared.
+
+17 new web tests (193 web tests in total).
+
+#### New concepts
+
+**The client shows rules; it doesn't own them.** Every button on the exchange page is gated by the API's `viewerCan`, and the "What's next" heading is the API's `nextStep.label`. The page never works out "can this person accept now?" itself. So the same screen is correct for the requester and the owner, at every status, with no `if role === 'owner'` logic scattered around. A test renders the page with different `viewerCan` and checks only those buttons appear.
+
+**One source for "whose move".** The header badge, the Home "Needs your action" list, each Exchanges row's "Your move", and the exchange page's "What's next" all read the same `nextStep` from the API. They can't disagree.
+
+**Our own date picker, not `<input type="date">`.** Native date inputs look and behave differently in every browser, can't show our min/max nicely, and can't be styled for dark mode. `DatePicker` is a month calendar that follows the WAI-ARIA pattern: arrow keys move a day/week, PageUp/Down a month, Enter chooses, Esc closes; days outside the allowed range stay focusable but can't be chosen (so arrow keys never get stuck). It works in plain "YYYY-MM-DD" strings, and `campusTime.ts` turns a chosen day + time into the ISO value with the campus offset the API expects.
+
+**Designing from a prototype without copying it.** The user's prototype gave the look and the content, not the final layout. Each screen was rebuilt around one question ("what do I do now?") and duplicate controls were removed — Home lost its own search bar and extra Post button, the landing's hero stopped linking signed-out visitors to pages they can't open, and the footer stopped repeating the header.
+
+#### Questions I should be able to answer
+1. Why does every action button depend on `viewerCan` instead of the status?
+2. How do the header badge and the exchange page always agree on whose move it is?
+3. Why build our own date picker instead of using the browser's?
+4. How does a chosen day become a time the API accepts, in the right time zone?

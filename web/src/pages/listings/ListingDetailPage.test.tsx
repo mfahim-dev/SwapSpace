@@ -37,7 +37,7 @@ describe('ListingDetailPage', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'SQL help for beginners' })).toBeInTheDocument()
     expect(getListingMock).toHaveBeenCalledWith('3f9a1c7e-5b2d-4e8f-9a6c-0d1e2f3a4b5c')
     expect(screen.getByText('Free help')).toBeInTheDocument() // label, not "free_help"
-    expect(screen.getByText('Usually free: Saturday morning.')).toBeInTheDocument() // screen-reader sentence for the grid
+    expect(screen.getByText('Saturday')).toBeInTheDocument() // the one day with a ticked time
     expect(screen.getByText('Sara K.')).toBeInTheDocument()
   })
 
@@ -52,12 +52,18 @@ describe('ListingDetailPage', () => {
   })
 
   it("hides owner actions on someone else's listing", async () => {
-    renderDetail(makeListing({ owner: { id: 'other', displayName: 'Bilal' }, viewerCan: { edit: false, archive: false } }))
+    renderDetail(
+      makeListing({ owner: { id: 'other', displayName: 'Bilal' }, viewerCan: { edit: false, archive: false } }),
+    )
 
     await screen.findByRole('heading', { level: 1 })
     expect(screen.queryByRole('link', { name: /Edit listing/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Archive/ })).not.toBeInTheDocument()
-    expect(screen.getByText('Sending an exchange request is coming soon.')).toBeInTheDocument()
+    // The request action loads my sent exchanges; without a match it offers "Request this".
+    expect(await screen.findByRole('link', { name: /Request this/ })).toHaveAttribute(
+      'href',
+      '/listings/3f9a1c7e-5b2d-4e8f-9a6c-0d1e2f3a4b5c/request',
+    )
   })
 
   it('asks for confirmation before archiving, and Cancel changes nothing', async () => {
@@ -76,7 +82,11 @@ describe('ListingDetailPage', () => {
   it('archives after confirming, then shows the archived state without owner actions', async () => {
     const user = userEvent.setup()
     archiveListingMock.mockResolvedValue(
-      makeListing({ status: 'archived', archivedAt: '2026-11-09T09:00:00.000Z', viewerCan: { edit: false, archive: false } }),
+      makeListing({
+        status: 'archived',
+        archivedAt: '2026-11-09T09:00:00.000Z',
+        viewerCan: { edit: false, archive: false },
+      }),
     )
     renderDetail(makeListing())
 
@@ -112,12 +122,18 @@ describe('ListingDetailPage', () => {
     getListingMock.mockResolvedValue(makeListing({ viewerCan: { edit: false, archive: false } }))
     renderWithAuth(<ListingDetailPage />, {
       path: '/listings/:id',
-      route: { pathname: '/listings/3f9a1c7e-5b2d-4e8f-9a6c-0d1e2f3a4b5c', state: { from: '/listings?q=sql&type=skill' } },
+      route: {
+        pathname: '/listings/3f9a1c7e-5b2d-4e8f-9a6c-0d1e2f3a4b5c',
+        state: { from: '/listings?q=sql&type=skill' },
+      },
       session: SIGNED_IN,
       account: { status: 'ready', profile: SARA_WITH_NAME },
     })
 
-    expect(await screen.findByRole('link', { name: 'Back to results' })).toHaveAttribute('href', '/listings?q=sql&type=skill')
+    expect(await screen.findByRole('link', { name: 'Back to results' })).toHaveAttribute(
+      'href',
+      '/listings?q=sql&type=skill',
+    )
   })
 
   it('offers a retry for other errors', async () => {

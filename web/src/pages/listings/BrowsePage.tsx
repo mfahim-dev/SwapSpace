@@ -1,7 +1,13 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client'
-import { browseQuery, getListings, type BrowseFilters as Filters, type ListingMeta, type Page } from '../../api/listings'
+import {
+  browseQuery,
+  getListings,
+  type BrowseFilters as Filters,
+  type ListingMeta,
+  type Page,
+} from '../../api/listings'
 import { getNeeds } from '../../api/needs'
 import { RequireSignedIn } from '../../auth/RequireSignedIn'
 import { BrowseFilters } from '../../components/listings/BrowseFilters'
@@ -64,14 +70,18 @@ const NEEDS_KIND: BrowseKind<Awaited<ReturnType<typeof getNeeds>>['items'][numbe
 export function BrowsePage() {
   useDocumentTitle('Browse listings')
   return (
-    <RequireSignedIn>{() => <ListingMetaGate>{(meta) => <Browse meta={meta} kind={LISTINGS_KIND} />}</ListingMetaGate>}</RequireSignedIn>
+    <RequireSignedIn>
+      {() => <ListingMetaGate>{(meta) => <Browse meta={meta} kind={LISTINGS_KIND} />}</ListingMetaGate>}
+    </RequireSignedIn>
   )
 }
 
 export function BrowseNeedsPage() {
   useDocumentTitle('Browse needs')
   return (
-    <RequireSignedIn>{() => <ListingMetaGate>{(meta) => <Browse meta={meta} kind={NEEDS_KIND} />}</ListingMetaGate>}</RequireSignedIn>
+    <RequireSignedIn>
+      {() => <ListingMetaGate>{(meta) => <Browse meta={meta} kind={NEEDS_KIND} />}</ListingMetaGate>}
+    </RequireSignedIn>
   )
 }
 
@@ -140,15 +150,10 @@ function Browse<T extends { id: string }>({ meta, kind }: { meta: ListingMeta; k
 
   return (
     <div className="container page">
-      <div className="page-header page-header--with-action">
-        <div>
-          <h1>Browse</h1>
-          <p className="muted">{kind.intro}</p>
-        </div>
-        <Link to={kind.postTo} className="button button--secondary">
-          <Icon name="plus" size={18} />
-          {kind.postLabel}
-        </Link>
+      {/* Posting is the header's job; an empty result still offers it in context. */}
+      <div className="page-header">
+        <h1>Browse</h1>
+        <p className="muted">{kind.intro}</p>
       </div>
 
       <Segmented
@@ -159,7 +164,11 @@ function Browse<T extends { id: string }>({ meta, kind }: { meta: ListingMeta; k
         ]}
       />
 
-      <SearchBox key={filters.q ?? ''} initial={filters.q ?? ''} onSearch={(q) => change({ q: q || undefined }, { replace: false })} />
+      <SearchBox
+        key={filters.q ?? ''}
+        initial={filters.q ?? ''}
+        onSearch={(q) => change({ q: q || undefined }, { replace: false })}
+      />
 
       <div className="browse-layout">
         <div className="browse-layout__filters">

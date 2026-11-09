@@ -6,11 +6,23 @@ const parse = (qs: string) => parseBrowseParams(new URLSearchParams(qs))
 
 describe('parseBrowseParams', () => {
   it('gives empty filters for a plain /listings', () => {
-    expect(parse('')).toEqual({ q: undefined, category: undefined, type: [], mode: [], availability: [], sort: 'newest', page: 1 })
+    expect(parse('')).toEqual({
+      q: undefined,
+      category: undefined,
+      type: [],
+      mode: [],
+      availability: [],
+      sort: 'newest',
+      page: 1,
+    })
   })
 
   it('reads search, category, lists, sort and page from the URL', () => {
-    expect(parse('q=sql+joins&category=databases&type=skill&mode=free_help,skill_exchange&availability=tue_morning&sort=oldest&page=3')).toEqual({
+    expect(
+      parse(
+        'q=sql+joins&category=databases&type=skill&mode=free_help,skill_exchange&availability=tue_morning&sort=oldest&page=3',
+      ),
+    ).toEqual({
       q: 'sql joins',
       category: 'databases',
       type: ['skill'],
@@ -21,9 +33,14 @@ describe('parseBrowseParams', () => {
     })
   })
 
-  it('falls back to safe defaults for nonsense page and sort values', () => {
-    expect(parse('page=abc&sort=random')).toMatchObject({ page: 1, sort: 'newest' })
+  it('falls back to safe defaults for a nonsense page number', () => {
+    expect(parse('page=abc')).toMatchObject({ page: 1 })
     expect(parse('page=-4')).toMatchObject({ page: 1 })
+  })
+
+  it('keeps an unknown sort as-is (the API validates it and the page offers Clear)', () => {
+    expect(parse('sort=random')).toMatchObject({ sort: 'random' })
+    expect(parse('')).toMatchObject({ sort: 'newest' })
   })
 })
 

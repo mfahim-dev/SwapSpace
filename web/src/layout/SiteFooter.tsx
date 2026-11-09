@@ -1,49 +1,41 @@
 import { Link } from 'react-router'
+import { useAuth } from '../auth/AuthContext'
 import { LogoMark } from '../components/ui/Icon'
 
-// Three columns (DESIGN.md §9): about · explore · trust. Only links to pages that exist;
-// Safety, Privacy and "Report a problem" are added when those pages are built.
+// A quiet footer. It doesn't repeat the header's navigation; it only links to things the
+// header doesn't have. "How it works" and "Trust and safety" are sections of the landing
+// page, so they're only offered to visitors who can see that page. Safety, Privacy and
+// "Report a problem" pages are added when they exist.
 export function SiteFooter() {
+  const { session } = useAuth()
+  const signedOut = session.status === 'signedOut'
   return (
     <footer className="site-footer">
-      <div className="container site-footer__grid">
+      <div className="container site-footer__inner">
         <div className="site-footer__about">
           <p className="brand">
             <LogoMark size={24} />
             <span>SwapSpace</span>
           </p>
-          <p>A resource and skill exchange for university students. No money, private by default.</p>
+          <p>A student-run pilot for one university campus. No money, private by default.</p>
         </div>
-        <nav aria-label="Explore">
-          <h2>Explore</h2>
-          <ul>
-            <li>
-              <Link to="/listings">Browse listings</Link>
-            </li>
-            <li>
-              <Link to="/needs">Browse needs</Link>
-            </li>
-            <li>
-              <Link to="/#how">How it works</Link>
-            </li>
-          </ul>
-        </nav>
-        <nav aria-label="Trust">
-          <h2>Trust</h2>
-          <ul>
-            <li>
-              <Link to="/#trust">Trust and safety</Link>
-            </li>
+        <nav aria-label="Footer">
+          <ul className="site-footer__links">
+            {signedOut && (
+              <>
+                <li>
+                  <Link to="/#how">How it works</Link>
+                </li>
+                <li>
+                  <Link to="/#trust">Trust and safety</Link>
+                </li>
+              </>
+            )}
             <li>
               <Link to="/status">System status</Link>
             </li>
           </ul>
         </nav>
-      </div>
-      <div className="site-footer__bottom">
-        <div className="container">
-          <p>A university community project. Student pilot for campus members only.</p>
-        </div>
       </div>
     </footer>
   )
