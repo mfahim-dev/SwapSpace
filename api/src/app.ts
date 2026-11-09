@@ -10,6 +10,7 @@ import type { AccountLookup } from "./lib/auth/types.js";
 import { getAccountForAuth } from "./services/profile.service.js";
 import { createRequireAuth } from "./middleware/requireAuth.js";
 import { createApiV1Router } from "./routes/index.js";
+import { globalLimiter } from "./middleware/rateLimit.js";
 
 interface AppOptions {
   // Checks login tokens. Defaults to Supabase; tests pass one that trusts a local key.
@@ -28,6 +29,9 @@ export function createApp({
 }: AppOptions = {}) {
   const app = express();
 
+  // So rate limiting sees the real client IP when we're behind a proxy (0 = none locally).
+  app.set("trust proxy", env.TRUST_PROXY);
+
   app.use(helmet());
   // Browsers need CORS. A future Flutter app doesn't, so this setting won't affect it.
   app.use(cors({ origin: env.WEB_ORIGIN }));
@@ -39,7 +43,8 @@ export function createApp({
     allowedEmailDomains,
     lookupAccount,
   });
-  app.use("/api/v1", createApiV1Router({ requireAuth, allowedEmailDomains }));
+  // Global per-IP flood brake on everything under /api/v1 (health stays unlimited).
+  app.use("/api/v1", globalLimiter, createApiV1Router({ requireAuth, allowedEmailDomains }));
 
   app.use(notFound);
   app.use(errorHandler);

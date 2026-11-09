@@ -239,7 +239,7 @@ v2 past-paper routes (`/courses`, `/past-papers`, `/admin/past-papers`...) are s
 ## Security and privacy
 
 - Verify tokens on the API; enforce ownership on edits and role checks on moderation.
-- Rate-limit sensitive endpoints where practical.
+- Rate-limit sensitive endpoints where practical. **Done (2026-11-09):** `express-rate-limit` — a global 300/min per-IP brake on all `/api/v1` (DoS/flood), and a tighter 40/min **per signed-in user** on the exchange write routes (create/accept/reject/withdraw/status/meeting/contact). Skipped under `NODE_ENV=test`. In-memory store (fine for a single-instance pilot; use Redis if multi-instance). Set `TRUST_PROXY` (env) to the number of proxies in production so the per-IP limit sees the real client IP; never `true`.
 - Uploads: limit size and MIME types, do not trust extensions.
 - Email, phone, exact contact details **private by default**.
 - Reporter identity is never exposed publicly. Moderator actions write an audit entry.
