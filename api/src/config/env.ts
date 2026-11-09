@@ -7,6 +7,10 @@ const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(4000),
   WEB_ORIGIN: z.string().url().default("http://localhost:5173"),
+  // How many reverse proxies sit in front of us, so rate limiting sees the real client IP
+  // (not the proxy's). 0 = none (local/dev). Behind one load balancer/host, set to 1.
+  // Never "true": that would let clients spoof X-Forwarded-For to dodge the IP limit.
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   // Optional during M1 so the API can start before Supabase is set up.
   DATABASE_URL: z.string().min(1).optional(),
   // Public project URL, e.g. https://abcd.supabase.co. Used to fetch the public keys
