@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router'
 import { getExchangeSummary } from '../api/exchanges'
 import { useAuth } from '../auth/AuthContext'
 import { ThemeToggle } from '../components/ThemeToggle'
+import { UserMenu } from './UserMenu'
 import { Icon, LogoMark } from '../components/ui/Icon'
 import { emailName } from '../lib/displayEmail'
 import { initials } from '../lib/initials'
@@ -84,32 +85,17 @@ export function SiteHeader() {
               Post
             </Link>
           )}
-          <ThemeToggle />
           {session.status === 'signedIn' && (
-            <>
-              <Link
-                to="/profile"
-                className="avatar-link"
-                aria-label="Your profile"
-                title={profile?.displayName ?? emailName(session.email)}
-              >
-                <span className="avatar" aria-hidden="true">
-                  {initials(profile?.displayName, emailName(session.email))}
-                </span>
-              </Link>
-              <button
-                type="button"
-                className="icon-button"
-                onClick={() => void signOut()}
-                aria-label="Log out"
-                title="Log out"
-              >
-                <Icon name="logout" size={18} />
-              </button>
-            </>
+            <UserMenu
+              name={profile?.displayName ?? emailName(session.email)}
+              email={session.email}
+              initials={initials(profile?.displayName, emailName(session.email))}
+              onSignOut={() => void signOut()}
+            />
           )}
           {session.status === 'signedOut' && (
             <>
+              <ThemeToggle />
               {pathname !== '/login' && (
                 <Link to="/login" className="button button--ghost button--sm">
                   Log in
