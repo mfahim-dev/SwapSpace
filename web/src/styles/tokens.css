@@ -37,11 +37,11 @@
   --color-on-primary: #ffffff;
   --color-focus: #1e3d31;
 
-  /* Offer vs need: ONLY for the "Need" label and the need ⇄ offer pair (DESIGN.md §2) */
-  --color-offer: #0b5e4d;
-  --color-offer-soft: #ddefe9;
-  --color-need: #a3361a;
-  --color-need-soft: #fbe6dc;
+  /* "Need" amber accent (offers stay in the brand green; needs get this one accent) */
+  /* "Need" accent: a single calm amber (not a competing red), so offers stay in the brand
+     green and needs are still instantly distinguishable. 5.2:1 on the soft background. */
+  --color-need: #875111;
+  --color-need-soft: #faecd0;
 
   /* Status */
   --color-success-bg: #dcfce7;
@@ -70,11 +70,12 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --color-bg: #0f1512;
-  --color-surface: #161d19;
-  --color-surface-muted: #1e2621;
-  --color-border: #2a342e;
-  --color-border-strong: #6e7a72; /* 3.8:1 on surface */
+  /* Page sits clearly darker than cards so surfaces lift off it (wider than before). */
+  --color-bg: #0a0e0c;
+  --color-surface: #171f1b;
+  --color-surface-muted: #212b26;
+  --color-border: #313d36; /* a touch lighter, so card edges are visible on the dark page */
+  --color-border-strong: #727e76; /* 3.9:1 on surface */
 
   --color-text: #e9eee9; /* 15.7:1 */
   --color-text-muted: #a5b0a8; /* 7.7:1 on surface */
@@ -90,10 +91,8 @@
   --color-on-primary: #ffffff;
   --color-focus: #8fd0b0;
 
-  --color-offer: #8ee0c3;
-  --color-offer-soft: #12302a;
-  --color-need: #f5a98f;
-  --color-need-soft: #3a1f17;
+  --color-need: #e6b25c; /* amber, 8:1 on its soft background */
+  --color-need-soft: #2c2410;
 
   --color-success-bg: #0f2a1d;
   --color-success-text: #86efac;

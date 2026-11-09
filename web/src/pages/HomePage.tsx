@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { getExchangeSummary } from '../api/exchanges'
-import { getListings, type BrowseFilters } from '../api/listings'
+import { getListings, getMyListings, type BrowseFilters } from '../api/listings'
+import { getMyNeeds } from '../api/needs'
 import type { MyProfile } from '../api/me'
 import { useAuth } from '../auth/AuthContext'
 import { RequireSignedIn } from '../auth/RequireSignedIn'
@@ -216,25 +217,26 @@ function Landing() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Signed in: what needs me, and what's new (DESIGN.md HOME-01).        */
-/* Posting lives in the header (Post) and searching on Browse, so Home  */
-/* doesn't repeat them. "Suggested for you" arrives with matching (M5). */
-/* ------------------------------------------------------------------ */
+/* Signed in: a calm dashboard that answers "what should I do now?" (DESIGN.md HOME-01).  */
+/* Posting lives in the header and searching on Browse, so Home never repeats them.        */
+/* HCI: visibility of status (the overview counts), recognition over recall (clear entry   */
+/* points), and no empty void — content (New on campus) is always there. Matching (M5)      */
+/* will add "Suggested for you".                                                            */
+/* --------------------------------------------------------------------------------------- */
 
 const NEWEST: BrowseFilters = { type: [], mode: [], availability: [], sort: 'newest', page: 1 }
 
 function Dashboard({ profile }: { profile: MyProfile }) {
   useDocumentTitle('Home')
-  const name = profile.displayName ?? emailName(profile.email)
 
   return (
     <div className="container page page--home">
-      <section className="home-head" aria-labelledby="welcome-heading">
+      <section className="home-welcome" aria-labelledby="welcome-heading">
         <span className="avatar avatar--lg" aria-hidden="true">
           {initials(profile.displayName, emailName(profile.email))}
         </span>
-        <div className="home-head__text">
-          <h1 id="welcome-heading">Welcome, {name}</h1>
+        <div className="home-welcome__text">
+          <h1 id="welcome-heading">Welcome back, {profile.displayName?.trim() || emailName(profile.email)}</h1>
           {/* Just the email (registration number in capitals), no "Signed in as" label. */}
           <p>{displayEmail(profile.email)}</p>
         </div>
@@ -262,7 +264,7 @@ function Dashboard({ profile }: { profile: MyProfile }) {
       <ExchangeMetaGate>
         {(meta) => (
           <div className="home-sections">
-            <NeedsYourAction meta={meta} />
+            <Overview meta={meta} />
             <NewOnCampus meta={meta} />
           </div>
         )}
@@ -271,54 +273,120 @@ function Dashboard({ profile }: { profile: MyProfile }) {
   )
 }
 
-function NeedsYourAction({ meta }: { meta: ExchangeMeta }) {
-  const { state, reload } = useLoader('home-summary', getExchangeSummary)
+const OPEN = ['pending', 'accepted', 'in_progress'] as const
+const sumOpen = (counts: Record<string, number>) => OPEN.reduce((n, status) => n + (counts[status] ?? 0), 0)
+
+interface Stat {
+  key: string
+  label: string
+  value: number
+  icon: IconName
+  to: string
+  highlight?: boolean
+  hint: string
+}
+
+// One short request per card, in parallel: the exchange summary, and my active posts.
+function loadHome() {
+  return Promise.all([getExchangeSummary(), getMyListings({ status: 'active' }), getMyNeeds({ status: 'open' })]).then(
+    ([summary, listings, needs]) => {
+      const open = sumOpen(summary.counts.received) + sumOpen(summary.counts.sent)
+      const yourMove = summary.needsAction.total
+      return {
+        summary,
+        posts: listings.total + needs.total,
+        yourMove,
+        waiting: Math.max(0, open - yourMove), // open exchanges split: your move + waiting on them
+      }
+    },
+  )
+}
+
+// The overview: three counts (your move + waiting on others = all open exchanges, so they
+// never overlap), then the exchanges that need you, if any. Replaces the old empty "caught
+// up" card that dominated the page with nothing in it.
+function Overview({ meta }: { meta: ExchangeMeta }) {
+  const { state, reload } = useLoader('home-overview', loadHome)
+
+  if (state.status === 'loading') {
+    return (
+      <p className="loading-inline" role="status">
+        <Spinner /> Loading your dashboard…
+      </p>
+    )
+  }
+  if (state.status === 'error') {
+    return <ErrorState title="We couldn't load your dashboard" error={state.error} onRetry={reload} />
+  }
+
+  const { summary, posts, yourMove, waiting } = state.data
+  const stats: Stat[] = [
+    {
+      key: 'move',
+      label: 'Your move',
+      value: yourMove,
+      icon: 'arrowRight',
+      to: '/exchanges',
+      highlight: yourMove > 0,
+      hint: yourMove > 0 ? 'need you now' : 'all caught up',
+    },
+    {
+      key: 'waiting',
+      label: 'Waiting on others',
+      value: waiting,
+      icon: 'clock',
+      to: '/exchanges',
+      hint: waiting === 1 ? 'in progress' : 'in progress',
+    },
+    { key: 'posts', label: 'Your posts', value: posts, icon: 'box', to: '/me/listings', hint: 'offers and needs' },
+  ]
+
   return (
-    <section className="home-section" aria-labelledby="action-heading">
-      <div className="section-head">
-        <h2 id="action-heading" className="section-head__title">
-          Needs your action
-          {state.status === 'ready' && state.data.needsAction.total > 0 && (
-            <span className="count-badge">{state.data.needsAction.total}</span>
+    <>
+      <section aria-label="Your activity">
+        <ul className="stat-grid">
+          {stats.map((stat) => (
+            <li key={stat.key}>
+              <Link to={stat.to} className={`stat-tile${stat.highlight ? ' stat-tile--go' : ''}`}>
+                <span className="stat-tile__top">
+                  <span className="stat-tile__icon" aria-hidden="true">
+                    <Icon name={stat.icon} size={18} />
+                  </span>
+                  <span className="stat-tile__value">{stat.value}</span>
+                </span>
+                <span className="stat-tile__label">{stat.label}</span>
+                <span className="stat-tile__hint small">{stat.hint}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {summary.items.length > 0 && (
+        <section className="home-section" aria-labelledby="action-heading">
+          <div className="section-head">
+            <h2 id="action-heading" className="section-head__title">
+              Needs your action
+              <span className="count-badge">{summary.needsAction.total}</span>
+            </h2>
+            <Link to="/exchanges" className="text-link">
+              All exchanges <Icon name="arrowRight" size={16} />
+            </Link>
+          </div>
+          <ul className="exchange-list">
+            {summary.items.map((exchange) => (
+              <ExchangeRow key={exchange.id} exchange={exchange} meta={meta} />
+            ))}
+          </ul>
+          {summary.needsAction.total > summary.items.length && (
+            <p className="small muted">
+              And {summary.needsAction.total - summary.items.length} more on your <Link to="/exchanges">Exchanges</Link>{' '}
+              page.
+            </p>
           )}
-        </h2>
-        <Link to="/exchanges" className="text-link">
-          All exchanges <Icon name="arrowRight" size={16} />
-        </Link>
-      </div>
-      {state.status === 'loading' && (
-        <p className="loading-inline" role="status">
-          <Spinner /> Checking your exchanges…
-        </p>
+        </section>
       )}
-      {state.status === 'error' && (
-        <ErrorState title="We couldn't check your exchanges" error={state.error} onRetry={reload} />
-      )}
-      {state.status === 'ready' &&
-        (state.data.items.length > 0 ? (
-          <>
-            <ul className="exchange-list">
-              {state.data.items.map((exchange) => (
-                <ExchangeRow key={exchange.id} exchange={exchange} meta={meta} />
-              ))}
-            </ul>
-            {state.data.needsAction.total > state.data.items.length && (
-              <p className="small muted">
-                And {state.data.needsAction.total - state.data.items.length} more on your{' '}
-                <Link to="/exchanges">Exchanges</Link> page.
-              </p>
-            )}
-          </>
-        ) : (
-          <p className="caught-up">
-            <Icon name="checkCircle" size={20} />
-            <span>
-              You're all caught up. When someone requests one of your listings or answers your request, it shows up
-              here.
-            </span>
-          </p>
-        ))}
-    </section>
+    </>
   )
 }
 

@@ -216,14 +216,60 @@ time, .tabular { font-variant-numeric: tabular-nums; }
   flex: none;
 }
 
-.avatar-link {
-  display: inline-grid;
-  place-items: center;
-  border-radius: 50%;
-  text-decoration: none;
+/* Account menu button (avatar + chevron) and its popup. */
+.user-menu { position: relative; }
+.avatar-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0.25rem 0.5rem 0.25rem 0.25rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  background: transparent;
   color: var(--color-text);
+  cursor: pointer;
 }
-.avatar-link:hover .avatar { border-color: var(--color-primary); }
+.avatar-button:hover { border-color: var(--color-border-strong); }
+.avatar-button[aria-expanded='true'] { border-color: var(--color-border-strong); background: var(--color-surface-muted); }
+.avatar-button__chevron { color: var(--color-text-muted); transition: transform 150ms ease; }
+.avatar-button[aria-expanded='true'] .avatar-button__chevron { transform: rotate(180deg); }
+.user-menu__popup {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: 50;
+  width: 16rem;
+  max-width: calc(100vw - var(--space-8));
+  padding: var(--space-2);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+}
+.user-menu__head { padding: var(--space-3) var(--space-3) var(--space-2); }
+.user-menu__name { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.user-menu__email { margin: 0.1rem 0 0; font-size: var(--text-sm); color: var(--color-text-muted); overflow-wrap: anywhere; }
+.user-menu__group { padding-top: var(--space-1); margin-top: var(--space-1); border-top: 1px solid var(--color-border); }
+.user-menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.user-menu__item svg { color: var(--color-text-muted); flex: none; }
+.user-menu__item:hover, .user-menu__item:focus-visible { background: var(--color-surface-muted); }
+.user-menu__item--danger { color: var(--color-danger); }
+.user-menu__item--danger svg { color: var(--color-danger); }
 
 .avatar {
   display: inline-grid;
@@ -731,18 +777,48 @@ time, .tabular { font-variant-numeric: tabular-nums; }
    Home (signed in), DESIGN.md §9 HOME-01
    ===================================================================== */
 .page--home { max-width: 70rem; }
-.home-head {
+.home-welcome {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-4);
-  margin-bottom: var(--space-6);
+  gap: var(--space-3);
+  margin-bottom: var(--space-7);
 }
-.home-head__text { flex: 1 1 16rem; min-width: 0; }
-.home-head h1 { margin: 0; font-size: clamp(1.875rem, 1.5rem + 1.2vw, 2.25rem); overflow-wrap: anywhere; }
-.home-head p { margin: 0; color: var(--color-text-muted); overflow-wrap: anywhere; }
+.home-welcome__text { min-width: 0; }
+/* Smaller than before: the greeting shouldn't dominate the page. */
+.home-welcome h1 { margin: 0; font-size: clamp(1.6rem, 1.3rem + 1.1vw, 2.1rem); line-height: 1.12; overflow-wrap: anywhere; }
+.home-welcome p { margin: 0.15rem 0 0; font-size: var(--text-sm); color: var(--color-text-muted); overflow-wrap: anywhere; }
 
-.home-sections { display: grid; gap: var(--space-10); margin-top: var(--space-4); }
+.home-sections { display: grid; gap: var(--space-10); }
+
+/* Overview: three status tiles (your move + waiting = all open exchanges, so no overlap). */
+.stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+@media (max-width: 34rem) {
+  .stat-grid { grid-template-columns: 1fr; }
+}
+.stat-tile {
+  display: grid;
+  gap: var(--space-1);
+  height: 100%;
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+.stat-tile:hover { border-color: var(--color-primary); transform: translateY(-2px); color: var(--color-text); }
+.stat-tile__top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.stat-tile__icon { display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--radius); background: var(--color-surface-muted); color: var(--color-text-muted); }
+.stat-tile__value { font-family: var(--font-display); font-weight: 600; font-size: 2rem; line-height: 1; }
+.stat-tile__label { font-weight: 600; }
+.stat-tile__hint { color: var(--color-text-muted); }
+/* "Your move" with work waiting: brand-accented so the one thing that needs you stands out. */
+.stat-tile--go { border-color: var(--color-brand); background: var(--color-primary-soft); }
+.stat-tile--go .stat-tile__icon { background: var(--color-brand); color: var(--color-on-brand); }
+.stat-tile--go .stat-tile__value, .stat-tile--go .stat-tile__label { color: var(--color-primary-soft-text); }
+
+.home-section { display: grid; gap: var(--space-4); align-content: start; }
 .home-section { display: grid; gap: var(--space-4); align-content: start; }
 .section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-4); }
 .section-head__title { display: inline-flex; align-items: center; gap: var(--space-3); margin: 0; font-size: var(--text-xl); }
@@ -760,19 +836,6 @@ time, .tabular { font-variant-numeric: tabular-nums; }
   font-size: var(--text-sm);
   font-weight: 700;
 }
-.caught-up {
-  display: flex;
-  gap: var(--space-3);
-  align-items: flex-start;
-  margin: 0;
-  padding: var(--space-5);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  color: var(--color-text-muted);
-}
-.caught-up svg { color: var(--color-success-text); flex: none; margin-top: 0.1rem; }
-
 .setup-card {
   display: flex;
   flex-wrap: wrap;

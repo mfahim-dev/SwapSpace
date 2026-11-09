@@ -19,7 +19,7 @@ describe('HomePage', () => {
   it('asks new users to finish their profile', () => {
     renderWithAuth(<HomePage />, { session: SIGNED_IN, account: { status: 'ready', profile: SARA } })
 
-    expect(screen.getByRole('heading', { name: 'Welcome, sara.test' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Welcome back, sara.test' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Set up profile' })).toHaveAttribute('href', '/profile')
   })
 
@@ -29,7 +29,7 @@ describe('HomePage', () => {
       account: { status: 'ready', profile: { ...SARA, displayName: 'Sara K.' } },
     })
 
-    expect(screen.getByRole('heading', { name: 'Welcome, Sara K.' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Welcome back, Sara K.' })).toBeInTheDocument()
     expect(screen.queryByText('Finish setting up your profile')).not.toBeInTheDocument()
   })
 
