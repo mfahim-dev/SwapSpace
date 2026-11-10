@@ -1468,7 +1468,7 @@ The whole exchange flow in the browser: send a request, follow it, plan a meetin
 
 **Pure functions make rules testable.** `scoreMatch(need, listing, now)` takes plain objects and returns plain objects. There's no database and no clock inside: `now` is a parameter. So a test can say "updated exactly 24 hours ago gives 9 points" without waiting a day. The same goes for the worked example from CLAUDE.md. *C# analogy:* a static method with no side effects. *PHP analogy:* a function that only uses its arguments, no `$_SESSION`, no `mysqli_query`.
 
-**Filter in SQL, rank in code.** The database does the cheap, index-friendly part: active, same categories, overlapping modes (`&&` on Postgres arrays), and "no open request from me" (a `NOT EXISTS` subquery, written in Prisma as `none`). TypeScript does the explainable part: points and sentences. That keeps every rule in one readable file. The cost is that paging happens after scoring, in memory, which is fine for hundreds of rows. `docs/matching.md` §5 gives the upgrade path.
+**Filter in SQL, rank in code.** The database does the cheap, index-friendly part: active, same categories, overlapping modes (`&&` on Postgres arrays), and "no open request from me" (a `NOT EXISTS` subquery, written in Prisma as `none`). TypeScript does the explainable part: points and sentences. That keeps every rule in one readable file. The cost is that paging happens after scoring, in memory, which is fine for hundreds of rows. `docs/matching.md` §7 gives the upgrade path.
 
 **Stable order for paging.** Sorting only by score would let two 99s swap places between requests, so page 2 could repeat an item from page 1. Ending the sort with ids makes the order total.
 
@@ -1480,3 +1480,51 @@ The whole exchange flow in the browser: send a request, follow it, plan a meetin
 3. **Why are category and mode both hard rules and points?** They decide eligibility. Listing them as signals with points keeps the breakdown honest: the points always add up to the score, and the student sees every reason.
 4. **What if a category gets 10,000 listings?** Only the 500 most recently updated are scored. Next step: compute the score in SQL and page there, or precompute suggestions when a listing or need changes.
 5. **Why does an open request remove the listing from suggestions?** You've already acted on it, and "Request exchange" would fail with 409 `REQUEST_ALREADY_OPEN`.
+
+---
+
+### M5b: "Not useful" + mutual match (API)
+**Built:**
+- **Dismissing a suggestion:**
+  - `PUT /needs/:needId/dismissed-listings/:listingId` hides the listing from that need's suggestions.
+  - `DELETE` on the same path is Undo.
+  - Both return 204 and are safe to repeat.
+  - New table `match_dismissals`.
+- **Mutual match:** `kind: "mutual"` plus a `mutual` object that names the proof, but only when it has been checked both ways.
+- Spec: `docs/matching.md` §4–5.
+
+13 new tests (460 API tests in total).
+
+**What happens:**
+1. Sara sees Ali's "SQL help" for her need "SQL joins help".
+2. Sara has a "Casio fx-991" (lend), and Ali has an open need "Calculator for the exam" (lend or swap). So the suggestion says **mutual**: "Your “Casio fx-991” fits Ali K.'s need “Calculator for the exam”".
+3. She also sees Bilal's "DB notes" and taps **Not useful**. It disappears from "SQL joins help" (it could still appear for another of her needs).
+4. She taps **Undo** and it's back.
+
+#### New concepts
+
+**Idempotent requests.**
+- An operation is idempotent if doing it twice leaves the same result as doing it once.
+- `PUT` and `DELETE` are meant to be idempotent in HTTP. Phones on weak campus Wi-Fi retry requests, and users double-click, so this matters in practice.
+- Dismiss uses `upsert`: insert, or do nothing if the row is already there. Undo uses `deleteMany`: delete zero or one rows, no error.
+- *PHP/MySQL analogy:* `INSERT … ON DUPLICATE KEY UPDATE` and a `DELETE … WHERE` that may hit 0 rows.
+
+**A composite primary key.**
+- `match_dismissals` has no `id` column. Its primary key is the pair `(need_id, listing_id)`.
+- That says "one dismissal per pair" in the schema itself. A second insert is impossible, not just unlikely.
+- There's also no `user_id`, because the need already says who owns it. Storing it twice could let the two disagree (normalisation, 3NF).
+
+**Verify before you claim.**
+- CLAUDE.md says: never call something mutual unless it's checked.
+- So "mutual" isn't a guess or a score boost. It's a second run of the same hard rules in the other direction, and the response carries the proof (which need, which listing).
+- The UI can show exactly why, and a tester can check it.
+
+**Only compute what you show.**
+- The mutual check runs only for the people on the current page (two small queries), not for every possible suggestion.
+- It's a label and doesn't affect the order, so this is safe: computing it for page 3 can't change what was on page 1.
+
+#### Questions I should be able to answer
+1. **Why PUT/DELETE on a path instead of POST with a body?** The dismissal is a thing with a natural address (this need, this listing). PUT/DELETE on that address are idempotent by HTTP's meaning, so retries are harmless. DELETE requests also shouldn't rely on a body.
+2. **Why is "Not useful" per need and not global?** The same notes might be useless for "SQL joins" but useful for "Normalisation". Dismissing once shouldn't hide them everywhere.
+3. **How do you know a mutual match is real?** The API ran the same hard rules both ways and returns the pair it found. If no pair exists, `mutual` is null and the card says "Relevant suggestion".
+4. **Why doesn't mutual give extra points?** The agreed score table stays explainable. Mutual is shown as a separate, clearly labelled fact rather than mixed into a number.

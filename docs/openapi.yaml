@@ -683,7 +683,7 @@ components:
 
     Match:
       type: object
-      required: [need, listing, kind, score, reason, signals]
+      required: [need, listing, kind, mutual, score, reason, signals]
       properties:
         need:
           type: object
@@ -692,8 +692,17 @@ components:
         listing: { $ref: "#/components/schemas/Listing" }
         kind:
           type: string
-          enum: [relevant]
-          description: '"relevant" = fits your need. "mutual" (both sides checked) is added in M5b.'
+          enum: [relevant, mutual]
+          description: '"relevant" = fits your need. "mutual" = also verified the other way: one of your active listings fits one of the owner''s open needs (see `mutual`). A label only; it doesn''t change the order.'
+        mutual:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [theirNeed, yourListing, detail]
+              properties:
+                theirNeed: { type: object, required: [id, title], properties: { id: { type: string, format: uuid }, title: { type: string } } }
+                yourListing: { type: object, required: [id, title], properties: { id: { type: string, format: uuid }, title: { type: string } } }
+                detail: { type: string, example: "Your “Casio fx-991” fits Ali K.'s need “Calculator for the exam”" }
         score: { type: integer, minimum: 55, maximum: 100, description: For sorting and tests. Not shown to users. }
         reason: { type: string, example: "Matches your need for “SQL joins help”" }
         signals: { type: array, items: { $ref: "#/components/schemas/MatchSignal" }, description: "Only signals that scored, strongest first." }
@@ -1173,6 +1182,31 @@ paths:
         "404": { $ref: "#/components/responses/NeedNotFound" }
         "409": { $ref: "#/components/responses/NeedClosed" }
 
+  /api/v1/needs/{id}/dismissed-listings/{listingId}:
+    parameters:
+      - { name: id, in: path, required: true, description: My open need., schema: { type: string, format: uuid } }
+      - { name: listingId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      summary: '"Not useful": hide this listing from this need''s suggestions'
+      description: Idempotent (dismissing twice changes nothing). Other needs can still be suggested the listing.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "204": { description: Dismissed. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "`FORBIDDEN`: not your need.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "`NOT_FOUND`: no such need (or not visible), or no such active listing.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { $ref: "#/components/responses/NeedClosed" }
+    delete:
+      summary: Undo "Not useful"
+      description: Idempotent (nothing to undo is fine).
+      security: [{ bearerAuth: [] }]
+      responses:
+        "204": { description: Undone. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "`FORBIDDEN`: not your need.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { $ref: "#/components/responses/NeedNotFound" }
+        "409": { $ref: "#/components/responses/NeedClosed" }
+
   /api/v1/me/needs:
     get:
       summary: My needs
@@ -1194,7 +1228,8 @@ paths:
         Active listings of other (not suspended) students that fit one of the caller's OPEN needs: same category and
         at least one shared exchange mode (hard rules), not already requested by the caller (open request). Ranked by
         points (category 40, type 20, mode 15, shared times 10, recently updated 0–10, same campus 5); ties by most
-        recently updated, then id. A listing can appear once per need it fits. Read-only: nothing is ever sent.
+        recently updated, then id. A listing can appear once per need it fits; pairs dismissed with "Not useful" are left out.
+        Read-only: nothing is ever sent.
         Rules and examples: docs/matching.md.
       security: [{ bearerAuth: [] }]
       parameters:
