@@ -107,7 +107,7 @@ At pilot size (one campus, hundreds of listings) this is milliseconds of work af
 |---|---|---|
 | M5a | Campus on profile (`campuses` table, `GET /campuses`, `PATCH /me {campusId}`), `matchRules.ts`, `GET /matches` | ✅ |
 | M5b | Dismissals ("Not useful" + Undo, §5), **mutual match** (§4) | ✅ |
-| M5c | Web: suggestions on my need page, `/suggestions` grouped by need, "Suggested for you" on Home (optional, quiet), "Why this?", Request exchange, Not useful + Undo; campus picker on the profile | planned |
+| M5c | Web: suggestions on my need page, `/suggestions` grouped by need, "Suggested for you" on Home (optional, quiet), "Why this suggestion?", Request exchange, Not useful + Undo; campus choice on the profile (DESIGN.md §11, 2026-11-10) | ✅ |
 
 ## 9. HCI notes
 

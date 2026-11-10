@@ -1,3 +1,4 @@
+import type { Campus } from './campuses'
 import { apiFetch } from './client'
 
 // Same shape as MyProfile in docs/openapi.yaml. Role and status values come from the API;
@@ -12,6 +13,8 @@ export interface MyProfile {
     whatsapp: { number: string; display: string } | null
     instagram: { handle: string; display: string } | null
   }
+  // Optional. Gives "You're both at Dhamtour" on suggestions.
+  campus?: Campus | null
   role: string
   accountStatus: string
   createdAt: string
@@ -26,6 +29,7 @@ export function getMe(): Promise<MyProfile> {
 export interface UpdateMyProfileInput {
   displayName?: string
   bio?: string | null
+  campusId?: string | null // null = not saying
 }
 
 // One problem from a 400 VALIDATION_ERROR: { field: "displayName", message: "..." }

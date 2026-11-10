@@ -1528,3 +1528,46 @@ The whole exchange flow in the browser: send a request, follow it, plan a meetin
 2. **Why is "Not useful" per need and not global?** The same notes might be useless for "SQL joins" but useful for "Normalisation". Dismissing once shouldn't hide them everywhere.
 3. **How do you know a mutual match is real?** The API ran the same hard rules both ways and returns the pair it found. If no pair exists, `mutual` is null and the card says "Relevant suggestion".
 4. **Why doesn't mutual give extra points?** The agreed score table stays explainable. Mutual is shown as a separate, clearly labelled fact rather than mixed into a number.
+
+---
+
+### M5c: Suggestions on the website
+**Built:**
+- One `SuggestionCard` and a `SuggestionList` that handles loading, empty, error, **Not useful** and **Undo**.
+- The list is used in three places:
+  - Home: "Suggested for you · Optional", top 3.
+  - `/suggestions`: grouped by open need.
+  - Your own open need's page: all suggestions for it, 6 per page.
+- A campus choice on the profile.
+- The listing page's Back link now returns to suggestions too.
+
+27 new web tests (220 in total).
+
+**What happens:**
+1. Sara opens Home. Under her activity she sees "Suggested for you · Optional" with Ali's "SQL help for beginners" and a green **Mutual match** badge.
+2. The amber box says "Matches your need for “SQL joins help” · Open your need", followed by ✓ chips.
+3. She opens **Why this suggestion?** and reads "Both are in Databases… You're both at Dhamtour… Your “Casio fx-991” fits Ali K.'s need “Calculator for the exam”, so you could help each other."
+4. She taps **Not useful** on another card. It disappears, a green line says "Hidden from suggestions for “SQL joins help”" with **Undo**, and keyboard focus is now on Undo.
+
+#### New concepts
+
+**A thin client really is thin.** The page never decides *what* is suggested, *why*, or whether it's mutual. All of that, including the sentences, comes from `GET /matches`. The website only chooses how to show it. A Flutter app would show exactly the same reasons.
+
+**Optimistic vs confirmed UI.**
+- Not useful waits for the API to say yes, and only then hides the card. That makes it a "confirmed" update, not an optimistic one.
+- If the API refuses (for example the need was just closed), the card stays and a message explains why. Nothing is ever hidden that the server didn't hide.
+- Undo works the same way: the card comes back only after the API confirms.
+
+**Focus management (accessibility).** When the button you just pressed disappears, keyboard focus falls back to the top of the page, and a screen-reader user loses their place. So after hiding a card, focus moves to **Undo**, and after Undo it moves to the restored card's title. The status line is `role="status"`, so it's also read out.
+
+**`<details>` for "Why this?".** The browser's built-in disclosure is keyboard- and screen-reader-accessible with zero JavaScript. It's the same pattern as the availability filter on Browse.
+
+**Removing duplicates (your rule).**
+- The prototype had "For your need: X" *and* the reason "Matches your need for “X”", which is the same title twice. Now the reason carries it, with just an "Open your need" link where the context isn't already that need.
+- There's no "View" button either, because the title is the link.
+
+#### Questions I should be able to answer
+1. **Where is the matching logic in the website?** Nowhere. The page shows what `/matches` returns, including the sentences and the mutual proof. The rules live only in `api/src/services/matchRules.ts`.
+2. **Why does Not useful wait for the server instead of hiding the card at once?** The server is the source of truth. If it refuses (closed need, network error), the student must still see the card, plus a message saying why.
+3. **What happens to keyboard focus when a card disappears?** It moves to Undo, so keyboard and screen-reader users don't lose their place. After Undo it goes to the restored card.
+4. **Why isn't the score shown?** DESIGN.md: no "match %" numbers. The reasons are the explanation, and the number only orders the list.

@@ -40,7 +40,7 @@ Coursework project for **HCI** and **App Development**. **Solo developer** (M.Fa
     - `owner.activeListings` on `GET /listings/:id` only.
     - Watch item: a `prisma migrate dev` run hung after applying (status said up to date). Check with `prisma migrate status`, then run `prisma generate`.
     - Tests: API 409 (411 after the rate-limit PR #32).
-- **M5 in progress (started 2026-11-10)** (matching, spec `docs/matching.md`). Slices: M5a API ✅ -> M5b dismissals + mutual match (API) ✅ -> M5c web screens. Health check before M5 (2026-11-10): all API/web tests, builds, lint green; DB in sync.
+- **M5 done (2026-11-10)** (matching, spec `docs/matching.md`). Slices: M5a API ✅ -> M5b dismissals + mutual match (API) ✅ -> M5c web screens ✅. Health check before M5 (2026-11-10): all API/web tests, builds, lint green; DB in sync.
   - M5a ✅ (branch `feat/matching-api`):
     - **Campus on the profile** (the user chose this, for the +5 "same campus" signal): `campuses` table (reference data shipped in the migration like categories: `dhamtour` "Dhamtour", `main` "Main campus"; hide with `is_active`, never delete), public `GET /campuses` `{ items }`, optional `profiles.campus_id`, `PATCH /me {campusId}` (active campus or 400, null clears), `campus` on GET /me. Campus spots still carry the campus in their name (no FK yet).
     - `services/matchRules.ts` (pure, unit-tested): `isCandidate` hard rules (not own, same category, shared mode) + `scoreMatch` points (category 40, type 20, mode 15, shared availability 10, recency 10 − full days, same campus 5; unknown = 0, never guessed). Each signal has `label` (chip) + `detail` (sentence); reason `Matches your need for “<title>”`. CLAUDE.md worked example = 99 (test).
@@ -52,6 +52,15 @@ Coursework project for **HCI** and **App Development**. **Solo developer** (M.Fa
     - Table `match_dismissals`: PK `(need_id, listing_id)`, no user column (the need's owner), cascade, RLS. `/matches` skips dismissed pairs.
     - **Mutual match**: `kind: "mutual"` + `mutual { theirNeed, yourListing, detail }` only when one of MY active listings passes `isCandidate` for one of the owner's OPEN needs. Otherwise `relevant` + `mutual: null`. A label, not points. Computed only for owners on the current page (2 queries).
     - Tests: API 460.
+  - M5c ✅ (branch `feat/web-suggestions`, web):
+    - `SuggestionCard` + `SuggestionList` (`components/matches/`): kind badge (Mutual match / Relevant suggestion), title = the only link, the reason in a need-amber box (+ "Open your need" on Home), ✓ chips, `<details>` "Why this suggestion?", Request exchange, Not useful. **No score shown.**
+    - Not useful: waits for the API, hides the card, status line with Undo, focus moves to Undo and back.
+    - Used on Home ("Suggested for you · Optional", top 3), `/suggestions` (grouped by open need, 3 each + "See all N"), and the owner's open need page (6 per page, `?page=`).
+    - Profile: campus radio chips from `GET /campuses` + "Not saying" (sends null).
+    - `lib/backLink.ts`: the listing page's Back link also returns to suggestions or Home.
+    - DESIGN.md §11 has the details; it also has the user's darker dark-theme values and the amber Need accent.
+    - Visual check done: light/dark at 1366, 768, and 360 (iframe).
+    - Tests: web 220.
 - **DECIDED (2026-11-09): `DESIGN.md` (repo root) is the single source of truth for UI.** The user designed "SwapSpace — Web Prototype v2" (Landing, Home, Browse, Listing, Request, Exchanges, Exchange) and wrote DESIGN.md; Claude may improve it (log in its §11). It **replaces** `docs/design-system.md` (old indigo/gradient look, kept as history). Look: paper + forest green, flat, 1px borders, no gradients/glows/glass/illustrations/emoji/ratings. Fonts: **Fraunces** (headings) + **Atkinson Hyperlegible Next** (body/UI), rem-based fluid scale. **Real photos only** (campus photo on the landing, owners' item photos; neutral fallbacks, never illustrations/stock/AI). **Profile photos kept** (approved real face, else initials). **Own date/time picker**, never native inputs. **Landing in light and dark.** **No ratings in v1.** **Phone layouts deferred** (site must still work from 360px). Status `rejected` is labelled **Declined**; labels and limits come from the API. Screen list/IDs stay in `docs/prototype-spec.md` (DESIGN.md wins on look and wording). **Reskin done (2026-11-09, branch `feat/web-reskin`):**
   - New `tokens.css` (DESIGN.md §2, flat `--color-brand`, band tokens) and a rewritten `index.css`, all class names kept.
   - Fonts swapped: Fraunces + Atkinson Hyperlegible Next.
@@ -284,7 +293,7 @@ Out of scope: payments, AI matching, group barter, emergency support, AI-generat
 | M2 | Auth, profile, roles | protected route rejects anonymous access | ✅ Done 2026-11-08 (PRs #4–#9) |
 | M3 | Listings and needs, search/filter | CRUD works on chosen client(s) with validation | ✅ Done 2026-11-08 (PRs #11–#20) |
 | M4 ✅ | Exchange workflow (spec: `docs/exchange-flow.md`) | valid transitions work, invalid return 409; contacts only revealed mutually after acceptance | ✅ Done 2026-11-09 (API M4a/b/d/f/h, web M4c/e/g) |
-| M5 | Matching with reason strings (spec: `docs/matching.md`) | suggestions tested, explainable, paginated | In progress (M5a ✅, M5b ✅; M5c web next) |
+| M5 ✅ | Matching with reason strings (spec: `docs/matching.md`) | suggestions tested, explainable, paginated | ✅ Done 2026-11-10 (API M5a/b, web M5c) |
 | M6 | Reports and moderation | normal users cannot do admin actions | Planned |
 | M7 | HCI refinement | issues prioritised, key flows retested | Planned |
 | M8 | Release (v1) | end-to-end demo succeeds | Planned |

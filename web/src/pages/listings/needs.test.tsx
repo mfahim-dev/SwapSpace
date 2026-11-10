@@ -3,9 +3,11 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../api/client'
 import { getListings, loadListingMeta } from '../../api/listings'
+import { getMatches } from '../../api/matches'
 import type { MyProfile } from '../../api/me'
 import { closeNeed, createNeed, getMyNeeds, getNeed, getNeeds, updateNeed, type Need } from '../../api/needs'
 import { META, makeNeed, SARA_WITH_NAME } from '../../test/listingFixtures'
+import { makeMatch, matchPage } from '../../test/matchFixtures'
 import { renderWithAuth, SARA, SIGNED_IN } from '../../test/renderWithAuth'
 import { PostChooserPage } from '../PostChooserPage'
 import { BrowseNeedsPage } from './BrowsePage'
@@ -18,6 +20,7 @@ vi.mock('../../api/listings', async (importOriginal) => ({
   ...(await (await import('../../test/mockListingsApi')).listingsApiMock(importOriginal)),
   getListings: vi.fn(),
 }))
+vi.mock('../../api/matches', () => ({ getMatches: vi.fn(), dismissMatch: vi.fn(), undoDismissMatch: vi.fn() }))
 vi.mock('../../api/needs', () => ({
   getNeeds: vi.fn(),
   createNeed: vi.fn(),
@@ -40,6 +43,7 @@ beforeEach(() => {
   vi.mocked(loadListingMeta).mockReset().mockResolvedValue(META)
   for (const fn of [getNeeds, createNeed, getNeed, updateNeed, closeNeed, getMyNeeds, getListings])
     vi.mocked(fn).mockReset()
+  vi.mocked(getMatches).mockReset().mockResolvedValue(matchPage([]))
 })
 
 function render(ui: React.ReactElement, path: string, route = path, profile: MyProfile = SARA_WITH_NAME) {
@@ -191,6 +195,42 @@ describe('NeedDetailPage', () => {
       '/listings/new',
     )
     expect(screen.queryByRole('button', { name: /Close need/ })).not.toBeInTheDocument()
+  })
+
+  it('shows suggestions for my own open need, a page at a time', async () => {
+    vi.mocked(getNeed).mockResolvedValue(makeNeed())
+    vi.mocked(getMatches).mockResolvedValue(matchPage([makeMatch()], { page: 2, total: 8, totalPages: 2, limit: 6 }))
+    render(<NeedDetailPage />, '/needs/:id', '/needs/4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c7d?page=2')
+
+    const section = (await screen.findByRole('heading', { name: 'Suggestions for this need' })).closest('section')!
+    expect(await within(section).findByRole('link', { name: 'SQL help for beginners' })).toBeInTheDocument()
+    expect(getMatches).toHaveBeenCalledWith({ needId: '4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c7d', page: 2, limit: 6 })
+    expect(within(section).getByRole('link', { name: /Previous/ })).toHaveAttribute(
+      'href',
+      '/needs/4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c7d',
+    )
+  })
+
+  it('offers to browse the category when nothing fits yet', async () => {
+    vi.mocked(getNeed).mockResolvedValue(makeNeed())
+    render(<NeedDetailPage />, '/needs/:id', '/needs/4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c7d')
+
+    expect(await screen.findByText(/No suggestions yet/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'browse Databases' })).toHaveAttribute(
+      'href',
+      '/listings?category=databases',
+    )
+  })
+
+  it("doesn't load suggestions for someone else's need or a closed one", async () => {
+    vi.mocked(getNeed).mockResolvedValue(
+      makeNeed({ owner: { id: 'x', displayName: 'Bilal' }, viewerCan: { edit: false, close: false } }),
+    )
+    render(<NeedDetailPage />, '/needs/:id', '/needs/4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c7d')
+
+    await screen.findByRole('heading', { level: 1 })
+    expect(screen.queryByRole('heading', { name: 'Suggestions for this need' })).not.toBeInTheDocument()
+    expect(getMatches).not.toHaveBeenCalled()
   })
 
   it('shows "not found" for a 404', async () => {

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { getCampuses } from '../api/campuses'
 import { ApiError } from '../api/client'
 import { updateMe, validationIssues, type MyProfile, type UpdateMyProfileInput } from '../api/me'
 import { useAuth } from '../auth/AuthContext'
 import { RequireSignedIn } from '../auth/RequireSignedIn'
+import { ChoiceGroup } from '../components/ui/ChoiceGroup'
 import { Alert, Spinner } from '../components/ui/Feedback'
 import { TextAreaField, TextField } from '../components/ui/FormFields'
 import { Icon } from '../components/ui/Icon'
@@ -10,6 +12,7 @@ import { displayEmail, emailName } from '../lib/displayEmail'
 import { formatDate, roleLabel, statusLabel } from '../lib/format'
 import { initials } from '../lib/initials'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
+import { useLoader } from '../lib/useLoader'
 
 // Shown as guidance only. The API enforces the real limits and its messages are shown as-is.
 const NAME_LIMIT = 50
@@ -23,7 +26,11 @@ export function ProfilePage() {
 interface FieldErrors {
   displayName?: string
   bio?: string
+  campusId?: string
 }
+
+// The "not saying" choice. '' in the form; sent to the API as null.
+const NO_CAMPUS = ''
 
 type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved' } | { kind: 'error'; message: string }
 
@@ -43,6 +50,9 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
   const [saved, setSaved] = useState(profile)
   const [displayName, setDisplayName] = useState(profile.displayName ?? '')
   const [bio, setBio] = useState(profile.bio ?? '')
+  const [campusId, setCampusId] = useState(profile.campus?.id ?? NO_CAMPUS)
+  // The list comes from the API (public, cached for 5 minutes), never hard-coded.
+  const campuses = useLoader('campuses', getCampuses)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [save, setSave] = useState<SaveState>({ kind: 'idle' })
   const nameRef = useRef<HTMLInputElement>(null)
@@ -52,6 +62,7 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
   const changes: UpdateMyProfileInput = {}
   if (displayName !== (saved.displayName ?? '')) changes.displayName = displayName
   if (bio !== (saved.bio ?? '')) changes.bio = bio
+  if (campusId !== (saved.campus?.id ?? NO_CAMPUS)) changes.campusId = campusId || null
   const dirty = Object.keys(changes).length > 0
 
   // Warn before closing the tab with unsaved edits (user control, error prevention).
@@ -65,6 +76,7 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
   function resetForm() {
     setDisplayName(saved.displayName ?? '')
     setBio(saved.bio ?? '')
+    setCampusId(saved.campus?.id ?? NO_CAMPUS)
     setFieldErrors({})
     setSave({ kind: 'idle' })
   }
@@ -81,6 +93,7 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
       setProfile(updated) // the header and dashboard show the new name too
       setDisplayName(updated.displayName ?? '')
       setBio(updated.bio ?? '')
+      setCampusId(updated.campus?.id ?? NO_CAMPUS)
       setSave({ kind: 'saved' })
     } catch (err) {
       if (err instanceof ApiError && err.code === 'VALIDATION_ERROR') {
@@ -88,7 +101,8 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
         const errors: FieldErrors = {}
         const other: string[] = []
         for (const issue of validationIssues(err.details)) {
-          if (issue.field === 'displayName' || issue.field === 'bio') errors[issue.field] ??= issue.message
+          if (issue.field === 'displayName' || issue.field === 'bio' || issue.field === 'campusId')
+            errors[issue.field] ??= issue.message
           else other.push(issue.message)
         }
         setFieldErrors(errors)
@@ -158,6 +172,31 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
                 }}
                 error={fieldErrors.bio}
               />
+              {campuses.state.status === 'ready' && campuses.state.data.items.length > 0 && (
+                <ChoiceGroup
+                  legend="Campus (optional)"
+                  hint="Where you usually are. Offers from your campus show up a little higher in your suggestions. When you and another student pick the same campus, suggestions between you say so."
+                  name="campus"
+                  choices={[
+                    ...campuses.state.data.items.map((campus) => ({ value: campus.id, label: campus.name })),
+                    { value: NO_CAMPUS, label: 'Not saying' },
+                  ]}
+                  value={campusId}
+                  onChange={(value) => {
+                    setCampusId(value)
+                    if (save.kind === 'saved') setSave({ kind: 'idle' })
+                  }}
+                  error={fieldErrors.campusId}
+                />
+              )}
+              {campuses.state.status === 'error' && (
+                <p className="small muted">
+                  We couldn't load the campus list.{' '}
+                  <button type="button" className="link-button" onClick={campuses.reload}>
+                    Try again
+                  </button>
+                </p>
+              )}
               <div className="form-actions">
                 <button type="submit" className="button" disabled={!dirty || save.kind === 'saving'}>
                   {save.kind === 'saving' ? (
