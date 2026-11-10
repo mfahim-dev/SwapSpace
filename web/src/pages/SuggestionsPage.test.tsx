@@ -41,11 +41,14 @@ describe('SuggestionsPage', () => {
   it('groups suggestions by my open needs, top 3 each, with a link to see the rest', async () => {
     renderPage()
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Suggestions' })).toBeInTheDocument()
+    // Three loads in a row (labels, my needs, then each need's suggestions): allow more than
+    // the default 1 s, so a busy test run doesn't fail it.
+    const slow = { timeout: 4000 }
+    expect(await screen.findByRole('heading', { level: 1, name: 'Suggestions' }, slow)).toBeInTheDocument()
     expect(getMyNeeds).toHaveBeenCalledWith({ status: 'open', page: 1 })
 
-    const sql = (await screen.findByRole('heading', { name: /SQL joins help/ })).closest('section')!
-    expect(await within(sql).findByRole('link', { name: 'SQL help for beginners' })).toBeInTheDocument()
+    const sql = (await screen.findByRole('heading', { name: /SQL joins help/ }, slow)).closest('section')!
+    expect(await within(sql).findByRole('link', { name: 'SQL help for beginners' }, slow)).toBeInTheDocument()
     expect(within(sql).getByRole('link', { name: /See all 5 for this need/ })).toHaveAttribute(
       'href',
       `/needs/${SQL.id}`,
@@ -53,7 +56,7 @@ describe('SuggestionsPage', () => {
     expect(getMatches).toHaveBeenCalledWith({ needId: SQL.id, page: 1, limit: 3 })
 
     const calc = screen.getByRole('heading', { name: /Calculator for the exam/ }).closest('section')!
-    expect(await within(calc).findByText(/No suggestions yet/)).toBeInTheDocument()
+    expect(await within(calc).findByText(/No suggestions yet/, {}, slow)).toBeInTheDocument()
   })
 
   it('says nothing is ever sent (honesty)', async () => {

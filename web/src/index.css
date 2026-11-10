@@ -1893,3 +1893,68 @@ time, .tabular { font-variant-numeric: tabular-nums; }
   cursor: pointer;
 }
 .status-line__action:disabled { opacity: 0.7; cursor: progress; }
+
+/* ------------------------------------------------------------------------------------- */
+/* Help (DESIGN.md §7.13, HELP-01): first-time hints, the help page, safe-handover lines.  */
+/* ------------------------------------------------------------------------------------- */
+.first-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-6);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
+}
+.first-hint__icon { flex: none; margin-top: 0.15rem; }
+.first-hint__body { flex: 1 1 18rem; min-width: 0; }
+.first-hint__body p { margin: 0; }
+.first-hint__title { font-weight: 700; margin-bottom: var(--space-1) !important; }
+.first-hint__close { flex: none; color: var(--color-info-text); }
+.first-hint__close:hover { background: var(--color-surface); color: var(--color-info-text); }
+
+.help-page section { margin-top: var(--space-10); }
+.help-page h2 { margin-bottom: var(--space-4); }
+.help-sample { display: grid; gap: var(--space-3); margin: 0; }
+.help-sample .stepper { margin: 0; }
+.help-steps { display: grid; gap: var(--space-5); margin: 0; padding: 0; list-style: none; counter-reset: help-step; }
+.help-steps > li {
+  position: relative;
+  padding-left: 3rem;
+  counter-increment: help-step;
+}
+.help-steps > li::before {
+  content: counter(help-step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-full);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-soft-text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.help-steps h3 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-2); }
+.help-steps p { margin: 0; font-size: var(--text-read); line-height: 1.65; }
+.help-list { display: grid; gap: var(--space-2); margin: 0; padding-left: 1.25rem; font-size: var(--text-read); line-height: 1.65; }
+.help-page__next { margin-top: var(--space-10); }
+
+.next-step__help { margin: var(--space-4) 0 0; }
+.meeting-safety { display: flex; gap: var(--space-2); align-items: flex-start; margin: 0 0 var(--space-4); }
+.meeting-safety svg { flex: none; margin-top: 0.15rem; }
+
+/* Landing "How it works" sample (DESIGN.md PUB-01): a real NeedCard and ListingCard. */
+.how-sample { display: grid; gap: var(--space-3); margin: var(--space-10) 0 0; }
+.how-sample__pair { display: grid; gap: var(--space-4); align-items: center; }
+@media (min-width: 56rem) {
+  .how-sample__pair { grid-template-columns: minmax(0, 1fr) 13rem minmax(0, 1fr); }
+}
+.how-sample__link { display: flex; gap: var(--space-2); align-items: center; justify-content: center; margin: 0; color: var(--color-primary); font-weight: 600; font-size: var(--text-sm); text-align: center; }
+.how-sample__link svg { flex: none; }

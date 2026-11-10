@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { getExchangeSummary } from '../api/exchanges'
-import { getListings, getMyListings, type BrowseFilters } from '../api/listings'
+import { getListings, getMyListings, loadListingMeta, type BrowseFilters } from '../api/listings'
 import { getMyNeeds } from '../api/needs'
 import type { MyProfile } from '../api/me'
 import { useAuth } from '../auth/AuthContext'
@@ -8,7 +8,8 @@ import { RequireSignedIn } from '../auth/RequireSignedIn'
 import { ExchangeMetaGate } from '../components/exchanges/exchangeDisplay'
 import { type ExchangeMeta } from '../components/exchanges/exchangeText'
 import { ExchangeRow } from '../components/exchanges/ExchangeRow'
-import { ListingCard } from '../components/listings/ListingCard'
+import { ListingCard, type ListingCardData } from '../components/listings/ListingCard'
+import { NeedCard, type NeedCardData } from '../components/listings/NeedCard'
 import { SuggestionList } from '../components/matches/SuggestionList'
 import { LoadingScreen, Spinner } from '../components/ui/Feedback'
 import { Icon, type IconName } from '../components/ui/Icon'
@@ -118,6 +119,51 @@ function HeroPicture() {
   )
 }
 
+// Sample data for "How it works", drawn with the real NeedCard and ListingCard (DESIGN.md
+// PUB-01) and labelled as a sample. Fictional people; never shown as real posts.
+const SAMPLE_NEED: NeedCardData = {
+  title: 'Scientific calculator for the Discrete Maths final',
+  description: 'Mine broke last week. I only need it for the exam on the 20th and can return it the same day.',
+  desiredTypes: ['physical_resource'],
+  acceptableModes: ['lend'],
+  status: 'open',
+  owner: { id: 'sample-sara', displayName: 'Sara K.' },
+  createdAt: '2026-11-08T10:00:00.000Z',
+  category: { name: 'Mathematics & Statistics' },
+}
+const SAMPLE_LISTING: ListingCardData = {
+  type: 'physical_resource',
+  title: 'Casio fx-991ES calculator',
+  description: 'Works perfectly, with its cover. Happy to lend it for exams.',
+  exchangeModes: ['lend'],
+  condition: 'good',
+  status: 'active',
+  owner: { id: 'sample-ali', displayName: 'Ali R.' },
+  createdAt: '2026-11-07T10:00:00.000Z',
+  category: { name: 'Mathematics & Statistics' },
+}
+
+// Shown only when the (public) labels load; the numbered steps above already explain it.
+function HowItWorksSample() {
+  const { state } = useLoader('listing-meta', loadListingMeta)
+  if (state.status !== 'ready') return null
+  return (
+    <figure className="how-sample">
+      <div className="how-sample__pair">
+        <NeedCard need={SAMPLE_NEED} options={state.data.options} />
+        <p className="how-sample__link">
+          <Icon name="swap" size={20} />
+          <span>Suggested to Sara, with the reason: “Matches your need for a calculator”</span>
+        </p>
+        <ListingCard listing={SAMPLE_LISTING} options={state.data.options} />
+      </div>
+      <figcaption className="small muted">
+        Sample posts, not real students: a need, and an offer that fits it.
+      </figcaption>
+    </figure>
+  )
+}
+
 function Landing() {
   useDocumentTitle('')
   return (
@@ -177,6 +223,7 @@ function Landing() {
             </li>
           ))}
         </ol>
+        <HowItWorksSample />
       </section>
 
       <section id="trust" className="trust-band" aria-labelledby="trust-heading">

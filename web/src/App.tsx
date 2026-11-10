@@ -18,6 +18,7 @@ import { CreateListingPage } from './pages/listings/CreateListingPage'
 import { EditListingPage } from './pages/listings/EditListingPage'
 import { ListingDetailPage } from './pages/listings/ListingDetailPage'
 import { MyListingsPage } from './pages/listings/MyListingsPage'
+import { HelpPage } from './pages/HelpPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -55,6 +56,7 @@ export function AppRoutes() {
           <Route path="needs/:id/edit" element={<EditNeedPage />} />
           <Route path="me/needs" element={<MyNeedsPage />} />
           <Route path="suggestions" element={<SuggestionsPage />} />
+          <Route path="help" element={<HelpPage />} />
           <Route path="status" element={<StatusPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

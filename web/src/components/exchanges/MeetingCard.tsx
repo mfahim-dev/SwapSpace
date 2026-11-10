@@ -81,6 +81,12 @@ export function MeetingCard({ exchange, meta, onUpdated, onStale }: MeetingCardP
         )}
       </div>
 
+      <p className="small muted meeting-safety">
+        <Icon name="shield" size={16} /> Meet at the listed campus spot, between{' '}
+        {meta.exchange.limits.meeting.earliestStart} and {meta.exchange.limits.meeting.latestStart} campus time, and
+        check the item before it changes hands.
+      </p>
+
       {error && (
         <Alert tone="error" title="That didn't work">
           <p>{error}</p>

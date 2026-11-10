@@ -46,10 +46,14 @@ export function ExchangeStatusBadge({ status, options }: { status: string; optio
 // The progress line at the top of an exchange. Display only: it reads the status and
 // whether the meeting is confirmed; it never decides what anyone may do.
 export function Stepper({ exchange }: { exchange: Exchange }) {
-  const current = stepIndex(exchange)
+  return <StepperView current={stepIndex(exchange)} />
+}
+
+// The same stepper for a given step (also used with sample data on the help page).
+export function StepperView({ current, label = 'Progress' }: { current: number; label?: string }) {
   if (current < 0) return null
   return (
-    <ol className="stepper" aria-label="Progress">
+    <ol className="stepper" aria-label={label}>
       {STEPS.map((step, index) => {
         const state = index <= current ? 'done' : index === current + 1 ? 'next' : 'todo'
         return (

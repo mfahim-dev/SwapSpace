@@ -28,6 +28,7 @@ import { typeIcon } from '../../components/listings/listingDisplay'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { Alert, LoadingScreen, Spinner } from '../../components/ui/Feedback'
 import { Icon } from '../../components/ui/Icon'
+import { FirstTimeHint } from '../../components/ui/FirstTimeHint'
 import { EmptyState, ErrorState } from '../../components/ui/StateMessage'
 import { formatCampusDate, formatCampusDay, formatCampusMoment } from '../../lib/campusTime'
 import { errorMessage } from '../../lib/errorMessage'
@@ -209,6 +210,13 @@ function ExchangeView({ exchange, meta, profile, flash, onUpdated, onStale }: Ex
       </header>
 
       <Stepper exchange={exchange} />
+
+      <FirstTimeHint id="exchange" title="This page follows your exchange to the end">
+        <p>
+          The steps above show where it is. The card below always says whose move it is and shows only the buttons that
+          make sense right now. The history at the bottom lists everything that happened.
+        </p>
+      </FirstTimeHint>
 
       <div className="detail-layout">
         <div className="detail-main">
@@ -458,6 +466,9 @@ function NextStepCard({
       </h2>
       <p className="muted">{nextStepHelp(exchange, otherName, timeZone)}</p>
       <div className="next-step__actions">{children}</div>
+      <p className="small next-step__help">
+        <Link to="/help">How an exchange works</Link>
+      </p>
     </section>
   )
 }
