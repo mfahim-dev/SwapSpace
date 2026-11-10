@@ -26,7 +26,7 @@ const listingInclude = {
   category: { select: { id: true, slug: true, name: true } },
 } satisfies Prisma.ListingInclude;
 
-type ListingRow = Prisma.ListingGetPayload<{ include: typeof listingInclude }>;
+export type ListingRow = Prisma.ListingGetPayload<{ include: typeof listingInclude }>;
 
 // What clients see for a listing (same shape for create, detail and browse later).
 export interface ListingView {
@@ -49,7 +49,7 @@ export interface ListingView {
   updatedAt: string;
 }
 
-function toListingView(row: ListingRow, viewer: AuthUser): ListingView {
+export function toListingView(row: ListingRow, viewer: AuthUser): ListingView {
   const ownerActive = row.ownerId === viewer.userId && row.status === "active";
   return {
     id: row.id,

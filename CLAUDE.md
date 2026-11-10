@@ -39,7 +39,14 @@ Coursework project for **HCI** and **App Development**. **Solo developer** (M.Fa
     - Browse `sort=title` (A to Z) via `browseOrder`, plus `sorts` in `/listing-options`.
     - `owner.activeListings` on `GET /listings/:id` only.
     - Watch item: a `prisma migrate dev` run hung after applying (status said up to date). Check with `prisma migrate status`, then run `prisma generate`.
-    - Tests: API 409.
+    - Tests: API 409 (411 after the rate-limit PR #32).
+- **M5 in progress (started 2026-11-10)** (matching, spec `docs/matching.md`). Slices: M5a API ✅ -> M5b dismissals + mutual match (API) -> M5c web screens. Health check before M5 (2026-11-10): all API/web tests, builds, lint green; DB in sync.
+  - M5a ✅ (branch `feat/matching-api`):
+    - **Campus on the profile** (the user chose this, for the +5 "same campus" signal): `campuses` table (reference data shipped in the migration like categories: `dhamtour` "Dhamtour", `main` "Main campus"; hide with `is_active`, never delete), public `GET /campuses` `{ items }`, optional `profiles.campus_id`, `PATCH /me {campusId}` (active campus or 400, null clears), `campus` on GET /me. Campus spots still carry the campus in their name (no FK yet).
+    - `services/matchRules.ts` (pure, unit-tested): `isCandidate` hard rules (not own, same category, shared mode) + `scoreMatch` points (category 40, type 20, mode 15, shared availability 10, recency 10 − full days, same campus 5; unknown = 0, never guessed). Each signal has `label` (chip) + `detail` (sentence); reason `Matches your need for “<title>”`. CLAUDE.md worked example = 99 (test).
+    - `GET /api/v1/matches?needId=&page=&limit=` (`match.service.ts`): my open needs only (needId: 404 / 403 / 409 `NEED_CLOSED`, same as editing), one candidate query (active, owner active, not mine, my needs' categories, `hasSome` modes, **no open request from me**, newest 500), score pairs in TS, sort score → updatedAt → ids, page in memory. Item: `{ need {id,title}, listing (ListingView), kind: "relevant", score, reason, signals }`. **The UI never shows `score`** (DESIGN.md bans match %).
+    - Fixed 13 pre-existing YAML errors in `docs/openapi.yaml` (unquoted commas/colons; public ops now `security: []`); it lints clean with `npx @redocly/cli@1.34.0 lint docs/openapi.yaml` (warnings only).
+    - Tests: API 447.
 - **DECIDED (2026-11-09): `DESIGN.md` (repo root) is the single source of truth for UI.** The user designed "SwapSpace — Web Prototype v2" (Landing, Home, Browse, Listing, Request, Exchanges, Exchange) and wrote DESIGN.md; Claude may improve it (log in its §11). It **replaces** `docs/design-system.md` (old indigo/gradient look, kept as history). Look: paper + forest green, flat, 1px borders, no gradients/glows/glass/illustrations/emoji/ratings. Fonts: **Fraunces** (headings) + **Atkinson Hyperlegible Next** (body/UI), rem-based fluid scale. **Real photos only** (campus photo on the landing, owners' item photos; neutral fallbacks, never illustrations/stock/AI). **Profile photos kept** (approved real face, else initials). **Own date/time picker**, never native inputs. **Landing in light and dark.** **No ratings in v1.** **Phone layouts deferred** (site must still work from 360px). Status `rejected` is labelled **Declined**; labels and limits come from the API. Screen list/IDs stay in `docs/prototype-spec.md` (DESIGN.md wins on look and wording). **Reskin done (2026-11-09, branch `feat/web-reskin`):**
   - New `tokens.css` (DESIGN.md §2, flat `--color-brand`, band tokens) and a rewritten `index.css`, all class names kept.
   - Fonts swapped: Fraunces + Atkinson Hyperlegible Next.
@@ -54,7 +61,7 @@ Coursework project for **HCI** and **App Development**. **Solo developer** (M.Fa
 - **DECIDED (2026-11-08): Vertical slices from M3d on.** *(Paused, see above.)* M1–M3b built API first; from now on each area's web screen is built right after its API (and before the next area), so every milestone ends usable in the browser, matching the Definition of done (UI -> API -> DB).
 - **DECIDED (2026-11-08): Past Papers deferred to a future version (v2), after the v1 release (M8).** Do **not** build it in v1 unless the user says so. Reason: v1 time goes to the graded core (exchange flow, matching, moderation); past papers add a separate upload/storage/moderation system with copyright and privacy risks. The full spec stays in `docs/past-papers.md` (decisions D1–D13, data model, lifecycle, API, upload pipeline, screens, tests, slices PPa–PPh) and is cited as designed future work in the report. During HCI interviews, ask 1–2 questions about how students find past papers, to validate demand. Key points of the design: separate section (not a listing type); signed-in campus users only; uploads `pending_review` until a moderator approves; question papers + labelled unofficial student solutions only (no assignments, no official keys, no named answer sheets); uploader hidden from other students; files via the API into a private Supabase Storage bucket, downloads via 60 s signed URLs; PDF or photos combined to PDF, metadata stripped. Open items for the user (official course list CSV, exam names, earliest year, pilot moderators) are listed in the spec; **don't invent course codes**.
 - **DECIDED (2026-11-08): How students connect (M4).** Full spec in `docs/exchange-flow.md`. Exchange request first (nothing visible before acceptance); meeting planned in-app (admin-managed campus spot + date/time); contacts shared **after acceptance, by choice, mutual reveal**: WhatsApp (PK mobile -> E.164, `wa.me` button) or Instagram handle; consent per exchange; contacts hidden when the exchange ends. Skill sessions: in person or "online, arranged between you" (**no Zoom/Teams links**). **Never use native date/time inputs**: build our own accessible `DateTimePicker` in M4 (like `SelectMenu`). Open items (uni email as 3rd option, campus spots list, visibility window) are in the spec.
-- **DECIDED (2026-11-08): Profile photo + extra profile details, built right after M4** (with listing photos, same upload pipeline). Spec: `docs/profile-photo.md`. Optional photo; student chooses **everyone on campus** or **only exchange partners** (after an accepted exchange); must be a **real photo with the face clearly visible** (rules + confirmation + crop with face guide + **moderator approval before others see it** + reportable; no AI face detection); replaces initials in every avatar incl. the home welcome banner. Optional details: current semester, programme (can be suggested from the registration-number email), gender (private by default), each with its own visibility. Done already: home welcome shows just the email (no "Signed in as").
+- **DECIDED (2026-11-08): Profile photo + extra profile details, built right after M4** *(2026-11-10: the user chose to do M5 first; profile photo comes after M5)* (with listing photos, same upload pipeline). Spec: `docs/profile-photo.md`. Optional photo; student chooses **everyone on campus** or **only exchange partners** (after an accepted exchange); must be a **real photo with the face clearly visible** (rules + confirmation + crop with face guide + **moderator approval before others see it** + reportable; no AI face detection); replaces initials in every avatar incl. the home welcome banner. Optional details: current semester, programme (can be suggested from the registration-number email), gender (private by default), each with its own visibility. Done already: home welcome shows just the email (no "Signed in as").
 - **DECIDED (2026-11-07): Campus-only sign-up.** Only `@cuiatd.edu.pk` emails (COMSATS Abbottabad) may use the API; enforced in `requireAuth` via `ALLOWED_EMAIL_DOMAINS` (exact domain match, default `cuiatd.edu.pk`), others get 403. Supabase "Confirm email" must stay ON.
 - **DECIDED (2026-11-08, superseded 2026-11-09): Polished website first, Figma later.** The code prototype came first (M1–M3); the user's design prototype (v2) now leads. Describe this order honestly in the HCI report.
 - **UI rules:** follow `DESIGN.md` (tokens, type, components, real photos, HCI rules); **both light and dark themes** on every screen, WCAG AA measured in both; check ~360 (works) / 768 / 1366 / 1920px. Emails are stored lowercase (API) but shown with COMSATS registration numbers uppercased (`web/src/lib/displayEmail.ts`).
@@ -162,7 +169,7 @@ Worked example: Sara uploads photos of the CSC270 Fall 2024 final. The API combi
 
 Use UUID primary keys, timestamps, foreign keys, indexes. Migrations via Prisma.
 
-**First schema:** `profiles` ✅, `categories` ✅, `listings` ✅, `needs` ✅, `exchange_requests` ✅, `exchange_events` ✅, `campus_spots`, `contact_shares`, `reports`, `moderation_actions` (audit log, M6).
+**First schema:** `profiles` ✅, `categories` ✅, `listings` ✅, `needs` ✅, `exchange_requests` ✅, `exchange_events` ✅, `campus_spots` ✅, `contact_shares` ✅, `campuses` ✅ (M5a), `match_dismissals` (M5b), `reports`, `moderation_actions` (audit log, M6).
 **Add after the core flow works:** `saved_listings`, `notifications`, `listing_images` (real item photos, same pipeline as profile photos), profile photo + details (`docs/profile-photo.md`, right after M4).
 **Future version (v2):** `courses`, `past_papers` (files in a private Supabase Storage bucket, never in the DB). Keep `moderation_actions` generic (`target_type`) so v2 can reuse it.
 
@@ -215,12 +222,13 @@ Status codes: 200 read/update, 201 created, 204 no body, 400 malformed, 401 unau
 | `GET /health` | health check | public |
 | `GET/PATCH /api/v1/me` | own profile | signed in |
 | `GET /api/v1/categories` | active categories | public/signed in |
+| `GET /api/v1/campuses` | active campuses (profile picker) | public |
 | `GET /api/v1/listing-options` | labels + rules for listing forms | public |
 | `GET/POST /api/v1/listings` | browse/search, create | signed in |
 | `GET/PATCH /api/v1/listings/:id` | details, edit | signed in / owner (moderator from M6, audited) |
 | `POST /api/v1/listings/:id/archive` | archive | owner (moderator from M6, audited) |
 | `GET/POST /api/v1/needs` | browse, create needs | signed in |
-| `GET /api/v1/matches` | ranked suggestions | signed in |
+| `GET /api/v1/matches` | ranked suggestions for my open needs (`?needId=`, paginated; `docs/matching.md`) | signed in |
 | `POST/GET /api/v1/exchange-requests` | propose, list own | signed in |
 | `POST /api/v1/exchange-requests/:id/accept` | accept | recipient |
 | `POST /api/v1/exchange-requests/:id/reject` | reject | recipient |
@@ -270,7 +278,7 @@ Out of scope: payments, AI matching, group barter, emergency support, AI-generat
 | M2 | Auth, profile, roles | protected route rejects anonymous access | ✅ Done 2026-11-08 (PRs #4–#9) |
 | M3 | Listings and needs, search/filter | CRUD works on chosen client(s) with validation | ✅ Done 2026-11-08 (PRs #11–#20) |
 | M4 ✅ | Exchange workflow (spec: `docs/exchange-flow.md`) | valid transitions work, invalid return 409; contacts only revealed mutually after acceptance | ✅ Done 2026-11-09 (API M4a/b/d/f/h, web M4c/e/g) |
-| M5 | Matching with reason strings | suggestions tested, explainable, paginated | Planned |
+| M5 | Matching with reason strings (spec: `docs/matching.md`) | suggestions tested, explainable, paginated | In progress (M5a ✅) |
 | M6 | Reports and moderation | normal users cannot do admin actions | Planned |
 | M7 | HCI refinement | issues prioritised, key flows retested | Planned |
 | M8 | Release (v1) | end-to-end demo succeeds | Planned |

@@ -1440,3 +1440,43 @@ The whole exchange flow in the browser: send a request, follow it, plan a meetin
 2. How do the header badge and the exchange page always agree on whose move it is?
 3. Why build our own date picker instead of using the browser's?
 4. How does a chosen day become a time the API accepts, in the right time zone?
+
+---
+
+### M5a: Suggestions API (matching) + campus on the profile
+**Built:**
+- A `campuses` table with two rows, Dhamtour and Main campus. They ship with the migration, like categories.
+- `GET /campuses` (public).
+- An optional `campus` on your profile (`PATCH /me {campusId}`).
+- `matchRules.ts`: the matching rules as pure functions.
+- `GET /api/v1/matches?needId=&page=&limit=`: ranked suggestions for your open needs, each with a reason sentence and "why" chips.
+- Spec: `docs/matching.md`.
+- Also fixed 13 old YAML errors in `docs/openapi.yaml`, so the API contract parses again.
+
+36 new tests (447 API tests in total).
+
+**What happens:**
+1. Sara (at Dhamtour) posts the need "Database tutoring": skill, skill exchange, free Tuesday morning.
+2. Ali (also at Dhamtour) has "SQL help", updated yesterday.
+3. `GET /matches` returns Ali's listing with score 99 and the chips: Same category · Type fits · Exchange mode fits · Free at the same times · Recently updated · Same campus.
+4. Each chip has a sentence ("You're both free Tuesday morning").
+5. Once Sara sends Ali a request, the listing leaves her suggestions: she has already acted on it.
+
+#### New concepts
+
+**Hard rules vs points.** Some rules decide *whether* a listing is suggested at all: same category, a shared exchange mode, not your own. Others decide *how high* it ranks: type, shared times, recency, campus. Mixing the two leads to nonsense, such as suggesting a skill you can only "lend". So `isCandidate` runs first and `scoreMatch` only scores what passed.
+
+**Pure functions make rules testable.** `scoreMatch(need, listing, now)` takes plain objects and returns plain objects. There's no database and no clock inside: `now` is a parameter. So a test can say "updated exactly 24 hours ago gives 9 points" without waiting a day. The same goes for the worked example from CLAUDE.md. *C# analogy:* a static method with no side effects. *PHP analogy:* a function that only uses its arguments, no `$_SESSION`, no `mysqli_query`.
+
+**Filter in SQL, rank in code.** The database does the cheap, index-friendly part: active, same categories, overlapping modes (`&&` on Postgres arrays), and "no open request from me" (a `NOT EXISTS` subquery, written in Prisma as `none`). TypeScript does the explainable part: points and sentences. That keeps every rule in one readable file. The cost is that paging happens after scoring, in memory, which is fine for hundreds of rows. `docs/matching.md` §5 gives the upgrade path.
+
+**Stable order for paging.** Sorting only by score would let two 99s swap places between requests, so page 2 could repeat an item from page 1. Ending the sort with ids makes the order total.
+
+**Unknown is not a match.** If a student hasn't said which campus they're at, they get 0 campus points, not a guess. Same for availability. That keeps the reasons honest, and the HCI report can say exactly why something was suggested.
+
+#### Questions I should be able to answer
+1. **Why no AI for matching?** The rules must be explainable and testable, and give the same answer every time. A student can read *why* (the chips), and a test can prove the worked example is 99. An LLM could give different answers to the same input and couldn't explain itself reliably.
+2. **Why is the score returned by the API but not shown?** DESIGN.md bans "match %" numbers: they suggest a precision the rules don't have. The number is only for sorting (and tests). People see the reasons.
+3. **Why are category and mode both hard rules and points?** They decide eligibility. Listing them as signals with points keeps the breakdown honest: the points always add up to the score, and the student sees every reason.
+4. **What if a category gets 10,000 listings?** Only the 500 most recently updated are scored. Next step: compute the score in SQL and page there, or precompute suggestions when a listing or need changes.
+5. **Why does an open request remove the listing from suggestions?** You've already acted on it, and "Request exchange" would fail with 409 `REQUEST_ALREADY_OPEN`.

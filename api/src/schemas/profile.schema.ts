@@ -35,11 +35,13 @@ export const updateMyProfileSchema = z
       // Private prefill for sharing on exchanges (never shown on the profile). null clears it.
       whatsapp: whatsappInput.nullable().optional(),
       instagram: instagramInput.nullable().optional(),
+      // Which campus you're usually at; null = not saying. Must be an active campus (service).
+      campusId: z.uuid({ error: "Choose one of the campuses" }).nullable().optional(),
     },
     { error: "Request body must be a JSON object" },
   )
   .refine((data) => Object.keys(data).length > 0, {
-    message: "Send at least one field to update: displayName, bio, whatsapp, instagram",
+    message: "Send at least one field to update: displayName, bio, whatsapp, instagram, campusId",
     // Only when nothing else is wrong: a body of only forbidden fields ({ "role": "admin" })
     // should get just "This field can't be set here", not a second, confusing message.
     when: (payload) => payload.issues.length === 0,
