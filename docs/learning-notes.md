@@ -1541,7 +1541,7 @@ The whole exchange flow in the browser: send a request, follow it, plan a meetin
 - A campus choice on the profile.
 - The listing page's Back link now returns to suggestions too.
 
-27 new web tests (220 in total).
+28 new web tests (221 in total).
 
 **What happens:**
 1. Sara opens Home. Under her activity she sees "Suggested for you · Optional" with Ali's "SQL help for beginners" and a green **Mutual match** badge.
