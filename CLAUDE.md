@@ -40,13 +40,18 @@ Coursework project for **HCI** and **App Development**. **Solo developer** (M.Fa
     - `owner.activeListings` on `GET /listings/:id` only.
     - Watch item: a `prisma migrate dev` run hung after applying (status said up to date). Check with `prisma migrate status`, then run `prisma generate`.
     - Tests: API 409 (411 after the rate-limit PR #32).
-- **M5 in progress (started 2026-11-10)** (matching, spec `docs/matching.md`). Slices: M5a API ✅ -> M5b dismissals + mutual match (API) -> M5c web screens. Health check before M5 (2026-11-10): all API/web tests, builds, lint green; DB in sync.
+- **M5 in progress (started 2026-11-10)** (matching, spec `docs/matching.md`). Slices: M5a API ✅ -> M5b dismissals + mutual match (API) ✅ -> M5c web screens. Health check before M5 (2026-11-10): all API/web tests, builds, lint green; DB in sync.
   - M5a ✅ (branch `feat/matching-api`):
     - **Campus on the profile** (the user chose this, for the +5 "same campus" signal): `campuses` table (reference data shipped in the migration like categories: `dhamtour` "Dhamtour", `main` "Main campus"; hide with `is_active`, never delete), public `GET /campuses` `{ items }`, optional `profiles.campus_id`, `PATCH /me {campusId}` (active campus or 400, null clears), `campus` on GET /me. Campus spots still carry the campus in their name (no FK yet).
     - `services/matchRules.ts` (pure, unit-tested): `isCandidate` hard rules (not own, same category, shared mode) + `scoreMatch` points (category 40, type 20, mode 15, shared availability 10, recency 10 − full days, same campus 5; unknown = 0, never guessed). Each signal has `label` (chip) + `detail` (sentence); reason `Matches your need for “<title>”`. CLAUDE.md worked example = 99 (test).
     - `GET /api/v1/matches?needId=&page=&limit=` (`match.service.ts`): my open needs only (needId: 404 / 403 / 409 `NEED_CLOSED`, same as editing), one candidate query (active, owner active, not mine, my needs' categories, `hasSome` modes, **no open request from me**, newest 500), score pairs in TS, sort score → updatedAt → ids, page in memory. Item: `{ need {id,title}, listing (ListingView), kind: "relevant", score, reason, signals }`. **The UI never shows `score`** (DESIGN.md bans match %).
     - Fixed 13 pre-existing YAML errors in `docs/openapi.yaml` (unquoted commas/colons; public ops now `security: []`); it lints clean with `npx @redocly/cli@1.34.0 lint docs/openapi.yaml` (warnings only).
     - Tests: API 447.
+  - M5b ✅ (branch `feat/match-dismissals-api`):
+    - **"Not useful"**: `PUT` / `DELETE /api/v1/needs/:id/dismissed-listings/:listingId` (204, idempotent: `upsert` + P2002 = done, `deleteMany`). Need owner + open need only (404 / 403 / 409 `NEED_CLOSED`); listing must be active (404). Per need, not global.
+    - Table `match_dismissals`: PK `(need_id, listing_id)`, no user column (the need's owner), cascade, RLS. `/matches` skips dismissed pairs.
+    - **Mutual match**: `kind: "mutual"` + `mutual { theirNeed, yourListing, detail }` only when one of MY active listings passes `isCandidate` for one of the owner's OPEN needs. Otherwise `relevant` + `mutual: null`. A label, not points. Computed only for owners on the current page (2 queries).
+    - Tests: API 460.
 - **DECIDED (2026-11-09): `DESIGN.md` (repo root) is the single source of truth for UI.** The user designed "SwapSpace — Web Prototype v2" (Landing, Home, Browse, Listing, Request, Exchanges, Exchange) and wrote DESIGN.md; Claude may improve it (log in its §11). It **replaces** `docs/design-system.md` (old indigo/gradient look, kept as history). Look: paper + forest green, flat, 1px borders, no gradients/glows/glass/illustrations/emoji/ratings. Fonts: **Fraunces** (headings) + **Atkinson Hyperlegible Next** (body/UI), rem-based fluid scale. **Real photos only** (campus photo on the landing, owners' item photos; neutral fallbacks, never illustrations/stock/AI). **Profile photos kept** (approved real face, else initials). **Own date/time picker**, never native inputs. **Landing in light and dark.** **No ratings in v1.** **Phone layouts deferred** (site must still work from 360px). Status `rejected` is labelled **Declined**; labels and limits come from the API. Screen list/IDs stay in `docs/prototype-spec.md` (DESIGN.md wins on look and wording). **Reskin done (2026-11-09, branch `feat/web-reskin`):**
   - New `tokens.css` (DESIGN.md §2, flat `--color-brand`, band tokens) and a rewritten `index.css`, all class names kept.
   - Fonts swapped: Fraunces + Atkinson Hyperlegible Next.
@@ -169,7 +174,7 @@ Worked example: Sara uploads photos of the CSC270 Fall 2024 final. The API combi
 
 Use UUID primary keys, timestamps, foreign keys, indexes. Migrations via Prisma.
 
-**First schema:** `profiles` ✅, `categories` ✅, `listings` ✅, `needs` ✅, `exchange_requests` ✅, `exchange_events` ✅, `campus_spots` ✅, `contact_shares` ✅, `campuses` ✅ (M5a), `match_dismissals` (M5b), `reports`, `moderation_actions` (audit log, M6).
+**First schema:** `profiles` ✅, `categories` ✅, `listings` ✅, `needs` ✅, `exchange_requests` ✅, `exchange_events` ✅, `campus_spots` ✅, `contact_shares` ✅, `campuses` ✅ (M5a), `match_dismissals` ✅ (M5b), `reports`, `moderation_actions` (audit log, M6).
 **Add after the core flow works:** `saved_listings`, `notifications`, `listing_images` (real item photos, same pipeline as profile photos), profile photo + details (`docs/profile-photo.md`, right after M4).
 **Future version (v2):** `courses`, `past_papers` (files in a private Supabase Storage bucket, never in the DB). Keep `moderation_actions` generic (`target_type`) so v2 can reuse it.
 
@@ -229,6 +234,7 @@ Status codes: 200 read/update, 201 created, 204 no body, 400 malformed, 401 unau
 | `POST /api/v1/listings/:id/archive` | archive | owner (moderator from M6, audited) |
 | `GET/POST /api/v1/needs` | browse, create needs | signed in |
 | `GET /api/v1/matches` | ranked suggestions for my open needs (`?needId=`, paginated; `docs/matching.md`) | signed in |
+| `PUT/DELETE /api/v1/needs/:id/dismissed-listings/:listingId` | "Not useful" on a suggestion / Undo | need owner |
 | `POST/GET /api/v1/exchange-requests` | propose, list own | signed in |
 | `POST /api/v1/exchange-requests/:id/accept` | accept | recipient |
 | `POST /api/v1/exchange-requests/:id/reject` | reject | recipient |
@@ -278,7 +284,7 @@ Out of scope: payments, AI matching, group barter, emergency support, AI-generat
 | M2 | Auth, profile, roles | protected route rejects anonymous access | ✅ Done 2026-11-08 (PRs #4–#9) |
 | M3 | Listings and needs, search/filter | CRUD works on chosen client(s) with validation | ✅ Done 2026-11-08 (PRs #11–#20) |
 | M4 ✅ | Exchange workflow (spec: `docs/exchange-flow.md`) | valid transitions work, invalid return 409; contacts only revealed mutually after acceptance | ✅ Done 2026-11-09 (API M4a/b/d/f/h, web M4c/e/g) |
-| M5 | Matching with reason strings (spec: `docs/matching.md`) | suggestions tested, explainable, paginated | In progress (M5a ✅) |
+| M5 | Matching with reason strings (spec: `docs/matching.md`) | suggestions tested, explainable, paginated | In progress (M5a ✅, M5b ✅; M5c web next) |
 | M6 | Reports and moderation | normal users cannot do admin actions | Planned |
 | M7 | HCI refinement | issues prioritised, key flows retested | Planned |
 | M8 | Release (v1) | end-to-end demo succeeds | Planned |

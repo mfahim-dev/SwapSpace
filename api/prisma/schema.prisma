@@ -159,6 +159,7 @@ model Listing {
   updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz
   exchangeRequests ExchangeRequest[] @relation("RequestedListing")
   offeredIn        ExchangeRequest[] @relation("OfferedListing")
+  dismissals       MatchDismissal[]
 
   @@index([ownerId]) // "my listings"
   @@index([categoryId]) // filter by category
@@ -175,23 +176,24 @@ enum NeedStatus {
 // Same vocabulary as listings, so matching (M5) can compare a need with offers:
 // category, desired types vs listing type, acceptable modes vs listing modes, availability.
 model Need {
-  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   // Always the signed-in user from the token, never from the request body.
-  ownerId         String         @map("owner_id") @db.Uuid
-  owner           Profile        @relation(fields: [ownerId], references: [id], onDelete: Restrict)
-  categoryId      String         @map("category_id") @db.Uuid
-  category        Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  title           String         @db.VarChar(80)
-  description     String         @db.VarChar(2000)
+  ownerId         String           @map("owner_id") @db.Uuid
+  owner           Profile          @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  categoryId      String           @map("category_id") @db.Uuid
+  category        Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  title           String           @db.VarChar(80)
+  description     String           @db.VarChar(2000)
   // Which kinds of offer would help (e.g. a textbook OR notes). At least one.
-  desiredTypes    ListingType[]  @map("desired_types")
+  desiredTypes    ListingType[]    @map("desired_types")
   // How the student is willing to exchange. Each must fit one of the desired types.
-  acceptableModes ExchangeMode[] @map("acceptable_modes")
-  availability    Availability[] @default([])
-  status          NeedStatus     @default(open)
-  closedAt        DateTime?      @map("closed_at") @db.Timestamptz
-  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+  acceptableModes ExchangeMode[]   @map("acceptable_modes")
+  availability    Availability[]   @default([])
+  status          NeedStatus       @default(open)
+  closedAt        DateTime?        @map("closed_at") @db.Timestamptz
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+  dismissals      MatchDismissal[]
 
   @@index([ownerId]) // "my needs"
   @@index([categoryId]) // filter by category
@@ -351,4 +353,19 @@ model Campus {
   profiles    Profile[]
 
   @@map("campuses")
+}
+
+// "Not useful": the need's owner hid this listing from the suggestions for THIS need
+// (it can still be suggested for their other needs). Undo deletes the row. No user column:
+// the need's owner is the only person who can create one, so it would only repeat need.owner_id.
+model MatchDismissal {
+  needId    String   @map("need_id") @db.Uuid
+  need      Need     @relation(fields: [needId], references: [id], onDelete: Cascade)
+  listingId String   @map("listing_id") @db.Uuid
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@id([needId, listingId]) // one row per pair, so dismissing twice changes nothing
+  @@index([listingId]) // foreign key index
+  @@map("match_dismissals")
 }

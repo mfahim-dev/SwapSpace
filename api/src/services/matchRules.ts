@@ -82,7 +82,11 @@ function joinWords(words: readonly string[], last: "or" | "and"): string {
 //   - at least one of the listing's modes is one the need accepts (respect exchange mode)
 // Active listing, active owner, open need and "not already requested" are database facts,
 // checked by the query.
-export function isCandidate(need: MatchNeed & { ownerId: string }, listing: MatchListing): boolean {
+// Takes only the fields it reads, so the mutual check (their need vs MY listing) can use it too.
+export function isCandidate(
+  need: Pick<MatchNeed, "categoryId" | "acceptableModes"> & { ownerId: string },
+  listing: Pick<MatchListing, "ownerId" | "categoryId" | "exchangeModes">,
+): boolean {
   if (listing.ownerId === need.ownerId) return false;
   if (listing.categoryId !== need.categoryId) return false;
   return listing.exchangeModes.some((mode) => need.acceptableModes.includes(mode));
