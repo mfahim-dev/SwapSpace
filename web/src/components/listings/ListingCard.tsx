@@ -3,7 +3,7 @@ import { labelFor, type Listing, type ListingOptions } from '../../api/listings'
 import { formatShortDate } from '../../lib/format'
 import { initials } from '../../lib/initials'
 import { Icon } from '../ui/Icon'
-import { statusBadge, typeIcon } from './listingDisplay'
+import { mediaSurface, statusBadge, typeIcon } from './listingDisplay'
 
 // The fields a card needs. The create form's live preview passes a draft with the same shape.
 export type ListingCardData = Pick<
@@ -35,8 +35,13 @@ export function ListingCard({
     <article
       className={`card listing-card${href ? ' card--interactive' : ''}${archived ? ' listing-card--archived' : ''}`}
     >
-      {/* No picture strip until real item photos exist (DESIGN.md §6: real photos only).
-          An empty grey band with an icon only repeated the type and took space. */}
+      {/* Media panel (DESIGN.md §6, 2026-11-10): one 132px panel on every listing card, so a
+          grid keeps one rhythm. The owner's own photo goes here once listing photos exist;
+          until then the fallback: a soft surface with the type icon. Decorative only (the
+          type pill below names the type), so hidden from screen readers. */}
+      <div className={`listing-card__media listing-card__media--${mediaSurface(listing.type)}`} aria-hidden="true">
+        <Icon name={typeIcon(listing.type)} size={44} strokeWidth={1.5} />
+      </div>
       <div className="listing-card__body">
         <div className="listing-card__meta">
           <span className={`type-pill type-pill--${listing.type}`}>
