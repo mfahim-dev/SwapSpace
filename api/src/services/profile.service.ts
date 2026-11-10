@@ -1,9 +1,11 @@
-import type { Profile } from "../generated/prisma/client.js";
+import type { Prisma, Profile } from "../generated/prisma/client.js";
 import type { AuthUser } from "../lib/auth/tokenVerifier.js";
 import type { AccountInfo } from "../lib/auth/types.js";
 import { prisma } from "../lib/prisma.js";
 import type { UpdateMyProfileInput } from "../schemas/profile.schema.js";
 import { AppError } from "../utils/AppError.js";
+import { fieldError } from "../utils/validation.js";
+import { toPublicCampus, type PublicCampus } from "./campus.service.js";
 import { instagramContact, whatsappContact, type InstagramContact, type WhatsappContact } from "./contactRules.js";
 
 // What GET /me returns. Fields are listed explicitly so a column added to the
@@ -15,13 +17,19 @@ export interface MyProfile {
   bio: string | null;
   // Private: only the owner sees these; they only prefill the share form on an exchange.
   savedContacts: { whatsapp: WhatsappContact | null; instagram: InstagramContact | null };
+  // Optional. Gives "You're both at Dhamtour" in suggestions.
+  campus: PublicCampus | null;
   role: Profile["role"];
   accountStatus: Profile["accountStatus"];
   createdAt: string;
   updatedAt: string;
 }
 
-function toMyProfile(profile: Profile): MyProfile {
+// Every profile read loads its campus with it.
+const profileInclude = { campus: true } satisfies Prisma.ProfileInclude;
+type ProfileRow = Prisma.ProfileGetPayload<{ include: typeof profileInclude }>;
+
+function toMyProfile(profile: ProfileRow): MyProfile {
   return {
     id: profile.id,
     email: profile.email,
@@ -31,6 +39,7 @@ function toMyProfile(profile: Profile): MyProfile {
       whatsapp: profile.whatsappE164 ? whatsappContact(profile.whatsappE164) : null,
       instagram: profile.instagramHandle ? instagramContact(profile.instagramHandle) : null,
     },
+    campus: profile.campus ? toPublicCampus(profile.campus) : null,
     role: profile.role,
     accountStatus: profile.accountStatus,
     createdAt: profile.createdAt.toISOString(),
@@ -52,7 +61,7 @@ export function requireDatabase() {
 
 // Finds the caller's row, creating it on their first request after sign-up.
 // "upsert" = insert if missing, otherwise leave as is.
-async function findOrCreateProfileRow(auth: AuthUser): Promise<Profile> {
+async function findOrCreateProfileRow(auth: AuthUser): Promise<ProfileRow> {
   const db = requireDatabase();
 
   try {
@@ -60,13 +69,14 @@ async function findOrCreateProfileRow(auth: AuthUser): Promise<Profile> {
       where: { id: auth.userId },
       create: { id: auth.userId, email: auth.email }, // role and status use safe defaults
       update: {},
+      include: profileInclude,
     });
   } catch (err) {
     if (!isUniqueViolation(err)) throw err;
 
     // Two first requests at the same moment (e.g. the website loading two things at once):
     // both saw "no row" and tried to insert; the other one won. The row exists now, so use it.
-    const existing = await db.profile.findUnique({ where: { id: auth.userId } });
+    const existing = await db.profile.findUnique({ where: { id: auth.userId }, include: profileInclude });
     if (existing) return existing;
 
     // Otherwise the email belongs to a different user id (e.g. an account deleted in
@@ -96,6 +106,12 @@ export async function updateMyProfile(
   const db = requireDatabase();
   await findOrCreateProfileRow(auth); // PATCH may arrive before the first GET
 
+  // Hidden and unknown campuses get the same answer: neither can be chosen.
+  if (input.campusId) {
+    const campus = await db.campus.findFirst({ where: { id: input.campusId, isActive: true }, select: { id: true } });
+    if (!campus) throw fieldError("campusId", "Choose one of the campuses");
+  }
+
   const profile = await db.profile.update({
     where: { id: auth.userId },
     // Listed one by one on purpose: even if the schema changed by mistake, nothing
@@ -106,7 +122,9 @@ export async function updateMyProfile(
       bio: input.bio,
       whatsappE164: input.whatsapp,
       instagramHandle: input.instagram,
+      campusId: input.campusId,
     },
+    include: profileInclude,
   });
   return toMyProfile(profile);
 }

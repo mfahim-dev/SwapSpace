@@ -1,11 +1,13 @@
 import { Router, type RequestHandler } from "express";
 import { createAuthRouter } from "./auth.routes.js";
+import { createCampusesRouter } from "./campuses.routes.js";
 import { createCampusSpotsRouter } from "./campusSpots.routes.js";
 import { createCategoriesRouter } from "./categories.routes.js";
 import { createExchangeOptionsRouter } from "./exchangeOptions.routes.js";
 import { createExchangeRequestsRouter } from "./exchangeRequests.routes.js";
 import { createListingOptionsRouter } from "./listingOptions.routes.js";
 import { createListingsRouter } from "./listings.routes.js";
+import { createMatchesRouter } from "./matches.routes.js";
 import { createMeRouter } from "./me.routes.js";
 import { createNeedsRouter } from "./needs.routes.js";
 
@@ -20,10 +22,12 @@ export function createApiV1Router({ requireAuth, allowedEmailDomains }: ApiV1Dep
   const router = Router();
   router.use("/auth", createAuthRouter(allowedEmailDomains)); // public
   router.use("/categories", createCategoriesRouter()); // public
+  router.use("/campuses", createCampusesRouter()); // public
   router.use("/listing-options", createListingOptionsRouter()); // public
   router.use("/exchange-options", createExchangeOptionsRouter()); // public
   router.use("/listings", createListingsRouter(requireAuth)); // signed in
   router.use("/needs", createNeedsRouter(requireAuth)); // signed in
+  router.use("/matches", createMatchesRouter(requireAuth)); // signed in, own needs only
   router.use("/exchange-requests", createExchangeRequestsRouter(requireAuth)); // participants only
   router.use("/campus-spots", createCampusSpotsRouter(requireAuth)); // signed in
   router.use("/me", createMeRouter(requireAuth));

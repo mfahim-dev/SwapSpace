@@ -35,6 +35,10 @@ model Profile {
   // an exchange; sharing is always a choice per exchange (docs/exchange-flow.md E5).
   whatsappE164     String?           @map("whatsapp_e164") @db.VarChar(16)
   instagramHandle  String?           @map("instagram_handle") @db.VarChar(30)
+  // Which campus the student is usually at (optional). Used by suggestions ("You're both at
+  // Dhamtour"); null = not said, which simply gives no same-campus points.
+  campusId         String?           @map("campus_id") @db.Uuid
+  campus           Campus?           @relation(fields: [campusId], references: [id], onDelete: Restrict)
   role             Role              @default(member)
   accountStatus    AccountStatus     @default(active) @map("account_status")
   createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz
@@ -47,6 +51,7 @@ model Profile {
   proposedMeetings ExchangeRequest[] @relation("MeetingProposer")
   contactShares    ContactShare[]
 
+  @@index([campusId]) // foreign keys get an index (Postgres does not add one by itself)
   @@map("profiles")
 }
 
@@ -329,4 +334,21 @@ model ContactShare {
 
   @@unique([exchangeId, userId]) // one share per person per exchange
   @@map("contact_shares")
+}
+
+// The physical campuses of the university (CUI Abbottabad currently has two: Dhamtour and
+// the main campus). Reference data like categories: shipped with the migration, hidden with
+// is_active, never deleted.
+model Campus {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug        String    @unique @db.VarChar(40)
+  name        String    @unique @db.VarChar(60)
+  description String?   @db.VarChar(200)
+  isActive    Boolean   @default(true) @map("is_active")
+  sortOrder   Int       @default(0) @map("sort_order") @db.SmallInt
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  profiles    Profile[]
+
+  @@map("campuses")
 }

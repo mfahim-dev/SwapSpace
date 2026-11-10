@@ -19,7 +19,7 @@ const needInclude = {
   category: { select: { id: true, slug: true, name: true } },
 } satisfies Prisma.NeedInclude;
 
-type NeedRow = Prisma.NeedGetPayload<{ include: typeof needInclude }>;
+export type NeedRow = Prisma.NeedGetPayload<{ include: typeof needInclude }>;
 
 export interface NeedView {
   id: string;
@@ -108,7 +108,7 @@ async function findVisibleNeed(id: string, viewer: SignedInUser): Promise<NeedRo
 }
 
 // 404 (can't see) -> 403 (not yours) -> 409 (yours, but closed).
-async function findOwnOpenNeed(id: string, viewer: SignedInUser): Promise<NeedRow> {
+export async function findOwnOpenNeed(id: string, viewer: SignedInUser): Promise<NeedRow> {
   const row = await findVisibleNeed(id, viewer);
   if (row.ownerId !== viewer.userId) throw new AppError(403, "FORBIDDEN", "Only the owner can change this need");
   if (row.status !== "open") throw needClosed();

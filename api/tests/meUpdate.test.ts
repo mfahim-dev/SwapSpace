@@ -35,6 +35,7 @@ const baseProfile: MyProfile = {
   displayName: null,
   bio: null,
   savedContacts: { whatsapp: null, instagram: null },
+  campus: null,
   role: "member",
   accountStatus: "active",
   createdAt: "2026-11-07T10:00:00.000Z",
@@ -156,12 +157,23 @@ describe("PATCH /api/v1/me: invalid input returns 400 with a field message", () 
     expect(updateMyProfileMock).not.toHaveBeenCalled();
   });
 
+  it("accepts a campus id or null, and rejects anything that isn't an id", async () => {
+    const campusId = "3e1f6a2b-7c4d-4e8f-9a0b-1c2d3e4f5a6b";
+    expect((await patchMe({ campusId })).status).toBe(200);
+    expect(updateMyProfileMock).toHaveBeenLastCalledWith(expect.anything(), { campusId });
+    expect((await patchMe({ campusId: null })).status).toBe(200);
+
+    const res = await patchMe({ campusId: "dhamtour" });
+    expect(res.status).toBe(400);
+    expect(res.body.error.details.issues).toEqual([{ field: "campusId", message: "Choose one of the campuses" }]);
+  });
+
   it("rejects an empty object", async () => {
     const res = await patchMe({});
 
     expect(res.status).toBe(400);
     expect(res.body.error.details.issues).toEqual([
-      { field: null, message: "Send at least one field to update: displayName, bio, whatsapp, instagram" },
+      { field: null, message: "Send at least one field to update: displayName, bio, whatsapp, instagram, campusId" },
     ]);
   });
 

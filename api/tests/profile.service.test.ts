@@ -8,10 +8,11 @@ import {
 } from "../src/services/profile.service.js";
 
 // Fake Prisma client: only the methods the service uses.
-const { profileTable } = vi.hoisted(() => ({
+const { profileTable, campusTable } = vi.hoisted(() => ({
   profileTable: { upsert: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+  campusTable: { findFirst: vi.fn() },
 }));
-vi.mock("../src/lib/prisma.js", () => ({ prisma: { profile: profileTable } }));
+vi.mock("../src/lib/prisma.js", () => ({ prisma: { profile: profileTable, campus: campusTable } }));
 
 const auth = { userId: "0b6f3a52-6a4e-4c8e-9d1e-2f6c1b9a7e11", email: "sara.test@cuiatd.edu.pk" };
 const row = {
@@ -21,6 +22,8 @@ const row = {
   bio: null,
   role: "member",
   accountStatus: "active",
+  campusId: null,
+  campus: null,
   createdAt: new Date("2026-11-07T10:00:00Z"),
   updatedAt: new Date("2026-11-07T10:00:00Z"),
 };
@@ -30,6 +33,7 @@ beforeEach(() => {
   profileTable.upsert.mockReset();
   profileTable.findUnique.mockReset();
   profileTable.update.mockReset();
+  campusTable.findFirst.mockReset();
 });
 
 describe("getOrCreateMyProfile", () => {
@@ -42,6 +46,7 @@ describe("getOrCreateMyProfile", () => {
       where: { id: auth.userId },
       create: { id: auth.userId, email: auth.email },
       update: {},
+      include: { campus: true },
     });
     expect(profile).toMatchObject({ id: auth.userId, role: "member", accountStatus: "active" });
     expect(profile.createdAt).toBe("2026-11-07T10:00:00.000Z");
@@ -82,6 +87,7 @@ describe("updateMyProfile", () => {
     expect(profileTable.update).toHaveBeenCalledWith({
       where: { id: auth.userId },
       data: { displayName: "Sara K.", bio: undefined }, // undefined = Prisma leaves bio alone
+      include: { campus: true },
     });
     expect(profile.displayName).toBe("Sara K.");
   });
@@ -96,8 +102,47 @@ describe("updateMyProfile", () => {
 
     const { data } = profileTable.update.mock.calls[0]![0];
     // Only the user-editable columns, by name; role/accountStatus never appear.
-    expect(Object.keys(data).sort()).toEqual(["bio", "displayName", "instagramHandle", "whatsappE164"]);
+    expect(Object.keys(data).sort()).toEqual(["bio", "campusId", "displayName", "instagramHandle", "whatsappE164"]);
     expect(data).not.toHaveProperty("role");
+  });
+});
+
+describe("updateMyProfile: campus", () => {
+  const DHAMTOUR = { id: "3e1f6a2b-7c4d-4e8f-9a0b-1c2d3e4f5a6b", slug: "dhamtour", name: "Dhamtour", description: "The new campus" };
+
+  it("saves an active campus and returns it on the profile", async () => {
+    profileTable.upsert.mockResolvedValue(row);
+    campusTable.findFirst.mockResolvedValue({ id: DHAMTOUR.id });
+    profileTable.update.mockResolvedValue({ ...row, campusId: DHAMTOUR.id, campus: { ...DHAMTOUR, isActive: true } });
+
+    const profile = await updateMyProfile(auth, { campusId: DHAMTOUR.id });
+
+    expect(campusTable.findFirst).toHaveBeenCalledWith({ where: { id: DHAMTOUR.id, isActive: true }, select: { id: true } });
+    expect(profileTable.update.mock.calls[0]![0].data.campusId).toBe(DHAMTOUR.id);
+    // Only the public campus fields go out (no isActive, sortOrder...).
+    expect(profile.campus).toEqual(DHAMTOUR);
+  });
+
+  it("rejects an unknown or hidden campus with a field error (400), writing nothing", async () => {
+    profileTable.upsert.mockResolvedValue(row);
+    campusTable.findFirst.mockResolvedValue(null);
+
+    await expect(updateMyProfile(auth, { campusId: DHAMTOUR.id })).rejects.toMatchObject({
+      statusCode: 400,
+      details: { issues: [{ field: "campusId" }] },
+    });
+    expect(profileTable.update).not.toHaveBeenCalled();
+  });
+
+  it("null clears the campus without a lookup", async () => {
+    profileTable.upsert.mockResolvedValue(row);
+    profileTable.update.mockResolvedValue(row);
+
+    const profile = await updateMyProfile(auth, { campusId: null });
+
+    expect(campusTable.findFirst).not.toHaveBeenCalled();
+    expect(profileTable.update.mock.calls[0]![0].data.campusId).toBeNull();
+    expect(profile.campus).toBeNull();
   });
 });
 

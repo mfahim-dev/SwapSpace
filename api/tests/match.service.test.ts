@@ -1,0 +1,202 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SignedInUser } from "../src/lib/auth/types.js";
+import { listMatches, MATCH_CANDIDATE_LIMIT } from "../src/services/match.service.js";
+
+const { db } = vi.hoisted(() => ({
+  db: {
+    need: { findMany: vi.fn(), findUnique: vi.fn() },
+    profile: { findUnique: vi.fn() },
+    listing: { findMany: vi.fn() },
+  },
+}));
+vi.mock("../src/lib/prisma.js", () => ({ prisma: db }));
+
+// Fictional students.
+const sara: SignedInUser = { userId: "0b6f3a52-6a4e-4c8e-9d1e-2f6c1b9a7e11", email: "sara.test@cuiatd.edu.pk", role: "member" };
+const ALI = "5c2e8f1a-3b4d-4a6e-8f9a-1b2c3d4e5f60";
+const BILAL = "9d8c7b6a-5f4e-4d3c-8b2a-0f1e2d3c4b5a";
+const DATABASES = "7d1c2a9e-0f3b-4c6d-8e2a-1b3c5d7e9f02";
+const MATHS = "7d1c2a9e-0f3b-4c6d-8e2a-1b3c5d7e9f05";
+const DHAMTOUR = { id: "3e1f6a2b-7c4d-4e8f-9a0b-1c2d3e4f5a6b", name: "Dhamtour" };
+const NEED_SQL = "4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c71";
+const NEED_CALC = "4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c72";
+const NOW = new Date("2026-11-10T12:00:00Z");
+
+function need(overrides: Record<string, unknown> = {}) {
+  return {
+    id: NEED_SQL,
+    ownerId: sara.userId,
+    title: "SQL joins help",
+    categoryId: DATABASES,
+    desiredTypes: ["skill"],
+    acceptableModes: ["free_help", "skill_exchange"],
+    availability: ["tue_morning"],
+    status: "open",
+    category: { id: DATABASES, slug: "databases", name: "Databases" },
+    owner: { id: sara.userId, displayName: "Sara K." },
+    ...overrides,
+  };
+}
+
+function listing(id: string, overrides: Record<string, unknown> = {}) {
+  return {
+    id,
+    ownerId: ALI,
+    categoryId: DATABASES,
+    type: "skill",
+    title: "SQL help",
+    description: "I can explain joins and normalisation.",
+    exchangeModes: ["free_help"],
+    condition: null,
+    availability: ["tue_morning"],
+    rightsDeclaredAt: null,
+    status: "active",
+    archivedAt: null,
+    createdAt: new Date("2026-11-01T10:00:00Z"),
+    updatedAt: new Date("2026-11-09T12:00:00Z"),
+    owner: { id: ALI, displayName: "Ali K.", campusId: DHAMTOUR.id },
+    category: { id: DATABASES, slug: "databases", name: "Databases" },
+    ...overrides,
+  };
+}
+
+const listingId = (n: number) => `1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d${String(n).padStart(2, "0")}`;
+const query = { page: 1, limit: 20 };
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+  db.need.findMany.mockReset().mockResolvedValue([need()]);
+  db.need.findUnique.mockReset().mockResolvedValue(need());
+  db.profile.findUnique.mockReset().mockResolvedValue({ campus: DHAMTOUR });
+  db.listing.findMany.mockReset().mockResolvedValue([listing(listingId(1))]);
+});
+afterEach(() => vi.useRealTimers());
+
+describe("listMatches: what is loaded", () => {
+  it("uses only the viewer's OPEN needs", async () => {
+    await listMatches(sara, query);
+
+    expect(db.need.findMany).toHaveBeenCalledWith({
+      where: { ownerId: sara.userId, status: "open" },
+      select: expect.any(Object),
+    });
+  });
+
+  it("asks the database only for real candidates (the hard rules + not already requested)", async () => {
+    db.need.findMany.mockResolvedValue([
+      need(),
+      need({ id: NEED_CALC, categoryId: MATHS, acceptableModes: ["free_help"], category: { name: "Maths" } }),
+    ]);
+
+    await listMatches(sara, query);
+
+    const args = db.listing.findMany.mock.calls[0]![0];
+    expect(args.where).toEqual({
+      status: "active",
+      ownerId: { not: sara.userId },
+      owner: { accountStatus: "active" },
+      categoryId: { in: [DATABASES, MATHS] }, // each category once
+      exchangeModes: { hasSome: ["free_help", "skill_exchange"] }, // each mode once
+      exchangeRequests: { none: { requesterId: sara.userId, status: { in: ["pending", "accepted", "in_progress"] } } },
+    });
+    expect(args.take).toBe(MATCH_CANDIDATE_LIMIT);
+    expect(args.orderBy).toEqual([{ updatedAt: "desc" }, { id: "desc" }]);
+  });
+
+  it("returns an empty page without querying listings when there are no open needs", async () => {
+    db.need.findMany.mockResolvedValue([]);
+
+    await expect(listMatches(sara, query)).resolves.toEqual({ items: [], page: 1, limit: 20, total: 0, totalPages: 1 });
+    expect(db.listing.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("listMatches: one need (?needId=)", () => {
+  it("uses just that need", async () => {
+    const page = await listMatches(sara, { ...query, needId: NEED_SQL });
+
+    expect(db.need.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: NEED_SQL } }));
+    expect(db.need.findMany).not.toHaveBeenCalled();
+    expect(page.items[0]!.need).toEqual({ id: NEED_SQL, title: "SQL joins help" });
+  });
+
+  it("someone else's open need -> 403; missing -> 404; my closed need -> 409", async () => {
+    db.need.findUnique.mockResolvedValueOnce(need({ ownerId: BILAL }));
+    await expect(listMatches(sara, { ...query, needId: NEED_SQL })).rejects.toMatchObject({ statusCode: 403 });
+
+    db.need.findUnique.mockResolvedValueOnce(null);
+    await expect(listMatches(sara, { ...query, needId: NEED_SQL })).rejects.toMatchObject({ statusCode: 404 });
+
+    db.need.findUnique.mockResolvedValueOnce(need({ status: "closed" }));
+    await expect(listMatches(sara, { ...query, needId: NEED_SQL })).rejects.toMatchObject({ statusCode: 409, code: "NEED_CLOSED" });
+
+    expect(db.listing.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("listMatches: what comes back", () => {
+  it("each item: the need, the listing card, kind, score, reason and signals", async () => {
+    const page = await listMatches(sara, query);
+
+    expect(page.total).toBe(1);
+    expect(page.items[0]).toMatchObject({
+      need: { id: NEED_SQL, title: "SQL joins help" },
+      listing: { id: listingId(1), title: "SQL help", owner: { id: ALI, displayName: "Ali K." }, viewerCan: { edit: false, archive: false } },
+      kind: "relevant",
+      score: 99, // 40 + 20 + 15 + 10 + 9 (yesterday) + 5 (both at Dhamtour)
+      reason: "Matches your need for “SQL joins help”",
+    });
+    expect(page.items[0]!.signals.map((s) => s.code)).toEqual(["category", "type", "mode", "availability", "recency", "campus"]);
+  });
+
+  it("never sends the listing owner's campus id (or anything else private) to the client", async () => {
+    const page = await listMatches(sara, query);
+
+    expect(page.items[0]!.listing.owner).toEqual({ id: ALI, displayName: "Ali K." });
+    expect(page.items[0]).not.toHaveProperty("updatedAt"); // the sort helper field is removed
+  });
+
+  it("no campus on my profile = no campus points, but still suggested", async () => {
+    db.profile.findUnique.mockResolvedValue({ campus: null });
+
+    const page = await listMatches(sara, query);
+
+    expect(page.items[0]!.score).toBe(94);
+    expect(page.items[0]!.signals.map((s) => s.code)).not.toContain("campus");
+  });
+
+  it("pairs a listing only with the needs it really fits", async () => {
+    // Two needs; the listing is in Databases, so it only pairs with the SQL need.
+    db.need.findMany.mockResolvedValue([
+      need(),
+      need({ id: NEED_CALC, title: "Calculus notes", categoryId: MATHS, category: { name: "Maths" } }),
+    ]);
+
+    const page = await listMatches(sara, query);
+
+    expect(page.items.map((m) => m.need.id)).toEqual([NEED_SQL]);
+  });
+
+  it("sorts best first, then most recently updated, then by id (stable across pages)", async () => {
+    db.listing.findMany.mockResolvedValue([
+      listing(listingId(1), { availability: [] }), // 89
+      listing(listingId(2)), // 99, updated yesterday
+      listing(listingId(4), { updatedAt: new Date("2026-11-09T12:00:00Z") }), // 99, same time as 2
+      listing(listingId(3), { updatedAt: new Date("2026-11-09T18:00:00Z") }), // 99, newer
+    ]);
+
+    const page = await listMatches(sara, query);
+
+    expect(page.items.map((m) => m.listing.id)).toEqual([listingId(3), listingId(2), listingId(4), listingId(1)]);
+  });
+
+  it("pages after scoring: total counts every match, items are one page", async () => {
+    db.listing.findMany.mockResolvedValue(Array.from({ length: 5 }, (_, i) => listing(listingId(i + 1))));
+
+    const second = await listMatches(sara, { page: 2, limit: 2 });
+
+    expect(second).toMatchObject({ page: 2, limit: 2, total: 5, totalPages: 3 });
+    expect(second.items.map((m) => m.listing.id)).toEqual([listingId(3), listingId(4)]);
+    await expect(listMatches(sara, { page: 9, limit: 2 })).resolves.toMatchObject({ items: [], total: 5 });
+  });
+});
