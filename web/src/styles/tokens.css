@@ -127,7 +127,7 @@
   --text-read: 1.0625rem; /* 17: descriptions and notes */
   --text-lg: 1.1875rem; /* 19: card titles */
   --text-xl: clamp(1.375rem, 1.2rem + 0.6vw, 1.75rem); /* 22-28: section titles */
-  --text-2xl: clamp(2rem, 1.6rem + 1.6vw, 2.75rem); /* 32-44: page titles */
+  --text-2xl: clamp(2.25rem, 1.6rem + 2.2vw, 3.25rem); /* 36-52: page titles (DESIGN.md §3, 2026-11-10) */
   --text-hero: clamp(2.5rem, 1.6rem + 3.6vw, 4rem); /* 40-64: landing only */
 
   /* Spacing (4px grid) */
