@@ -306,4 +306,10 @@ Not yet designed: profile (incl. photo upload and crop), post-a-listing form (in
   - **Patterns only, not built:** saved listings, recent searches, Post a similar listing (§7.12). Schedule them in CLAUDE.md before building.
   - **Already in place, so unchanged:** the Exchanges count in the header, undo on dismissing a suggestion.
   - **Not taken from the mockup:** a tint colour per listing type (types stay neutral, §2: physical and digital share `--color-surface-muted`, skills use `--color-primary-soft`), its header layout, and its approximated border colours.
+  - **Built the same day (Claude, branch `feat/design-refresh`):** everything above except the "patterns only" items.
+    - The profile check already existed on Post a listing / Post a need. The Request page now also stops at the notice instead of submitting.
+    - The status line joins the API's event text and `nextStep.label` ("You accepted. Agree where and when to meet").
+    - The "Press /" hint is also hidden below 480px, so the placeholder stays readable.
+    - On the listing page, the HTML itself is ordered title → owner card → details (not a CSS reorder), so reading and Tab order match what you see on a phone.
+    - The landing's "How it works" shows a real NeedCard and ListingCard as a labelled sample. It isn't another stepper, because the hero example already shows one.
   - **Known drift, not fixed here:** the PUB-01 and HOME-01 rows in §9 still describe the pre-redesign Landing hero actions and Home; the 2026-11-09 log entries above are the current truth.
