@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import type { Exchange, ExchangeOptions } from '../../api/exchanges'
 import { statusLabel } from '../../api/exchanges'
 import { useLoader } from '../../lib/useLoader'
@@ -51,13 +51,21 @@ export function Stepper({ exchange }: { exchange: Exchange }) {
 
 // The same stepper for a given step (also used with sample data on the help page).
 export function StepperView({ current, label = 'Progress' }: { current: number; label?: string }) {
+  // The one status-change cue (DESIGN.md §7.9): when the step moves forward ON SCREEN, the
+  // newly reached step fills over .2s. Not on first load, and off under reduced motion (CSS).
+  const previous = useRef<number | null>(null)
+  const from = previous.current
+  useEffect(() => {
+    previous.current = current
+  }, [current])
   if (current < 0) return null
   return (
     <ol className="stepper" aria-label={label}>
       {STEPS.map((step, index) => {
         const state = index <= current ? 'done' : index === current + 1 ? 'next' : 'todo'
+        const reached = from !== null && index > from && index <= current
         return (
-          <li key={step} className={`stepper__step stepper__step--${state}`}>
+          <li key={step} className={`stepper__step stepper__step--${state}${reached ? ' stepper__step--reached' : ''}`}>
             <span className="stepper__marker" aria-hidden="true">
               {state === 'done' ? <Icon name="check" size={14} /> : index + 1}
             </span>

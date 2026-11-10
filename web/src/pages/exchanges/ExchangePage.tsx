@@ -107,7 +107,9 @@ interface ExchangeViewProps {
 }
 
 function ExchangeView({ exchange, meta, profile, flash, onUpdated, onStale }: ExchangeViewProps) {
-  const [announcement, setAnnouncement] = useState(flash ? `${flash}.` : '')
+  // The status line after an action (DESIGN.md §5): what happened + the API's next step, in
+  // the API's own words (event text from /exchange-options, nextStep.label).
+  const [announcement, setAnnouncement] = useState('')
   const [actionError, setActionError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [dialog, setDialog] = useState<DialogKind | null>(null)
@@ -120,9 +122,9 @@ function ExchangeView({ exchange, meta, profile, flash, onUpdated, onStale }: Ex
   const modeLabel = labelFor(meta.options.exchangeModes, exchange.mode)
   const { viewerCan, nextStep } = exchange
 
-  function updated(next: Exchange, message: string) {
+  function updated(next: Exchange, fallback: string) {
     onUpdated(next)
-    setAnnouncement(message)
+    setAnnouncement(statusLine(next, meta) ?? fallback)
     setActionError(null)
   }
 
@@ -185,9 +187,6 @@ function ExchangeView({ exchange, meta, profile, flash, onUpdated, onStale }: Ex
         Exchanges
       </Link>
 
-      <p className="visually-hidden" role="status" aria-live="polite">
-        {announcement}
-      </p>
       {flash && (
         <Alert tone="success" title={flash}>
           <p>We'll show {otherName}'s answer here and on your Exchanges page.</p>
@@ -210,6 +209,16 @@ function ExchangeView({ exchange, meta, profile, flash, onUpdated, onStale }: Ex
       </header>
 
       <Stepper exchange={exchange} />
+
+      {/* Always in the page (empty when quiet), so screen readers announce each change. */}
+      <div role="status" className={announcement ? 'status-line status-line--success exchange-status-line' : undefined}>
+        {announcement && (
+          <>
+            <Icon name="checkCircle" size={18} />
+            <span>{announcement}</span>
+          </>
+        )}
+      </div>
 
       <FirstTimeHint id="exchange" title="This page follows your exchange to the end">
         <p>
@@ -409,6 +418,15 @@ const DIALOGS: Record<
         ? 'This completes the exchange. Thank them in person!'
         : `The exchange completes when you and ${name} have both confirmed.`,
   },
+}
+
+// "You accepted. Agree where and when to meet." Both halves are the API's words: the newest
+// event (viewer-aware text from /exchange-options) and nextStep.label. Null if there are no
+// events (the caller's short message is used instead).
+function statusLine(exchange: Exchange, meta: ExchangeMeta): string | null {
+  const latest = exchange.events?.at(-1)
+  if (!latest) return null
+  return `${eventText(latest, exchange, meta.exchange)}. ${exchange.nextStep.label}`
 }
 
 // Extra words around the API's next step (the step itself and who acts come from the API).
