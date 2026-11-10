@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import { applyTheme, currentTheme, type Theme } from '../lib/theme'
 import { displayEmail } from '../lib/displayEmail'
+import { setSearchShortcutEnabled, useSearchShortcutEnabled } from '../lib/searchShortcut'
 import { Icon } from '../components/ui/Icon'
 
 // The account menu behind the avatar: profile, theme and log out in one place, so the
@@ -21,12 +22,13 @@ interface UserMenuProps {
 export function UserMenu({ name, email, initials, onSignOut }: UserMenuProps) {
   const [open, setOpen] = useState(false)
   const [theme, setTheme] = useState<Theme>(currentTheme)
+  const searchShortcut = useSearchShortcutEnabled()
   const rootRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const nextTheme: Theme = theme === 'dark' ? 'light' : 'dark'
 
-  const items = () => Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
+  const items = () => Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"]') ?? [])
 
   // Focus the first item when the menu opens.
   useEffect(() => {
@@ -115,6 +117,18 @@ export function UserMenu({ name, email, initials, onSignOut }: UserMenuProps) {
             <button type="button" role="menuitem" className="user-menu__item" onClick={switchTheme}>
               <Icon name={nextTheme === 'dark' ? 'moon' : 'sun'} size={18} />
               Switch to {nextTheme} mode
+            </button>
+            {/* WCAG 2.1.4: a single-key shortcut ("/" on Browse) must be possible to turn off. */}
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={searchShortcut}
+              className="user-menu__item"
+              onClick={() => setSearchShortcutEnabled(!searchShortcut)}
+            >
+              <Icon name="search" size={18} />
+              <span className="user-menu__label">Keyboard shortcut for search</span>
+              <span className="user-menu__state">{searchShortcut ? 'On' : 'Off'}</span>
             </button>
           </div>
           <div className="user-menu__group">
