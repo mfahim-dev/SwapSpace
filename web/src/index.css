@@ -1246,6 +1246,15 @@ time, .tabular { font-variant-numeric: tabular-nums; }
   .detail-aside { position: sticky; top: calc(var(--header-height) + var(--space-6)); }
 }
 .detail-main, .detail-aside { display: grid; gap: var(--space-6); min-width: 0; }
+/* Listing page: title, owner card (Request), details, in that order on a phone; on wide
+   screens the owner card spans the right-hand column next to the title and details. */
+.detail-layout--action-first { row-gap: var(--space-6); }
+@media (min-width: 64rem) {
+  .detail-layout--action-first { grid-template-areas: 'head aside' 'main aside'; grid-template-rows: auto 1fr; }
+  .detail-layout--action-first > .detail-layout__head { grid-area: head; }
+  .detail-layout--action-first > .detail-main { grid-area: main; }
+  .detail-layout--action-first > .detail-aside { grid-area: aside; align-self: start; }
+}
 .detail-header { display: grid; gap: var(--space-3); }
 .detail-header__title { margin: 0; font-size: var(--text-2xl); overflow-wrap: anywhere; }
 .detail-header p { margin: 0; color: var(--color-text-muted); }
@@ -1421,7 +1430,9 @@ time, .tabular { font-variant-numeric: tabular-nums; }
 .search-box__input--hinted { padding-right: 6rem; }
 .search-box__input:focus ~ .search-box__hint,
 .search-box__input:not(:placeholder-shown) ~ .search-box__hint { display: none; }
-@media (hover: none) {
+/* Touch-only devices have no "/" key to press; narrow windows need the room for the
+   placeholder. aria-keyshortcuts still announces the shortcut. */
+@media (hover: none), (max-width: 30rem) {
   .search-box__hint { display: none; }
   .search-box__input--hinted { padding-right: var(--space-4); }
 }

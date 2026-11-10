@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Exchange, ExchangeOptions } from '../../api/exchanges'
 import { statusLabel } from '../../api/exchanges'
 import { useLoader } from '../../lib/useLoader'
@@ -53,11 +53,14 @@ export function Stepper({ exchange }: { exchange: Exchange }) {
 export function StepperView({ current, label = 'Progress' }: { current: number; label?: string }) {
   // The one status-change cue (DESIGN.md §7.9): when the step moves forward ON SCREEN, the
   // newly reached step fills over .2s. Not on first load, and off under reduced motion (CSS).
-  const previous = useRef<number | null>(null)
-  const from = previous.current
-  useEffect(() => {
-    previous.current = current
-  }, [current])
+  // React's "store the previous value in state" pattern: when `current` changes, remember the
+  // step it moved from (null until the first change, so nothing animates on first load).
+  const [seen, setSeen] = useState(current)
+  const [from, setFrom] = useState<number | null>(null)
+  if (current !== seen) {
+    setSeen(current)
+    setFrom(seen)
+  }
   if (current < 0) return null
   return (
     <ol className="stepper" aria-label={label}>
