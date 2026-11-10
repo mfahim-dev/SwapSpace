@@ -123,12 +123,18 @@ export function UserMenu({ name, email, initials, onSignOut }: UserMenuProps) {
               type="button"
               role="menuitemcheckbox"
               aria-checked={searchShortcut}
+              aria-label="Search with / shortcut"
               className="user-menu__item"
               onClick={() => setSearchShortcutEnabled(!searchShortcut)}
             >
               <Icon name="search" size={18} />
-              <span className="user-menu__label">Keyboard shortcut for search</span>
-              <span className="user-menu__state">{searchShortcut ? 'On' : 'Off'}</span>
+              <span className="user-menu__label">
+                Search with <kbd className="user-menu__kbd">/</kbd>
+              </span>
+              {/* A switch, not "On/Off" text: aria-checked tells screen readers the state. */}
+              <span className="switch" aria-hidden="true">
+                <span className="switch__knob" />
+              </span>
             </button>
           </div>
           <div className="user-menu__group">

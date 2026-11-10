@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore, type RefObject } from 'react'
 
 // The "/" search shortcut on Browse (DESIGN.md §5). It's a single-character shortcut, so
-// WCAG 2.1.4 requires a way to turn it off: "Keyboard shortcut for search" in the account
+// WCAG 2.1.4 requires a way to turn it off: "Search with /" switch in the account
 // menu, on by default, remembered in this browser like the theme.
 
 const STORAGE_KEY = 'swapspace-search-shortcut'

@@ -64,7 +64,7 @@ Coursework project for **HCI** and **App Development**. **Solo developer** (M.Fa
 - **Design refresh done (2026-11-10, branch `feat/design-refresh`, on top of M5c)** from the user's DESIGN.md review (§11 "2026-11-10, design review"):
   - Page titles 36–52px, tracking per heading level. Tags (light border) never look like chips (44px, strong border).
   - Listing cards start with a 132px media panel (type icon on a soft surface until item photos exist). Needs: no panel.
-  - `/` focuses search on Browse ("Press /" hint, `aria-keyshortcuts`). Off switch "Keyboard shortcut for search" in the account menu (`lib/searchShortcut.ts`, localStorage).
+  - `/` focuses search on Browse ("Press /" hint, `aria-keyshortcuts`). Off switch "Search with /" (a switch) in the account menu (`lib/searchShortcut.ts`, localStorage).
   - HELP-01 `/help` "How an exchange works": real stepper/badges, API limits. Linked from the footer, Request page and What's next card. Footer safety line.
   - First-time hints on Request and Exchange (`FirstTimeHint`, per browser).
   - Meeting card: safe-handover line.

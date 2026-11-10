@@ -38,13 +38,12 @@ describe('SiteHeader', () => {
     renderWithAuth(<SiteHeader />, { session: SIGNED_IN, account: { status: 'ready', profile: SARA } })
 
     await user.click(screen.getByRole('button', { name: 'Your account' }))
-    const toggle = screen.getByRole('menuitemcheckbox', { name: /Keyboard shortcut for search/ })
+    const toggle = screen.getByRole('menuitemcheckbox', { name: 'Search with / shortcut' })
     expect(toggle).toHaveAttribute('aria-checked', 'true') // on by default
 
     await user.click(toggle)
 
     expect(toggle).toHaveAttribute('aria-checked', 'false')
-    expect(toggle).toHaveTextContent('Off')
     expect(localStorage.getItem('swapspace-search-shortcut')).toBe('off')
   })
 

@@ -1587,7 +1587,7 @@ The whole exchange flow in the browser: send a request, follow it, plan a meetin
 13 new web tests (234 in total).
 
 #### New concepts
-**WCAG 2.1.4 (character key shortcuts).** A shortcut that is a single key (like `/`) can fire by accident, for example with voice control or with a dictation tool typing text. So WCAG says such a shortcut must be possible to turn off (or only work when a field has focus). That's why the account menu has "Keyboard shortcut for search". It's a `menuitemcheckbox`, so screen readers say "checked / not checked".
+**WCAG 2.1.4 (character key shortcuts).** A shortcut that is a single key (like `/`) can fire by accident, for example with voice control or with a dictation tool typing text. So WCAG says such a shortcut must be possible to turn off (or only work when a field has focus). That's why the account menu has a "Search with /" switch. It's a `menuitemcheckbox`, so screen readers say "checked / not checked".
 
 **HTML order vs visual order.** You could move the Request button up on phones with CSS `order`. But then a screen reader or the Tab key would still visit it last, so what you see and what you hear would disagree (WCAG 1.3.2 / 2.4.3). Instead the HTML itself is ordered title → owner card → details, and on wide screens a CSS grid (`grid-template-areas`) places the owner card on the right.
 
