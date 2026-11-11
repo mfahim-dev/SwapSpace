@@ -109,7 +109,7 @@ components:
     MyProfile:
       type: object
       description: The caller's own profile. Includes private fields (email), so only returned by /me.
-      required: [id, email, displayName, bio, savedContacts, campus, role, accountStatus, viewerCan, createdAt, updatedAt]
+      required: [id, email, displayName, bio, savedContacts, campus, role, accountStatus, viewerCan, isSuperAdmin, createdAt, updatedAt]
       properties:
         id: { type: string, format: uuid }
         email: { type: string, format: email }
@@ -135,6 +135,8 @@ components:
           properties:
             moderate: { type: boolean, description: "Moderators and admins: /moderation." }
             administer: { type: boolean, description: "Admins only: /admin screens (M6f)." }
+            manageAdmins: { type: boolean, description: "The super admin only: make / change / suspend admins, hand over the role." }
+        isSuperAdmin: { type: boolean, description: "The one admin above the others (can't be demoted or suspended)." }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
@@ -876,7 +878,7 @@ components:
       required: [id, action, actionLabel, reason, reasonLabel, note, details, actor, createdAt]
       properties:
         id: { type: string, format: uuid }
-        action: { type: string, enum: [dismiss_reports, hide_listing, hide_need, restore_listing, restore_need, suspend_account, view_exchange, reinstate_account, change_role, category_add, category_edit, category_hide, category_show, spot_add, spot_edit, spot_hide, spot_show] }
+        action: { type: string, enum: [dismiss_reports, hide_listing, hide_need, restore_listing, restore_need, suspend_account, view_exchange, reinstate_account, change_role, transfer_super_admin, category_add, category_edit, category_hide, category_show, spot_add, spot_edit, spot_hide, spot_show] }
         actionLabel: { type: string }
         reason: { type: [string, "null"] }
         reasonLabel: { type: [string, "null"] }
@@ -906,19 +908,25 @@ components:
 
     AdminUser:
       type: object
-      required: [id, email, displayName, role, accountStatus, campus, createdAt, viewerCan]
+      required: [id, email, displayName, role, isSuperAdmin, accountStatus, campus, createdAt, viewerCan]
       properties:
         id: { type: string, format: uuid }
         email: { type: string, description: "Admins only: students write to the support address from it." }
         displayName: { type: [string, "null"] }
         role: { $ref: "#/components/schemas/Role" }
+        isSuperAdmin: { type: boolean }
         accountStatus: { $ref: "#/components/schemas/AccountStatus" }
         campus: { type: [string, "null"] }
         createdAt: { type: string, format: date-time }
         viewerCan:
           type: object
-          description: All false on your own row.
-          properties: { changeRole: { type: boolean }, suspend: { type: boolean }, reinstate: { type: boolean } }
+          description: "All false on your own row and on the super admin's. Only the super admin gets true on other admins, makeAdmin and makeSuperAdmin."
+          properties:
+            changeRole: { type: boolean }
+            makeAdmin: { type: boolean }
+            suspend: { type: boolean }
+            reinstate: { type: boolean }
+            makeSuperAdmin: { type: boolean }
 
     UpdateUser:
       type: object
@@ -1003,6 +1011,8 @@ components:
             reinstateReasons: { type: array, items: { $ref: "#/components/schemas/ReportReason" } }
             roleReasons: { type: array, items: { $ref: "#/components/schemas/ReportReason" } }
             roles: { type: array, items: { type: object, properties: { value: { type: string }, label: { type: string } } } }
+            superAdminLabel: { type: string, example: Super admin }
+            transferReasons: { type: array, items: { $ref: "#/components/schemas/ReportReason" } }
             limits: { type: object, properties: { noteMin: { type: integer }, noteMax: { type: integer } } }
 
     ReportReason:
@@ -1937,17 +1947,45 @@ paths:
       summary: Change one account's role or status
       description: |
         One change per request, audited (`change_role`, `suspend_account`, `reinstate_account`).
-        Suspending cancels the person's pending requests (sent and received). Shares
-        `changeAccountById` with the `account:set` command.
+        Suspending cancels the person's pending requests (sent and received). Admins manage
+        members and moderators; only the super admin makes, changes or suspends admins.
+        Shares `changeAccountById` with the `account:set` command.
       security: [{ bearerAuth: [] }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/UpdateUser" } } } }
       responses:
         "200": { description: "The account.", content: { application/json: { schema: { $ref: "#/components/schemas/AdminUser" } } } }
         "400": { description: "Both or neither change; a reason from the wrong list.", content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
         "401": { $ref: "#/components/responses/Unauthenticated" }
-        "403": { description: "`FORBIDDEN` (moderators), `OWN_ACCOUNT` (your own role or status).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "403": { description: "`FORBIDDEN` (moderators), `OWN_ACCOUNT` (your own role or status), `SUPER_ADMIN_ONLY` (making, changing or suspending an admin).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "404": { description: "Not staff, or no such account.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "409": { description: "`LAST_ADMIN`: it would leave no active admin.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`SUPER_ADMIN_PROTECTED`: the super admin can't be demoted or suspended (hand the role over first).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/admin/super-admin/transfer:
+    post:
+      summary: Hand the super admin role to another active admin
+      description: |
+        Only the super admin. They stay an admin. Both accounts are locked during the change;
+        audited as `transfer_super_admin`. Recovery without the app: `npm run account:set -- --super-admin`.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [userId, reason, note]
+              properties:
+                userId: { type: string, format: uuid }
+                reason: { type: string, enum: [leaving, planned_handover, other] }
+                note: { type: string, minLength: 10, maxLength: 500 }
+      responses:
+        "200": { description: "The new super admin's account.", content: { application/json: { schema: { $ref: "#/components/schemas/AdminUser" } } } }
+        "400": { description: "Invalid fields, or yourself.", content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "`FORBIDDEN` (moderators), `SUPER_ADMIN_ONLY` (other admins).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "Not staff, or no such account.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`NOT_AN_ADMIN`: only an active admin can become the super admin.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
 
   /api/v1/admin/categories:
     get:

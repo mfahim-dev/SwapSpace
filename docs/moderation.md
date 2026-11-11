@@ -10,21 +10,26 @@ Defaults chosen by Claude are marked *(default)*. Items the user must confirm ar
 
 ## 1. Who can do what
 
-| Action | Member | Moderator | Admin |
-|---|---|---|---|
-| Report a listing, need or person | ✓ | ✓ | ✓ |
-| See the moderation queue and report details | 404 | ✓ | ✓ |
-| Dismiss reports | 404 | ✓ | ✓ |
-| Hide a listing or need (and undo a hide) | 404 | ✓ | ✓ |
-| See an exchange that a report points to | 404 | ✓ (logged) | ✓ (logged) |
-| Suspend / reinstate an account | 404 | 403 | ✓ |
-| Change someone's role | 404 | 403 | ✓ |
-| Manage categories and campus spots | 404 | 403 | ✓ |
-| Read the full audit log | 404 | 403 | ✓ |
+| Action | Member | Moderator | Admin | Super admin |
+|---|---|---|---|---|
+| Report a listing, need or person | ✓ | ✓ | ✓ | ✓ |
+| See the moderation queue and report details | 404 | ✓ | ✓ | ✓ |
+| Dismiss reports | 404 | ✓ | ✓ | ✓ |
+| Hide a listing or need (and undo a hide) | 404 | ✓ | ✓ | ✓ |
+| See an exchange that a report points to | 404 | ✓ (logged) | ✓ (logged) | ✓ (logged) |
+| Suspend / reinstate a member or moderator | 404 | 403 | ✓ | ✓ |
+| Change a member's or moderator's role (not to admin) | 404 | 403 | ✓ | ✓ |
+| Make someone an admin; demote, suspend or reinstate an admin | 404 | 403 | 403 | ✓ |
+| Hand the super admin role to another active admin | 404 | 403 | 403 | ✓ |
+| Demote or suspend the super admin | 404 | 403 | 403 | 409 (nobody can) |
+| Manage categories and campus spots | 404 | 403 | ✓ | ✓ |
+| Read the full audit log | 404 | 403 | ✓ | ✓ |
+
+**Super admin (user decision 2026-11-12):** one admin sits above the others. It's a flag on an admin account (`profiles.is_super_admin`), not a fourth role, so every "is an admin" check stays the same. **Exactly one, never zero:** the super admin can't be demoted or suspended (409 `SUPER_ADMIN_PROTECTED`), only hand the role to another active admin (`POST /admin/super-admin/transfer`, audited; they stay an admin). The database enforces it too: at most one (unique index), always an active admin (CHECK). Why: with equal admins, one misused admin account could remove all the others (least privilege, separation of duties). Setup and recovery (e.g. the account is lost): whoever has the database credentials runs `npm run account:set -- --email … --super-admin`.
 
 - Members get **404** on staff routes, not 403: the staff area should look like it doesn't exist (same idea as private exchanges). Moderators get **403** on admin-only routes, because they know the area exists.
 - Role and account status are already read from the database on every request (M2), so a demoted or suspended moderator loses access on their next click.
-- **No self-judging:** staff can't act on a report about themselves or their own content (403 `OWN_CASE`). An admin can't suspend or demote themselves, and the **last admin** can't be demoted (409 `LAST_ADMIN`), so nobody can lock the campus out.
+- **No self-judging:** staff can't act on a report about themselves or their own content (403 `OWN_CASE`). Nobody changes their own role or status (403 `OWN_ACCOUNT`). The super admin (above) means there is always someone who can manage the admins, so nobody can lock the campus out.
 - **Moderators hide, they don't edit** *(default)*. Rewriting a student's words in their name is worse than hiding the post with a reason. This replaces the earlier note "moderator edit/archive in M6": archive (hide) yes, edit no.
 
 ## 2. Reporting (SAFE-01)
@@ -101,7 +106,8 @@ All actions need a **reason code** and an internal **note** (10–500 characters
 
 **Built in M6e (defaults):**
 - **Accounts:** `PATCH /admin/users/:id` takes ONE change (role or status), each with its own reason list: suspend → the rule broken (a report reason), reinstate → Suspended by mistake · Appeal accepted · Suspension served · Another reason, role → Appointed for the pilot · Stepped down · Access removed · Another reason. Reason + note required.
-- **Self and last admin:** your own account → 403 `OWN_ACCOUNT`. Leaving no active admin → 409 `LAST_ADMIN`, checked with the active admins' rows locked (`FOR UPDATE`), so two admins demoting each other at the same moment can't both succeed. The `account:set` command shares the function (`changeAccountById`), so the rule protects it too; it writes no audit row (whoever runs it has full database access).
+- **Self and super admin:** your own account → 403 `OWN_ACCOUNT`. Touching an admin (or making one) without being the super admin → 403 `SUPER_ADMIN_ONLY`; the actor's row is read `FOR SHARE`, so a handover can't slip in between check and change. The super admin → 409 `SUPER_ADMIN_PROTECTED`. (This replaced an earlier "last admin" count: only the super admin can remove admins and nobody can remove the super admin, so there's always one.) The `account:set` command shares the function (`changeAccountById`), so the protection applies there too; it writes no audit row (whoever runs it has full database access).
+- **Handover:** `POST /admin/super-admin/transfer { userId, reason, note }`, reasons Leaving the university · Planned handover · Another reason. Both rows locked `FOR UPDATE`; the old flag is cleared before the new one is set (the unique index allows one at a time).
 - **Suspending from the accounts page** has the same effect as from a case: pending requests (sent and received) are cancelled with `account_suspended` events.
 - **Categories and spots:** config changes have no rule to cite, so their audit rows have no reason and an optional note (CHECK). One PATCH that edits and hides writes two rows (`category_edit` with before/after values, `category_hide`). Slugs never change; names are unique ignoring case (409 `CATEGORY_EXISTS` / `SPOT_EXISTS`). The admin lists show how many posts / meetings use each, which is why they can only be hidden.
 - **Audit log:** `GET /admin/audit?action=&page=`, newest first, with a readable name for each target.
