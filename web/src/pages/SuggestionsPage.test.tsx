@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadListingMeta } from '../api/listings'
 import { getMatches } from '../api/matches'
@@ -45,7 +45,7 @@ describe('SuggestionsPage', () => {
     // the default 1 s, so a busy test run doesn't fail it.
     const slow = { timeout: 4000 }
     expect(await screen.findByRole('heading', { level: 1, name: 'Suggestions' }, slow)).toBeInTheDocument()
-    expect(getMyNeeds).toHaveBeenCalledWith({ status: 'open', page: 1 })
+    await waitFor(() => expect(getMyNeeds).toHaveBeenCalledWith({ status: 'open', page: 1 }))
 
     const sql = (await screen.findByRole('heading', { name: /SQL joins help/ }, slow)).closest('section')!
     expect(await within(sql).findByRole('link', { name: 'SQL help for beginners' }, slow)).toBeInTheDocument()
