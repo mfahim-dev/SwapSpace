@@ -775,10 +775,11 @@ components:
 
     ReportReason:
       type: object
-      required: [code, label]
+      required: [code, label, detailsRequired]
       properties:
         code: { $ref: "#/components/schemas/ReportReasonCode" }
         label: { type: string, example: Spam or scam }
+        detailsRequired: { type: boolean, description: "True for `other`: mark the details box as required." }
 
     HealthReport:
       type: object

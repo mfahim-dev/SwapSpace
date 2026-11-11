@@ -86,7 +86,7 @@ describe("GET /api/v1/report-options (public)", () => {
     expect(res.body.targetTypes).toEqual(["listing", "need", "user"]);
     expect(res.body.reasons.listing.map((r: { code: string }) => r.code)).not.toContain("harassment");
     expect(res.body.reasons.user.map((r: { code: string }) => r.code)).not.toContain("pirated");
-    expect(res.body.reasons.user).toContainEqual({ code: "harassment", label: "Harassment or misuse of contact details" });
+    expect(res.body.reasons.user).toContainEqual({ code: "harassment", label: "Harassment or misuse of contact details", detailsRequired: false });
     expect(res.body.statuses).toEqual([
       { value: "open", label: "Open" },
       { value: "dismissed", label: "Dismissed" },
