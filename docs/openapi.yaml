@@ -109,7 +109,7 @@ components:
     MyProfile:
       type: object
       description: The caller's own profile. Includes private fields (email), so only returned by /me.
-      required: [id, email, displayName, bio, savedContacts, campus, role, accountStatus, createdAt, updatedAt]
+      required: [id, email, displayName, bio, savedContacts, campus, role, accountStatus, viewerCan, createdAt, updatedAt]
       properties:
         id: { type: string, format: uuid }
         email: { type: string, format: email }
@@ -128,6 +128,13 @@ components:
         campus: { oneOf: [{ $ref: "#/components/schemas/Campus" }, { type: "null" }] }
         role: { $ref: "#/components/schemas/Role" }
         accountStatus: { $ref: "#/components/schemas/AccountStatus" }
+        viewerCan:
+          type: object
+          description: Which staff areas to show (the routes check again).
+          required: [moderate, administer]
+          properties:
+            moderate: { type: boolean, description: "Moderators and admins: /moderation." }
+            administer: { type: boolean, description: "Admins only: /admin screens (M6f)." }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
