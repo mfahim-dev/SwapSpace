@@ -1,0 +1,99 @@
+import type { ReportTargetType, Role } from "../generated/prisma/enums.js";
+import { REPORT_REASONS, reasonFitsTarget, type ReportReasonCode } from "./reportRules.js";
+
+// Moderation rules in ONE place (spec: docs/moderation.md §1, §3, §4). Used by the schemas,
+// the service (who may do what, to which case) and /report-options, so clients never
+// re-implement them. The migration's CHECKs mirror the action codes; change both together.
+
+// Every code the audit log may contain (M6e adds the admin actions).
+export const MODERATION_ACTION_LABELS = {
+  dismiss_reports: "Dismissed the reports",
+  hide_listing: "Hid the listing",
+  hide_need: "Hid the need",
+  restore_listing: "Restored the listing",
+  restore_need: "Restored the need",
+  suspend_account: "Suspended the account",
+  view_exchange: "Opened the linked exchange",
+} as const;
+
+export type ModerationActionCode = keyof typeof MODERATION_ACTION_LABELS;
+
+// What a staff member can choose on a case. One case = all reports on one target.
+export const RESOLVE_ACTIONS = ["dismiss_reports", "hide_target", "suspend_owner"] as const;
+export type ResolveAction = (typeof RESOLVE_ACTIONS)[number];
+
+interface ResolveRule {
+  who: readonly Role[];
+  targets: readonly ReportTargetType[]; // what kind of case it works on
+  reportStatus: "dismissed" | "resolved"; // what the case's open reports become
+}
+
+// The table the service follows (like EXCHANGE_ACTIONS): who may do it, on which kind of case.
+export const RESOLVE_RULES: Record<ResolveAction, ResolveRule> = {
+  dismiss_reports: { who: ["moderator", "admin"], targets: ["listing", "need", "user"], reportStatus: "dismissed" },
+  // A person can't be "hidden"; their account is suspended instead.
+  hide_target: { who: ["moderator", "admin"], targets: ["listing", "need"], reportStatus: "resolved" },
+  // Suspending locks someone out of the whole app, so it's an admin decision.
+  suspend_owner: { who: ["admin"], targets: ["listing", "need", "user"], reportStatus: "resolved" },
+};
+
+// Why a report was dismissed (default lists, docs/moderation.md §4).
+export const DISMISS_REASONS = {
+  no_rule_broken: "No rule was broken",
+  not_enough_info: "Not enough information to act",
+  already_removed: "Already removed by its owner",
+  other: "Another reason",
+} as const;
+
+// Why a hidden post was put back.
+export const RESTORE_REASONS = {
+  hidden_by_mistake: "Hidden by mistake",
+  new_information: "New information came to light",
+  other: "Another reason",
+} as const;
+
+export type DismissReason = keyof typeof DISMISS_REASONS;
+export type RestoreReason = keyof typeof RESTORE_REASONS;
+
+export const MODERATION_LIMITS = { noteMin: 10, noteMax: 500 } as const;
+
+// Hiding and suspending name the RULE that was broken: one of the report reasons (so the
+// owner of a hidden post sees e.g. "Hidden by a moderator: Spam or scam").
+export function reasonLabelFor(action: string, reason: string | null): string | null {
+  if (!reason) return null;
+  if (action === "dismiss_reports") return DISMISS_REASONS[reason as DismissReason] ?? null;
+  if (action === "restore_listing" || action === "restore_need") return RESTORE_REASONS[reason as RestoreReason] ?? null;
+  return REPORT_REASONS[reason as ReportReasonCode]?.label ?? null;
+}
+
+// Why an action can't be taken on this case, or null if it can. The service turns the answer
+// into 403 (wrong role / own case), 400 (wrong kind of target / reason) or 409 (state).
+export type ResolveBlock = "not_allowed_for_role" | "own_case" | "wrong_target" | "reason_doesnt_fit";
+
+export interface CaseFacts {
+  targetType: ReportTargetType;
+  ownerId: string; // the listing's / need's owner, or the reported person
+}
+
+export function resolveBlock(
+  viewer: { userId: string; role: Role },
+  facts: CaseFacts,
+  action: ResolveAction,
+  reason?: string,
+): ResolveBlock | null {
+  const rule = RESOLVE_RULES[action];
+  // Nobody judges a case about themselves or their own post (checked before the role, so a
+  // moderator looking at their own case learns why, not "admins only").
+  if (facts.ownerId === viewer.userId) return "own_case";
+  if (!rule.who.includes(viewer.role)) return "not_allowed_for_role";
+  if (!rule.targets.includes(facts.targetType)) return "wrong_target";
+  if (reason !== undefined && !reasonFits(action, facts.targetType, reason)) return "reason_doesnt_fit";
+  return null;
+}
+
+function reasonFits(action: ResolveAction, targetType: ReportTargetType, reason: string): boolean {
+  if (action === "dismiss_reports") return reason in DISMISS_REASONS;
+  if (!(reason in REPORT_REASONS)) return false;
+  // A hidden listing shows its reason to the owner, so it must make sense for a listing.
+  return action === "hide_target" ? reasonFitsTarget(reason as ReportReasonCode, targetType) : true;
+}

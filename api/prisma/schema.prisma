@@ -25,33 +25,34 @@ enum AccountStatus {
 // this table stores everything SwapSpace itself needs to know.
 model Profile {
   // Same UUID as the Supabase Auth user (the token's "sub" claim), so no extra lookup table.
-  id               String            @id @db.Uuid
+  id               String             @id @db.Uuid
   // Private: only ever returned to the owner (GET /me), never on public listings.
-  email            String            @unique
+  email            String             @unique
   // Null until the user picks one, so we never guess a public name from their email.
-  displayName      String?           @map("display_name") @db.VarChar(50)
-  bio              String?           @db.VarChar(300)
+  displayName      String?            @map("display_name") @db.VarChar(50)
+  bio              String?            @db.VarChar(300)
   // Private, only ever returned to the owner (GET /me). They only PREFILL the share form on
   // an exchange; sharing is always a choice per exchange (docs/exchange-flow.md E5).
-  whatsappE164     String?           @map("whatsapp_e164") @db.VarChar(16)
-  instagramHandle  String?           @map("instagram_handle") @db.VarChar(30)
+  whatsappE164     String?            @map("whatsapp_e164") @db.VarChar(16)
+  instagramHandle  String?            @map("instagram_handle") @db.VarChar(30)
   // Which campus the student is usually at (optional). Used by suggestions ("You're both at
   // Dhamtour"); null = not said, which simply gives no same-campus points.
-  campusId         String?           @map("campus_id") @db.Uuid
-  campus           Campus?           @relation(fields: [campusId], references: [id], onDelete: Restrict)
-  role             Role              @default(member)
-  accountStatus    AccountStatus     @default(active) @map("account_status")
-  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+  campusId         String?            @map("campus_id") @db.Uuid
+  campus           Campus?            @relation(fields: [campusId], references: [id], onDelete: Restrict)
+  role             Role               @default(member)
+  accountStatus    AccountStatus      @default(active) @map("account_status")
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz
   listings         Listing[]
   needs            Need[]
-  sentRequests     ExchangeRequest[] @relation("ExchangeRequester")
-  receivedRequests ExchangeRequest[] @relation("ExchangeOwner")
+  sentRequests     ExchangeRequest[]  @relation("ExchangeRequester")
+  receivedRequests ExchangeRequest[]  @relation("ExchangeOwner")
   exchangeEvents   ExchangeEvent[]
-  proposedMeetings ExchangeRequest[] @relation("MeetingProposer")
+  proposedMeetings ExchangeRequest[]  @relation("MeetingProposer")
   contactShares    ContactShare[]
-  reportsMade      Report[]          @relation("Reporter")
-  reportsAbout     Report[]          @relation("ReportedUser")
+  reportsMade      Report[]           @relation("Reporter")
+  reportsAbout     Report[]           @relation("ReportedUser")
+  moderationActs   ModerationAction[] @relation("ModerationActor")
 
   @@index([campusId]) // foreign keys get an index (Postgres does not add one by itself)
   @@map("profiles")
@@ -157,6 +158,10 @@ model Listing {
   rightsDeclaredAt DateTime?         @map("rights_declared_at") @db.Timestamptz
   status           ListingStatus     @default(active)
   archivedAt       DateTime?         @map("archived_at") @db.Timestamptz
+  // Set when a MODERATOR hid it (M6c), so it can be told apart from an owner's archive and
+  // restored. CHECK: only on archived listings.
+  hiddenByActionId String?           @map("hidden_by_action_id") @db.Uuid
+  hiddenBy         ModerationAction? @relation("HiddenListing", fields: [hiddenByActionId], references: [id], onDelete: Restrict)
   createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz
   exchangeRequests ExchangeRequest[] @relation("RequestedListing")
@@ -167,6 +172,7 @@ model Listing {
   @@index([ownerId]) // "my listings"
   @@index([categoryId]) // filter by category
   @@index([status, createdAt]) // browse: newest active first
+  @@index([hiddenByActionId])
   @@map("listings")
 }
 
@@ -179,29 +185,33 @@ enum NeedStatus {
 // Same vocabulary as listings, so matching (M5) can compare a need with offers:
 // category, desired types vs listing type, acceptable modes vs listing modes, availability.
 model Need {
-  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   // Always the signed-in user from the token, never from the request body.
-  ownerId         String           @map("owner_id") @db.Uuid
-  owner           Profile          @relation(fields: [ownerId], references: [id], onDelete: Restrict)
-  categoryId      String           @map("category_id") @db.Uuid
-  category        Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  title           String           @db.VarChar(80)
-  description     String           @db.VarChar(2000)
+  ownerId          String            @map("owner_id") @db.Uuid
+  owner            Profile           @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  categoryId       String            @map("category_id") @db.Uuid
+  category         Category          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  title            String            @db.VarChar(80)
+  description      String            @db.VarChar(2000)
   // Which kinds of offer would help (e.g. a textbook OR notes). At least one.
-  desiredTypes    ListingType[]    @map("desired_types")
+  desiredTypes     ListingType[]     @map("desired_types")
   // How the student is willing to exchange. Each must fit one of the desired types.
-  acceptableModes ExchangeMode[]   @map("acceptable_modes")
-  availability    Availability[]   @default([])
-  status          NeedStatus       @default(open)
-  closedAt        DateTime?        @map("closed_at") @db.Timestamptz
-  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz
-  dismissals      MatchDismissal[]
-  reports         Report[]
+  acceptableModes  ExchangeMode[]    @map("acceptable_modes")
+  availability     Availability[]    @default([])
+  status           NeedStatus        @default(open)
+  closedAt         DateTime?         @map("closed_at") @db.Timestamptz
+  // Set when a MODERATOR hid it (M6c). CHECK: only on closed needs.
+  hiddenByActionId String?           @map("hidden_by_action_id") @db.Uuid
+  hiddenBy         ModerationAction? @relation("HiddenNeed", fields: [hiddenByActionId], references: [id], onDelete: Restrict)
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+  dismissals       MatchDismissal[]
+  reports          Report[]
 
   @@index([ownerId]) // "my needs"
   @@index([categoryId]) // filter by category
   @@index([status, createdAt]) // browse: newest open first
+  @@index([hiddenByActionId])
   @@map("needs")
 }
 
@@ -281,6 +291,8 @@ enum ExchangeEventType {
   meeting_confirmed // the other side confirmed it; status unchanged
   contact_shared // a participant shared (or changed) a contact; the values are never logged
   contact_removed // a participant stopped sharing
+  listing_hidden // a moderator hid the listing, which cancelled this pending request (M6c)
+  account_suspended // the actor's account was suspended, which cancelled this pending request (M6c)
 }
 
 model ExchangeEvent {
@@ -396,34 +408,66 @@ enum ReportStatus {
 // One student says "this listing, need or person breaks the rules". The reported person is
 // never told; reporter_id is never returned by any endpoint (docs/moderation.md §2).
 model Report {
-  id         String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   // Always the signed-in user from the token, never the body. Hidden from every response.
-  reporterId String           @map("reporter_id") @db.Uuid
-  reporter   Profile          @relation("Reporter", fields: [reporterId], references: [id], onDelete: Restrict)
-  targetType ReportTargetType @map("target_type")
+  reporterId       String            @map("reporter_id") @db.Uuid
+  reporter         Profile           @relation("Reporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  targetType       ReportTargetType  @map("target_type")
   // Real foreign keys (not a loose target_id), so a report can never point at nothing.
-  listingId  String?          @map("listing_id") @db.Uuid
-  listing    Listing?         @relation(fields: [listingId], references: [id], onDelete: Restrict)
-  needId     String?          @map("need_id") @db.Uuid
-  need       Need?            @relation(fields: [needId], references: [id], onDelete: Restrict)
-  userId     String?          @map("user_id") @db.Uuid
-  user       Profile?         @relation("ReportedUser", fields: [userId], references: [id], onDelete: Restrict)
+  listingId        String?           @map("listing_id") @db.Uuid
+  listing          Listing?          @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  needId           String?           @map("need_id") @db.Uuid
+  need             Need?             @relation(fields: [needId], references: [id], onDelete: Restrict)
+  userId           String?           @map("user_id") @db.Uuid
+  user             Profile?          @relation("ReportedUser", fields: [userId], references: [id], onDelete: Restrict)
   // Only for a person report raised from an exchange page, so the moderator can see what
   // happened there (CHECK: only with target_type = 'user').
-  exchangeId String?          @map("exchange_id") @db.Uuid
-  exchange   ExchangeRequest? @relation(fields: [exchangeId], references: [id], onDelete: Restrict)
+  exchangeId       String?           @map("exchange_id") @db.Uuid
+  exchange         ExchangeRequest?  @relation(fields: [exchangeId], references: [id], onDelete: Restrict)
   // A fixed code from services/reportRules.ts (never free text), checked by a CHECK too.
-  reason     String           @db.VarChar(30)
+  reason           String            @db.VarChar(30)
   // Optional context, required when reason = 'other' (CHECK).
-  details    String?          @db.VarChar(500)
-  status     ReportStatus     @default(open)
-  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz
-  // closed_at and closed_by_action_id arrive in M6c, with the moderation_actions audit log.
+  details          String?           @db.VarChar(500)
+  status           ReportStatus      @default(open)
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  // Set together when a moderator dismisses or resolves the case (CHECK: closed <=> both set).
+  closedAt         DateTime?         @map("closed_at") @db.Timestamptz
+  closedByActionId String?           @map("closed_by_action_id") @db.Uuid
+  closedBy         ModerationAction? @relation(fields: [closedByActionId], references: [id], onDelete: Restrict)
 
   @@index([status, createdAt]) // the moderation queue: oldest open first
   @@index([listingId]) // "reports about this listing"
   @@index([needId])
   @@index([userId])
   @@index([reporterId]) // the per-user 24h limit, and abuse patterns for the admin
+  @@index([closedByActionId])
   @@map("reports")
+}
+
+// The staff audit log: one row per moderator/admin action, written in the SAME transaction as
+// the change itself. Insert-only (a trigger refuses UPDATE and DELETE). Generic on purpose:
+// target_type + target_id (no FK) so profile photos and v2 past papers can reuse it; nothing
+// it points to is ever deleted. `action` and `target_type` are codes checked by CHECKs that
+// mirror services/moderationRules.ts.
+model ModerationAction {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorId        String    @map("actor_id") @db.Uuid
+  actor          Profile   @relation("ModerationActor", fields: [actorId], references: [id], onDelete: Restrict)
+  action         String    @db.VarChar(40)
+  targetType     String    @map("target_type") @db.VarChar(20)
+  targetId       String    @map("target_id") @db.Uuid
+  // The rule broken / why (a code), and the internal note. Staff only: owners see the
+  // reason's LABEL on a hidden post, never the note.
+  reason         String?   @db.VarChar(40)
+  note           String?   @db.VarChar(500)
+  // Before/after values, e.g. { "status": ["active", "archived"] }.
+  details        Json?
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  closedReports  Report[]
+  hiddenListings Listing[] @relation("HiddenListing")
+  hiddenNeeds    Need[]    @relation("HiddenNeed")
+
+  @@index([targetType, targetId, createdAt]) // "history on this target"
+  @@index([actorId, createdAt]) // "what did this staff member do" (and "already viewed this exchange")
+  @@map("moderation_actions")
 }
