@@ -6,7 +6,10 @@
 //
 // Why a command and not an API endpoint? Nobody can make themselves admin through the API,
 // so the FIRST admin has to be created by someone who already holds the database
-// credentials in api/.env, i.e. the developer. Later admins can be managed in the app (M6).
+// credentials in api/.env, i.e. the developer. After that, admins manage accounts in the app
+// (PATCH /admin/users/:id), which writes an audit row. This command shares the same function
+// (changeAccountById: last-admin rule, suspension cancels pending requests) but writes no
+// audit row, because whoever runs it already has full database access.
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { AccountStatus, Role } from "../src/generated/prisma/enums.js";
