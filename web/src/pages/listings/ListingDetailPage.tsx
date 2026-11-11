@@ -238,10 +238,23 @@ function ListingView({ listing, meta, flash, backTo, onArchived }: ListingViewPr
           </section>
         </aside>
         <article className="detail-main">
-          {archived && (
-            <Alert tone="info" title="This listing is archived">
-              <p>Only you can see it. Archived listings can't be edited.</p>
+          {listing.moderation ? (
+            // The owner (and staff) see why: the reason's label from the API, never the internal note.
+            <Alert
+              tone="warning"
+              title={`Hidden by a moderator${listing.moderation.hiddenReasonLabel ? `: ${listing.moderation.hiddenReasonLabel}` : ''}`}
+            >
+              <p>
+                Other students can't see it any more, and pending requests for it were cancelled. It stays here for your
+                records.
+              </p>
             </Alert>
+          ) : (
+            archived && (
+              <Alert tone="info" title="This listing is archived">
+                <p>Only you can see it. Archived listings can't be edited.</p>
+              </Alert>
+            )
           )}
 
           <section className="card" aria-labelledby="about-heading">

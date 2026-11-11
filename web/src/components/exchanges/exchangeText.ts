@@ -60,6 +60,8 @@ const EVENT_ICONS: Record<string, IconName> = {
   confirmed: 'checkCircle',
   completed: 'checkCircle',
   listing_archived: 'archive',
+  listing_hidden: 'shield',
+  account_suspended: 'ban',
   meeting_proposed: 'calendar',
   meeting_confirmed: 'calendar',
   contact_shared: 'user',

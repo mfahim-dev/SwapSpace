@@ -16,6 +16,13 @@ export interface ReportOptions {
   reasons: Record<ReportTargetType, ReportReason[]>
   statuses: { value: string; label: string }[]
   limits: { detailsMin: number; detailsMax: number; perUserPer24h: number }
+  // For the staff screens (optional: older test fixtures don't have it).
+  moderation?: {
+    actionLabels: Record<string, string>
+    dismissReasons: { code: string; label: string }[]
+    restoreReasons: { code: string; label: string }[]
+    limits: { noteMin: number; noteMax: number }
+  }
 }
 
 export interface CreateReportInput {

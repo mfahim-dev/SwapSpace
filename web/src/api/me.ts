@@ -17,6 +17,8 @@ export interface MyProfile {
   campus?: Campus | null
   role: string
   accountStatus: string
+  // Which staff areas to show (the API checks again on every staff route).
+  viewerCan?: { moderate: boolean; administer: boolean }
   createdAt: string
   updatedAt: string
 }

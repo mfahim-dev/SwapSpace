@@ -149,4 +149,18 @@ describe('ListingDetailPage', () => {
     expect(await screen.findByRole('heading', { name: "We couldn't load this listing" })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Try again/ })).toBeInTheDocument()
   })
+
+  it("tells the owner a moderator hid it, with the rule's label", async () => {
+    renderDetail(
+      makeListing({
+        status: 'archived',
+        archivedAt: '2026-11-09T09:00:00.000Z',
+        viewerCan: { edit: false, archive: false, report: false },
+        moderation: { hiddenReasonLabel: 'Asking for money', hiddenAt: '2026-11-09T09:00:00.000Z' },
+      }),
+    )
+
+    expect(await screen.findByText('Hidden by a moderator: Asking for money')).toBeInTheDocument()
+    expect(screen.queryByText('This listing is archived')).not.toBeInTheDocument()
+  })
 })
