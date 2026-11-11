@@ -43,14 +43,15 @@ export interface ListingView {
   archivedAt: string | null;
   owner: { id: string; displayName: string | null; activeListings?: number }; // count only on GET /listings/:id
   // What the person asking may do with it, decided HERE so clients never re-implement
-  // the rule (the website just shows or hides the Edit/Archive buttons).
-  viewerCan: { edit: boolean; archive: boolean };
+  // the rule (the website just shows or hides the Edit/Archive/Report buttons).
+  viewerCan: { edit: boolean; archive: boolean; report: boolean };
   createdAt: string;
   updatedAt: string;
 }
 
 export function toListingView(row: ListingRow, viewer: AuthUser): ListingView {
   const ownerActive = row.ownerId === viewer.userId && row.status === "active";
+  const isOwn = row.ownerId === viewer.userId;
   return {
     id: row.id,
     type: row.type,
@@ -64,7 +65,8 @@ export function toListingView(row: ListingRow, viewer: AuthUser): ListingView {
     status: row.status,
     archivedAt: row.archivedAt?.toISOString() ?? null,
     owner: row.owner,
-    viewerCan: { edit: ownerActive, archive: ownerActive },
+    // You can report anyone's listing but your own (the server re-checks on submit).
+    viewerCan: { edit: ownerActive, archive: ownerActive, report: !isOwn },
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

@@ -32,13 +32,14 @@ export interface NeedView {
   status: NeedRow["status"];
   closedAt: string | null;
   owner: { id: string; displayName: string | null };
-  viewerCan: { edit: boolean; close: boolean };
+  viewerCan: { edit: boolean; close: boolean; report: boolean };
   createdAt: string;
   updatedAt: string;
 }
 
 function toNeedView(row: NeedRow, viewer: AuthUser): NeedView {
   const ownerOpen = row.ownerId === viewer.userId && row.status === "open";
+  const isOwn = row.ownerId === viewer.userId;
   return {
     id: row.id,
     title: row.title,
@@ -50,7 +51,8 @@ function toNeedView(row: NeedRow, viewer: AuthUser): NeedView {
     status: row.status,
     closedAt: row.closedAt?.toISOString() ?? null,
     owner: row.owner,
-    viewerCan: { edit: ownerOpen, close: ownerOpen },
+    // You can report anyone's need but your own (the server re-checks on submit).
+    viewerCan: { edit: ownerOpen, close: ownerOpen, report: !isOwn },
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
