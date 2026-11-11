@@ -120,6 +120,8 @@ Two cases, because they need different doors:
 - CHECKs: closed ⇔ `closed_at` and `closed_by_action_id` set; reporter ≠ reported user
 - **Partial unique index:** one `open` report per reporter per target
 - Index `(status, created_at)` for the queue
+- *Built in M6a (migration `20261111190050_add_reports`):* everything above **except** `closed_at`, `closed_by_action_id` and the "closed ⇔ both set" CHECK. Those need `moderation_actions`, so they arrive with it in M6c (nothing can close a report before then). Also added: a CHECK that each reason fits its target type (mirrors `REPORT_REASONS[...].targets`). All CHECKs and the partial indexes were tried once against the real database in a rolled-back transaction.
+- *Person reports without `exchangeId`:* the person must exist (404 otherwise). The website only offers "Report <name>" on the exchange page, which always sends the exchange id.
 
 **`moderation_actions`** (insert-only audit log, generic so profile photos and v2 past papers reuse it)
 - `id`, `actor_id` → profiles, `action` (CHECK in the list), `target_type` (`listing` | `need` | `user` | `exchange` | `category` | `campus_spot`; later `photo`, `past_paper`), `target_id` uuid (no FK, so one table serves every type; nothing it points to is ever deleted)
@@ -172,7 +174,7 @@ Both new tables: `ENABLE ROW LEVEL SECURITY` (no policies). Migration names must
 
 | Slice | Content | Status |
 |---|---|---|
-| M6a | API: `reports` table, `reportRules.ts`, `POST /reports`, `GET /report-options`, `viewerCan.report` | |
+| M6a | API: `reports` table, `reportRules.ts`, `POST /reports`, `GET /report-options`, `viewerCan.report` | ✅ 2026-11-12 |
 | M6b | Web: Report dialog on listing / need / exchange pages, "How to report" on `/help` | |
 | M6c | API: `moderation_actions`, `hidden_by_action_id`, queue + case detail + resolve + restore, linked exchange view, `account_suspended` cancel reason | |
 | M6d | Web: `/moderation` queue + case page, "Hidden by a moderator" notice | |

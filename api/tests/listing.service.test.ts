@@ -177,7 +177,7 @@ describe("createListing", () => {
       status: "active",
       archivedAt: null,
       owner: { id: auth.userId, displayName: "Sara K." },
-      viewerCan: { edit: true, archive: true },
+      viewerCan: { edit: true, archive: true, report: false },
       createdAt: "2026-11-08T10:00:00.000Z",
       updatedAt: "2026-11-08T10:00:00.000Z",
     });
@@ -209,11 +209,11 @@ describe("getListing (who can see what)", () => {
     const view = await getListing(bilal, LISTING_ID);
 
     expect(view.id).toBe(LISTING_ID);
-    expect(view.viewerCan).toEqual({ edit: false, archive: false });
+    expect(view.viewerCan).toEqual({ edit: false, archive: false, report: true });
   });
 
   it("gives the owner edit and archive rights on an active listing", async () => {
-    expect((await getListing(sara, LISTING_ID)).viewerCan).toEqual({ edit: true, archive: true });
+    expect((await getListing(sara, LISTING_ID)).viewerCan).toEqual({ edit: true, archive: true, report: false });
   });
 
   it("hides an archived listing from other students (404, not 403)", async () => {
@@ -228,7 +228,7 @@ describe("getListing (who can see what)", () => {
     const ownerView = await getListing(sara, LISTING_ID);
     expect(ownerView.status).toBe("archived");
     expect(ownerView.archivedAt).toBe("2026-11-09T09:00:00.000Z");
-    expect(ownerView.viewerCan).toEqual({ edit: false, archive: false });
+    expect(ownerView.viewerCan).toEqual({ edit: false, archive: false, report: false });
     expect((await getListing(moderator, LISTING_ID)).status).toBe("archived");
   });
 
@@ -429,7 +429,7 @@ describe("listMyListings", () => {
     });
     expect(db.listing.count).toHaveBeenCalledWith({ where: { ownerId: sara.userId } });
     expect(page).toMatchObject({ page: 3, limit: 20, total: 41, totalPages: 3 });
-    expect(page.items[0]!.viewerCan).toEqual({ edit: true, archive: true });
+    expect(page.items[0]!.viewerCan).toEqual({ edit: true, archive: true, report: false });
   });
 
   it("filters by status when asked", async () => {
@@ -477,7 +477,7 @@ describe("browseListings", () => {
     });
     expect(page.total).toBe(1);
     // Bilal isn't the owner, so no edit rights in the results.
-    expect(page.items[0]!.viewerCan).toEqual({ edit: false, archive: false });
+    expect(page.items[0]!.viewerCan).toEqual({ edit: false, archive: false, report: true });
   });
 
   it("every search word must appear in the title or description", async () => {

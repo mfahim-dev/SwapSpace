@@ -64,7 +64,7 @@ const created: ListingView = {
   status: "active",
   archivedAt: null,
   owner: { id: SARA_ID, displayName: "Sara K." },
-  viewerCan: { edit: true, archive: true },
+  viewerCan: { edit: true, archive: true, report: false },
   createdAt: "2026-11-08T10:00:00.000Z",
   updatedAt: "2026-11-08T10:00:00.000Z",
 };
@@ -279,7 +279,7 @@ describe("POST /api/v1/listings/:id/archive", () => {
       ...created,
       status: "archived",
       archivedAt: "2026-11-09T09:00:00.000Z",
-      viewerCan: { edit: false, archive: false },
+      viewerCan: { edit: false, archive: false, report: false },
     };
     archiveListingMock.mockResolvedValue(archived);
 
