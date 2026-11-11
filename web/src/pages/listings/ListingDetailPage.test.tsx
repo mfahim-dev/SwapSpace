@@ -10,6 +10,8 @@ import { ListingDetailPage } from './ListingDetailPage'
 vi.mock('../../api/listings', async (importOriginal) =>
   (await import('../../test/mockListingsApi')).listingsApiMock(importOriginal),
 )
+// The Report dialog has its own tests; here it only has to appear or not.
+vi.mock('../../api/reports', () => ({ createReport: vi.fn(), loadReportOptions: vi.fn(() => new Promise(() => {})) }))
 const getListingMock = vi.mocked(getListing)
 const archiveListingMock = vi.mocked(archiveListing)
 
@@ -49,11 +51,15 @@ describe('ListingDetailPage', () => {
       '/listings/3f9a1c7e-5b2d-4e8f-9a6c-0d1e2f3a4b5c/edit',
     )
     expect(screen.getByRole('button', { name: /Archive/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Report listing' })).not.toBeInTheDocument() // your own
   })
 
   it("hides owner actions on someone else's listing", async () => {
     renderDetail(
-      makeListing({ owner: { id: 'other', displayName: 'Bilal' }, viewerCan: { edit: false, archive: false } }),
+      makeListing({
+        owner: { id: 'other', displayName: 'Bilal' },
+        viewerCan: { edit: false, archive: false, report: true },
+      }),
     )
 
     await screen.findByRole('heading', { level: 1 })
@@ -64,6 +70,7 @@ describe('ListingDetailPage', () => {
       'href',
       '/listings/3f9a1c7e-5b2d-4e8f-9a6c-0d1e2f3a4b5c/request',
     )
+    expect(screen.getByRole('button', { name: 'Report listing' })).toBeInTheDocument() // viewerCan.report
   })
 
   it('asks for confirmation before archiving, and Cancel changes nothing', async () => {
@@ -85,7 +92,7 @@ describe('ListingDetailPage', () => {
       makeListing({
         status: 'archived',
         archivedAt: '2026-11-09T09:00:00.000Z',
-        viewerCan: { edit: false, archive: false },
+        viewerCan: { edit: false, archive: false, report: false },
       }),
     )
     renderDetail(makeListing())
@@ -119,7 +126,7 @@ describe('ListingDetailPage', () => {
   })
 
   it('offers "Back to results" (with the filters) when opened from browse', async () => {
-    getListingMock.mockResolvedValue(makeListing({ viewerCan: { edit: false, archive: false } }))
+    getListingMock.mockResolvedValue(makeListing({ viewerCan: { edit: false, archive: false, report: true } }))
     renderWithAuth(<ListingDetailPage />, {
       path: '/listings/:id',
       route: {

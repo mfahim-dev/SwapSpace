@@ -31,7 +31,7 @@ Defaults chosen by Claude are marked *(default)*. Items the user must confirm ar
 
 **What can be reported:** a listing, a need, or a person. "Report Sara" on an exchange page is a person report that also carries the exchange id, so the moderator can see what happened there.
 
-**Reasons** (fixed codes in `reportRules.ts`, labels from the API; list from prototype-spec SAFE-01, to confirm):
+**Reasons** (fixed codes in `reportRules.ts`, labels from the API; list from prototype-spec SAFE-01, confirmed). Each reason also says whether details are required (`detailsRequired`, only `other`), so clients mark the field without hard-coding the rule:
 
 | Code | Label | Listing | Need | Person |
 |---|---|---|---|---|
@@ -175,7 +175,7 @@ Both new tables: `ENABLE ROW LEVEL SECURITY` (no policies). Migration names must
 | Slice | Content | Status |
 |---|---|---|
 | M6a | API: `reports` table, `reportRules.ts`, `POST /reports`, `GET /report-options`, `viewerCan.report` | ✅ 2026-11-12 |
-| M6b | Web: Report dialog on listing / need / exchange pages, "How to report" on `/help` | |
+| M6b | Web: Report dialog on listing / need / exchange pages, "How to report" on `/help` | ✅ 2026-11-12 |
 | M6c | API: `moderation_actions`, `hidden_by_action_id`, queue + case detail + resolve + restore, linked exchange view, `account_suspended` cancel reason | |
 | M6d | Web: `/moderation` queue + case page, "Hidden by a moderator" notice | |
 | M6e | API: admin users / categories / spots / audit; scripts reuse the same functions | |

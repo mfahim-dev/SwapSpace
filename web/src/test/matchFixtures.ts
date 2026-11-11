@@ -10,7 +10,7 @@ export function makeMatch(overrides: Partial<Match> = {}): Match {
     need: { id: NEED_ID, title: 'SQL joins help' },
     listing: makeListing({
       owner: { id: ALI_ID, displayName: 'Ali K.' },
-      viewerCan: { edit: false, archive: false },
+      viewerCan: { edit: false, archive: false, report: true },
     }),
     kind: 'relevant',
     mutual: null,

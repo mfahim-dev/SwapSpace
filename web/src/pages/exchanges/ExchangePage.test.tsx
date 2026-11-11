@@ -28,6 +28,8 @@ vi.mock('../../api/listings', async (importOriginal) => ({
   loadListingMeta: vi.fn(),
 }))
 
+vi.mock('../../api/reports', () => ({ createReport: vi.fn(), loadReportOptions: vi.fn(() => new Promise(() => {})) }))
+
 const SARA_READY = { status: 'ready' as const, profile: { ...SARA, displayName: 'Sara Khan' } }
 
 beforeEach(() => {
@@ -50,6 +52,11 @@ function renderExchange(exchange = makeExchange()) {
 }
 
 describe('ExchangePage', () => {
+  it('lets a participant report the other person (the exchange goes with it)', async () => {
+    renderExchange()
+    expect(await screen.findByRole('button', { name: 'Report Ali Raza' })).toBeInTheDocument()
+  })
+
   it('shows only the actions the API allows (viewerCan)', async () => {
     // Owner looking at a pending request: accept or decline, nothing else.
     renderExchange(

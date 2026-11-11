@@ -7,7 +7,7 @@ import {
 } from "../src/services/reportRules.js";
 
 describe("report reasons", () => {
-  it("has the seven agreed codes, each with a label", () => {
+  it("has the seven agreed codes, each with a label; only Other requires details", () => {
     expect(REPORT_REASON_CODES).toEqual([
       "spam_scam",
       "inappropriate",
@@ -18,6 +18,7 @@ describe("report reasons", () => {
       "other",
     ]);
     for (const code of REPORT_REASON_CODES) expect(REPORT_REASONS[code].label).toBeTruthy();
+    expect(REPORT_REASON_CODES.filter((code) => REPORT_REASONS[code].detailsRequired)).toEqual(["other"]);
   });
 
   it("only lets 'pirated' be about content and 'harassment' be about a person", () => {
@@ -55,6 +56,7 @@ describe("report reasons", () => {
       "harassment",
       "other",
     ]);
-    expect(reasonsForTarget("user")[0]).toEqual({ code: "spam_scam", label: "Spam or scam" });
+    expect(reasonsForTarget("user")[0]).toEqual({ code: "spam_scam", label: "Spam or scam", detailsRequired: false });
+    expect(reasonsForTarget("need").find((r) => r.code === "other")?.detailsRequired).toBe(true);
   });
 });

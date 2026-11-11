@@ -69,14 +69,14 @@ describe('EditListingPage', () => {
   })
 
   it("explains why an archived listing can't be edited", async () => {
-    renderEdit(makeListing({ status: 'archived', viewerCan: { edit: false, archive: false } }))
+    renderEdit(makeListing({ status: 'archived', viewerCan: { edit: false, archive: false, report: false } }))
 
     expect(await screen.findByRole('heading', { name: "You can't edit this listing" })).toBeInTheDocument()
     expect(screen.getByText('Archived listings can no longer be changed.')).toBeInTheDocument()
   })
 
   it("explains why someone else's listing can't be edited", async () => {
-    renderEdit(makeListing({ viewerCan: { edit: false, archive: false } }))
+    renderEdit(makeListing({ viewerCan: { edit: false, archive: false, report: true } }))
 
     expect(await screen.findByText('Only the student who posted it can edit it.')).toBeInTheDocument()
   })

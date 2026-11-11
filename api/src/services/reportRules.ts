@@ -13,17 +13,20 @@ export const REPORT_TARGET_TYPES: readonly ReportTargetType[] = ["listing", "nee
 export interface ReportReason {
   label: string;
   targets: readonly ReportTargetType[];
+  // True when the reason alone gives a moderator nothing to go on, so details are required.
+  // Sent to clients, which mark the details box as required (never hard-coded there).
+  detailsRequired: boolean;
 }
 
 export const REPORT_REASONS = {
-  spam_scam: { label: "Spam or scam", targets: ["listing", "need", "user"] },
-  inappropriate: { label: "Inappropriate or offensive", targets: ["listing", "need", "user"] },
-  pirated: { label: "Pirated or copyrighted material", targets: ["listing", "need"] },
-  fake_misleading: { label: "Fake or misleading", targets: ["listing", "need", "user"] },
+  spam_scam: { label: "Spam or scam", targets: ["listing", "need", "user"], detailsRequired: false },
+  inappropriate: { label: "Inappropriate or offensive", targets: ["listing", "need", "user"], detailsRequired: false },
+  pirated: { label: "Pirated or copyrighted material", targets: ["listing", "need"], detailsRequired: false },
+  fake_misleading: { label: "Fake or misleading", targets: ["listing", "need", "user"], detailsRequired: false },
   // SwapSpace is no-money by design, so asking for payment is a clear rule break.
-  money: { label: "Asking for money", targets: ["listing", "need", "user"] },
-  harassment: { label: "Harassment or misuse of contact details", targets: ["user"] },
-  other: { label: "Other", targets: ["listing", "need", "user"] },
+  money: { label: "Asking for money", targets: ["listing", "need", "user"], detailsRequired: false },
+  harassment: { label: "Harassment or misuse of contact details", targets: ["user"], detailsRequired: false },
+  other: { label: "Other", targets: ["listing", "need", "user"], detailsRequired: true },
 } as const satisfies Record<string, ReportReason>;
 
 export type ReportReasonCode = keyof typeof REPORT_REASONS;
@@ -40,7 +43,6 @@ export const REPORT_STATUS_LABELS: Record<ReportStatus, string> = {
 export const REPORT_LIMITS = {
   detailsMin: 10,
   detailsMax: 500,
-  // 'Other' has nothing else to go on, so details are required then.
   perUserPer24h: 10, // stops one angry student flooding the queue (429 past this)
 } as const;
 
@@ -53,9 +55,12 @@ export function reasonFitsTarget(reason: ReportReasonCode, targetType: ReportTar
 }
 
 // Which reasons a client should offer for a given target type, in display order.
-export function reasonsForTarget(targetType: ReportTargetType): { code: ReportReasonCode; label: string }[] {
+export function reasonsForTarget(
+  targetType: ReportTargetType,
+): { code: ReportReasonCode; label: string; detailsRequired: boolean }[] {
   return REPORT_REASON_CODES.filter((code) => reasonFitsTarget(code, targetType)).map((code) => ({
     code,
     label: REPORT_REASONS[code].label,
+    detailsRequired: REPORT_REASONS[code].detailsRequired,
   }));
 }

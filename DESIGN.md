@@ -324,3 +324,10 @@ Not yet designed: profile (incl. photo upload and crop), post-a-listing form (in
       - The owner's exchange modes are no longer repeated (the listing page shows them).
     - **The trust band is contained**: same width and 20px corners as the closing box, with the three promises in one row. It used to run edge to edge, wider than everything else on the page.
   - **Known drift, not fixed here:** the PUB-01 and HOME-01 rows in §9 still describe the pre-redesign Landing hero actions and Home; the 2026-11-09 log entries above are the current truth.
+- **2026-11-12, SAFE-01 Report dialog (Claude, M6b, branch `feat/web-report-dialog`):**
+  - **Where:** a quiet "Report listing" / "Report need" link (§5 ghost/link, muted, flag icon, 44px target) at the bottom of the owner card, only when the API's `viewerCan.report` is true. On the exchange page, "Report <name>" sits in the person card and sends the exchange id with it. The person card (PROF-03) doesn't exist yet, so it isn't there.
+  - **Dialog:** native `<dialog>` with a form. Radio reasons from `GET /report-options` (already filtered for listing / need / person), Details with a counter, and the reassurance line in a muted box **before** the buttons. Buttons: Cancel · **Send report** (primary, not danger: reporting isn't destructive). Focus starts on the first reason. Esc closes unless sending.
+  - **"Details (required)"** appears when the chosen reason's `detailsRequired` is true (only Other). The rule comes from the API, so it's never hard-coded in React.
+  - **After sending:** the link is replaced by a status line, "Thanks for reporting. A moderator will review it.", and focus moves to it. "Already reported" (409) shows the API's message in an info line, because it isn't a failure for the student. Other errors keep the dialog open with what was typed. The API's 400 messages appear under the matching field.
+  - **`/help`:** the "Reporting a problem" placeholder became "How to report" (where the links are, what happens, who sees what). No separate `/safety` page.
+  - Checked at 1366 and 390, light and dark (temporary preview page, deleted afterwards).

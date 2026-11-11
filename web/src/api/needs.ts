@@ -14,7 +14,7 @@ export interface Need {
   status: string // open | closed
   closedAt: string | null
   owner: { id: string; displayName: string | null }
-  viewerCan: { edit: boolean; close: boolean }
+  viewerCan: { edit: boolean; close: boolean; report: boolean }
   createdAt: string
   updatedAt: string
 }

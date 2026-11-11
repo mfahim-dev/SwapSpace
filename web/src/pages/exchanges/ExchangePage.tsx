@@ -25,6 +25,7 @@ import {
 } from '../../components/exchanges/exchangeText'
 import { MeetingCard } from '../../components/exchanges/MeetingCard'
 import { typeIcon } from '../../components/listings/listingDisplay'
+import { ReportAction } from '../../components/reports/ReportAction'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { Alert, LoadingScreen, Spinner } from '../../components/ui/Feedback'
 import { Icon } from '../../components/ui/Icon'
@@ -339,6 +340,12 @@ function ExchangeView({ exchange, meta, profile, flash, onUpdated, onStale }: Ex
                 <span className="small muted">{exchange.viewerRole === 'owner' ? 'Your listing' : 'View listing'}</span>
               </span>
             </Link>
+            {/* Any participant may report the other one; the exchange goes with it as context. */}
+            <ReportAction
+              target={{ type: 'user', id: other.id, exchangeId: exchange.id }}
+              label={`Report ${otherName}`}
+              title={`Report ${otherName}`}
+            />
           </section>
 
           <section className="safety-card" aria-labelledby="safety-heading">

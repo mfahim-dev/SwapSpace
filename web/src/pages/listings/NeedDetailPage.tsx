@@ -9,6 +9,7 @@ import { ListingMetaGate } from '../../components/listings/ListingMetaGate'
 import { SuggestionList } from '../../components/matches/SuggestionList'
 import { Pagination } from '../../components/ui/Pagination'
 import { statusBadge, typeIcon } from '../../components/listings/listingDisplay'
+import { ReportAction } from '../../components/reports/ReportAction'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { Alert, LoadingScreen } from '../../components/ui/Feedback'
 import { Icon } from '../../components/ui/Icon'
@@ -264,6 +265,9 @@ function NeedView({ need, meta, flash, backTo, onClosed }: NeedViewProps) {
                 </Link>
               </>
             )}
+            {need.viewerCan.report && (
+              <ReportAction target={{ type: 'need', id: need.id }} label="Report need" title="Report this need" />
+            )}
           </section>
 
           <section className="card safety-card" aria-labelledby="need-safety-heading">
@@ -273,7 +277,6 @@ function NeedView({ need, meta, flash, backTo, onClosed }: NeedViewProps) {
             <ul>
               <li>Meet in a busy place on campus, like the library or cafeteria.</li>
               <li>SwapSpace has no payments. Never send money.</li>
-              <li>Something wrong with this need? Reporting arrives soon.</li>
             </ul>
           </section>
         </aside>

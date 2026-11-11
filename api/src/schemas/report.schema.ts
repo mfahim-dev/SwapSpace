@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { ReportTargetType } from "../generated/prisma/enums.js";
-import { REPORT_LIMITS, REPORT_REASON_CODES, reasonFitsTarget } from "../services/reportRules.js";
+import { REPORT_LIMITS, REPORT_REASON_CODES, REPORT_REASONS, reasonFitsTarget } from "../services/reportRules.js";
 import { CONTROL_CHARS, normaliseLineEndings } from "./text.js";
 
 const { detailsMin, detailsMax } = REPORT_LIMITS;
 
 // Optional free text. When present it's trimmed and length-checked; whether it's REQUIRED
-// (reason = 'other') is decided in the refinement below, where the reason is known.
+// (REPORT_REASONS[reason].detailsRequired, i.e. 'other') is decided in the refinement below, where the reason is known.
 const details = z
   .string({ error: "Details must be text" })
   .overwrite(normaliseLineEndings)
@@ -36,7 +36,7 @@ export const createReportSchema = z
     if (!reasonFitsTarget(report.reason, report.targetType)) {
       ctx.addIssue({ code: "custom", path: ["reason"], message: "That reason doesn't apply to what you're reporting" });
     }
-    if (report.reason === "other" && !report.details) {
+    if (REPORT_REASONS[report.reason].detailsRequired && !report.details) {
       ctx.addIssue({ code: "custom", path: ["details"], message: "Tell us what's wrong (required for Other)" });
     }
     if (report.exchangeId && report.targetType !== "user") {
