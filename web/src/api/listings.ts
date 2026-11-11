@@ -54,7 +54,7 @@ export interface Listing {
   archivedAt: string | null
   owner: { id: string; displayName: string | null; activeListings?: number } // the count: detail only
   // Decided by the API: show Edit/Archive only when it says so.
-  viewerCan: { edit: boolean; archive: boolean }
+  viewerCan: { edit: boolean; archive: boolean; report: boolean } // report: anyone but the owner
   createdAt: string
   updatedAt: string
 }

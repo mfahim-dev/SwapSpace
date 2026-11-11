@@ -2018,3 +2018,35 @@ time, .tabular { font-variant-numeric: tabular-nums; }
 .availability-chips .choice__text { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); align-items: baseline; }
 .availability-chips__flexible { justify-self: start; }
 .choice input:checked + .choice__box .availability-chips__hours { color: inherit; }
+
+/* --- Report (SAFE-01) -------------------------------------------------- */
+/* A quiet underlined link (DESIGN.md §5 ghost/link), muted until hovered, 44px target. */
+.report-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  justify-self: start;
+  min-height: var(--touch-target);
+  color: var(--color-text-muted);
+  font-size: var(--text-secondary);
+}
+.report-link:hover { color: var(--color-text); }
+.report-link svg { flex: none; }
+.status-line--info { background: var(--color-info-bg); color: var(--color-info-text); }
+.report-outcome { margin: 0; flex-wrap: nowrap; align-items: flex-start; }
+.report-outcome svg { flex: none; margin-top: 0.1rem; }
+.report-outcome:focus-visible { outline: 2px solid var(--color-focus, var(--color-brand)); outline-offset: 2px; }
+.report-dialog { width: min(34rem, calc(100vw - 2 * var(--space-4))); }
+.report-dialog__reasons { margin-top: 0; }
+.report-dialog .field { margin-top: var(--space-4); }
+.report-dialog__assurance {
+  display: flex;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+.report-dialog__assurance svg { flex: none; margin-top: 0.15rem; color: var(--color-brand); }
+.report-dialog .alert { margin-top: var(--space-4); }

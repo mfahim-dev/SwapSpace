@@ -40,7 +40,7 @@ function otherListing() {
     title: 'Casio fx-991ES calculator',
     exchangeModes: ['lend', 'give_away'],
     owner: { id: 'ali-1', displayName: 'Ali Raza' },
-    viewerCan: { edit: false, archive: false },
+    viewerCan: { edit: false, archive: false, report: true },
   })
 }
 
@@ -143,7 +143,7 @@ describe('RequestExchangePage', () => {
       makeListing({
         id: 'list-1',
         owner: { id: SARA.id, displayName: 'Sara Khan' },
-        viewerCan: { edit: true, archive: true },
+        viewerCan: { edit: true, archive: true, report: false },
       }),
     )
 

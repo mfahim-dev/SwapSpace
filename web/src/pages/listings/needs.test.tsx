@@ -21,6 +21,7 @@ vi.mock('../../api/listings', async (importOriginal) => ({
   getListings: vi.fn(),
 }))
 vi.mock('../../api/matches', () => ({ getMatches: vi.fn(), dismissMatch: vi.fn(), undoDismissMatch: vi.fn() }))
+vi.mock('../../api/reports', () => ({ createReport: vi.fn(), loadReportOptions: vi.fn(() => new Promise(() => {})) }))
 vi.mock('../../api/needs', () => ({
   getNeeds: vi.fn(),
   createNeed: vi.fn(),
@@ -171,7 +172,11 @@ describe('NeedDetailPage', () => {
     const user = userEvent.setup()
     vi.mocked(getNeed).mockResolvedValue(makeNeed())
     vi.mocked(closeNeed).mockResolvedValue(
-      makeNeed({ status: 'closed', closedAt: '2026-11-09T09:00:00.000Z', viewerCan: { edit: false, close: false } }),
+      makeNeed({
+        status: 'closed',
+        closedAt: '2026-11-09T09:00:00.000Z',
+        viewerCan: { edit: false, close: false, report: false },
+      }),
     )
     render(<NeedDetailPage />, '/needs/:id', '/needs/4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c7d')
 
@@ -186,7 +191,7 @@ describe('NeedDetailPage', () => {
 
   it('invites others to post a matching listing instead of showing owner actions', async () => {
     vi.mocked(getNeed).mockResolvedValue(
-      makeNeed({ owner: { id: 'x', displayName: 'Bilal' }, viewerCan: { edit: false, close: false } }),
+      makeNeed({ owner: { id: 'x', displayName: 'Bilal' }, viewerCan: { edit: false, close: false, report: true } }),
     )
     render(<NeedDetailPage />, '/needs/:id', '/needs/4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c7d')
 
@@ -195,6 +200,7 @@ describe('NeedDetailPage', () => {
       '/listings/new',
     )
     expect(screen.queryByRole('button', { name: /Close need/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Report need' })).toBeInTheDocument()
   })
 
   it('shows suggestions for my own open need, a page at a time', async () => {
@@ -224,7 +230,7 @@ describe('NeedDetailPage', () => {
 
   it("doesn't load suggestions for someone else's need or a closed one", async () => {
     vi.mocked(getNeed).mockResolvedValue(
-      makeNeed({ owner: { id: 'x', displayName: 'Bilal' }, viewerCan: { edit: false, close: false } }),
+      makeNeed({ owner: { id: 'x', displayName: 'Bilal' }, viewerCan: { edit: false, close: false, report: true } }),
     )
     render(<NeedDetailPage />, '/needs/:id', '/needs/4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c7d')
 
@@ -256,7 +262,9 @@ describe('EditNeedPage', () => {
   })
 
   it("explains why a closed need can't be edited", async () => {
-    vi.mocked(getNeed).mockResolvedValue(makeNeed({ status: 'closed', viewerCan: { edit: false, close: false } }))
+    vi.mocked(getNeed).mockResolvedValue(
+      makeNeed({ status: 'closed', viewerCan: { edit: false, close: false, report: false } }),
+    )
     render(<EditNeedPage />, '/needs/:id/edit', '/needs/x/edit')
 
     expect(await screen.findByText('Closed needs can no longer be changed.')).toBeInTheDocument()
@@ -285,7 +293,9 @@ describe('MyNeedsPage', () => {
 describe('Browse → Needs tab', () => {
   it('loads needs with the filters from the URL, and the tabs keep those filters', async () => {
     vi.mocked(getNeeds).mockResolvedValue(
-      page([makeNeed({ owner: { id: 'x', displayName: 'Bilal' }, viewerCan: { edit: false, close: false } })]),
+      page([
+        makeNeed({ owner: { id: 'x', displayName: 'Bilal' }, viewerCan: { edit: false, close: false, report: true } }),
+      ]),
     )
     render(<BrowseNeedsPage />, '/needs', '/needs?q=sql&type=skill&page=2')
 

@@ -24,7 +24,7 @@ const BILAL_LISTING = makeListing({
   condition: 'good',
   exchangeModes: ['lend'],
   owner: { id: 'bilal', displayName: 'Bilal A.' },
-  viewerCan: { edit: false, archive: false },
+  viewerCan: { edit: false, archive: false, report: true },
 })
 
 beforeEach(() => {

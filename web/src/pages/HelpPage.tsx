@@ -127,11 +127,23 @@ export function HelpPage() {
       </section>
 
       <section aria-labelledby="report-heading">
-        <h2 id="report-heading">Reporting a problem</h2>
-        <p>
-          Reporting a listing or a person is coming in a later update. Until then, don't go ahead with an exchange that
-          feels wrong: decline, withdraw or cancel it.
-        </p>
+        <h2 id="report-heading">How to report</h2>
+        <ul className="help-list">
+          <li>
+            Something breaks the rules, like spam, asking for money, pirated material or harassment? Use{' '}
+            <strong>Report listing</strong> or <strong>Report need</strong> on its page. To report a person you're
+            exchanging with, use <strong>Report</strong> with their name on the exchange page.
+          </li>
+          <li>Choose a reason and, if you like, add a few words. For "Other", the details are required.</li>
+          <li>
+            Moderators review every report. The person isn't told about it and never learns who reported them. We don't
+            send updates about reports yet.
+          </li>
+          <li>
+            Don't go ahead with an exchange that feels wrong: decline, withdraw or cancel it. SwapSpace isn't for
+            emergencies. If you feel unsafe, leave and ask campus staff for help.
+          </li>
+        </ul>
       </section>
 
       <p className="help-page__next">

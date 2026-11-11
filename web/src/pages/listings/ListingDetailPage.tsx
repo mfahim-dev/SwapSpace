@@ -6,6 +6,7 @@ import { archiveListing, getListing, labelFor, type Listing, type ListingMeta } 
 import { RequireSignedIn } from '../../auth/RequireSignedIn'
 import { AvailabilityView } from '../../components/listings/AvailabilityGrid'
 import { ListingMetaGate } from '../../components/listings/ListingMetaGate'
+import { ReportAction } from '../../components/reports/ReportAction'
 import { statusBadge, typeIcon } from '../../components/listings/listingDisplay'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { Alert, LoadingScreen } from '../../components/ui/Feedback'
@@ -211,6 +212,13 @@ function ListingView({ listing, meta, flash, backTo, onArchived }: ListingViewPr
             )}
 
             {!isMine && <RequestAction listingId={listing.id} />}
+            {listing.viewerCan.report && (
+              <ReportAction
+                target={{ type: 'listing', id: listing.id }}
+                label="Report listing"
+                title="Report this listing"
+              />
+            )}
             {isMine && (
               <Link to="/exchanges?role=received" className="text-link">
                 Requests you've received <Icon name="arrowRight" size={16} />
