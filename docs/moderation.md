@@ -1,0 +1,180 @@
+# Reports and moderation, M6
+
+Reporting lets any student say *"this listing, need or person breaks the rules"* in two taps, without the other person ever learning who reported them. Moderators review reports in a queue and act. Every staff action is written to an **audit log** that nobody can edit. Admins also manage accounts, categories and campus spots from the website instead of the command line.
+
+Milestone "done when": **a normal student cannot perform any staff action** (each staff route has a test where a member gets 403/404), and the usability task "report a listing" works end to end.
+
+Code (planned): `api/src/services/reportRules.ts` (pure rules: reasons, statuses, who may do what), `report.service.ts`, `moderation.service.ts`, `admin.service.ts`. Screens: SAFE-01, MOD-01, MOD-02, ADM-01–03 in `docs/prototype-spec.md` §6.9–6.10 (DESIGN.md wins on look and wording).
+
+Defaults chosen by Claude are marked *(default)*. Items the user must confirm are in §10.
+
+## 1. Who can do what
+
+| Action | Member | Moderator | Admin |
+|---|---|---|---|
+| Report a listing, need or person | ✓ | ✓ | ✓ |
+| See the moderation queue and report details | 404 | ✓ | ✓ |
+| Dismiss reports | 404 | ✓ | ✓ |
+| Hide a listing or need (and undo a hide) | 404 | ✓ | ✓ |
+| See an exchange that a report points to | 404 | ✓ (logged) | ✓ (logged) |
+| Suspend / reinstate an account | 404 | 403 | ✓ |
+| Change someone's role | 404 | 403 | ✓ |
+| Manage categories and campus spots | 404 | 403 | ✓ |
+| Read the full audit log | 404 | 403 | ✓ |
+
+- Members get **404** on staff routes, not 403: the staff area should look like it doesn't exist (same idea as private exchanges). Moderators get **403** on admin-only routes, because they know the area exists.
+- Role and account status are already read from the database on every request (M2), so a demoted or suspended moderator loses access on their next click.
+- **No self-judging:** staff can't act on a report about themselves or their own content (403 `OWN_CASE`). An admin can't suspend or demote themselves, and the **last admin** can't be demoted (409 `LAST_ADMIN`), so nobody can lock the campus out.
+- **Moderators hide, they don't edit** *(default)*. Rewriting a student's words in their name is worse than hiding the post with a reason. This replaces the earlier note "moderator edit/archive in M6": archive (hide) yes, edit no.
+
+## 2. Reporting (SAFE-01)
+
+**What can be reported:** a listing, a need, or a person. "Report Sara" on an exchange page is a person report that also carries the exchange id, so the moderator can see what happened there.
+
+**Reasons** (fixed codes in `reportRules.ts`, labels from the API; list from prototype-spec SAFE-01, to confirm):
+
+| Code | Label | Listing | Need | Person |
+|---|---|---|---|---|
+| `spam_scam` | Spam or scam | ✓ | ✓ | ✓ |
+| `inappropriate` | Inappropriate or offensive | ✓ | ✓ | ✓ |
+| `pirated` | Pirated or copyrighted material | ✓ | ✓ | |
+| `fake_misleading` | Fake or misleading | ✓ | ✓ | ✓ |
+| `harassment` | Harassment or misuse of contact details | | | ✓ |
+| `money` | Asking for money | ✓ | ✓ | ✓ |
+| `other` | Other | ✓ | ✓ | ✓ |
+
+`money` is new (SwapSpace is no-money by design, so asking for payment is a clear rule break). "Not a real photo" arrives with the profile photo slice.
+
+**Rules:**
+- **Details:** optional, 10–500 characters. **Required for `other`** (otherwise the moderator has nothing to go on).
+- You can only report what you can see (same visibility as `GET /listings/:id` etc.), otherwise 404.
+- Not your own listing, need or profile → 409 `CANNOT_REPORT_OWN`.
+- **One open report per reporter per target** (partial unique index, like exchange requests) → 409 `ALREADY_REPORTED` ("You already reported this. A moderator will look at it."). After the case is closed you can report again.
+- A person report with `exchangeId`: you must be a participant of that exchange and the target the other participant, otherwise 400.
+- **Limit:** 10 reports per user per 24 hours → 429 *(default)*. Stops one angry student flooding the queue.
+- Listings/needs/profiles get `viewerCan.report` so the website doesn't re-implement these rules.
+
+**Privacy:**
+- The reported person is **never told** a report exists. Only a moderator's action (a hide) is visible to them.
+- `reporter_id` is **never returned by any endpoint, not even to staff** *(default)*. Moderators see "Report 1, 2, 3" with reason, details and date. Abuse of reporting is visible as a pattern in the database to the admin, not to every moderator.
+- The reporter sees only "Thanks for reporting. A moderator will review it." No status page in v1 *(default; no notifications yet)*.
+
+## 3. Report statuses
+
+```
+open ──dismiss──> dismissed      (no rule broken)
+  └──action────> resolved        (hidden / suspended)
+```
+
+- Two end states, no "reviewing" step *(default)*: with one or two pilot moderators, "who's looking at it" isn't a real problem, and every extra state is another thing to test. Prototype labels: Open · Resolved · Dismissed.
+- Reports are reviewed **per target ("case")**, not one by one: an action closes **all open reports on that target** together, in one transaction. The queue shows one row per target with the report count.
+- Every closed report points to the `moderation_actions` row that closed it (CHECK: dismissed/resolved ⇔ action id set).
+
+## 4. Moderator and admin actions
+
+All actions need a **reason code** and an internal **note** (10–500 characters), then a confirm in the UI. Each writes one `moderation_actions` row in the **same transaction** as the change.
+
+| Action | Who | Effect |
+|---|---|---|
+| `dismiss_reports` | mod | Open reports on the target → dismissed. Nothing else changes. |
+| `hide_listing` | mod | Listing → archived through the existing archive path (its pending requests are cancelled, as today). `listings.hidden_by_action_id` is set. Reports → resolved. |
+| `hide_need` | mod | Need → closed, `needs.hidden_by_action_id` set. Reports → resolved. |
+| `restore_listing` / `restore_need` | mod | Undo a hide (listing active / need open again), clears `hidden_by_action_id`. Only for posts hidden by staff, not ones the owner archived. |
+| `suspend_account` | admin | Profile → suspended (existing behaviour: 403 on every request, posts vanish from Browse and suggestions). Reports → resolved. |
+| `reinstate_account` | admin | Profile → active. |
+| `change_role` | admin | member / moderator / admin. Last-admin rule (§1). |
+| `view_exchange` | mod | Logged the first time a staff member opens an exchange linked to a report. |
+| `category_*`, `spot_*` | admin | add / edit / hide / show. Never delete (existing rule). |
+
+**What the owner sees after a hide:** on their own listing/need page, "Hidden by a moderator: *Spam or scam*", the reason **label only**, never the internal note (the note might hint at who reported). Others get 404, as for any archived listing.
+
+**Suspension and open exchanges** *(default, to confirm)*: the suspended person's **pending** requests (sent and received) are cancelled with a new cancel reason `account_suspended`, so nobody waits for an answer that can't come. **Accepted / in-progress** exchanges are left alone, and the other side can cancel them as usual (they see the cancel reason list).
+
+**Staff and exchanges:** staff still get 404 on `/exchange-requests/:id` in general. A report's detail includes the linked exchange (status, listing, timeline, request note) **but never contact details**. The first view is logged as `view_exchange`.
+
+## 5. Data model
+
+**`reports`**
+- `id` uuid, `reporter_id` → profiles, `target_type` (`listing` | `need` | `user`)
+- `listing_id` / `need_id` / `user_id`: nullable FKs; **CHECK exactly one is set and it matches `target_type`** (real foreign keys instead of a loose `target_id`, so a report can never point at nothing)
+- `exchange_id` nullable FK (only with `target_type = 'user'`, CHECK)
+- `reason` (CHECK in the code list), `details` varchar(500) (CHECK: required when `reason = 'other'`)
+- `status` (`open` | `dismissed` | `resolved`), `closed_by_action_id` → moderation_actions, `created_at`, `closed_at`
+- CHECKs: closed ⇔ `closed_at` and `closed_by_action_id` set; reporter ≠ reported user
+- **Partial unique index:** one `open` report per reporter per target
+- Index `(status, created_at)` for the queue
+
+**`moderation_actions`** (insert-only audit log, generic so profile photos and v2 past papers reuse it)
+- `id`, `actor_id` → profiles, `action` (CHECK in the list), `target_type` (`listing` | `need` | `user` | `exchange` | `category` | `campus_spot`; later `photo`, `past_paper`), `target_id` uuid (no FK, so one table serves every type; nothing it points to is ever deleted)
+- `reason` (code, nullable for admin config actions), `note` varchar(500), `details` jsonb (before/after values, e.g. `{ "role": ["member", "moderator"] }`), `created_at`
+- Index `(target_type, target_id, created_at)` for "History on this target"
+
+**Changed:** `listings.hidden_by_action_id`, `needs.hidden_by_action_id` (nullable FK); `CANCEL_REASONS` gets `account_suspended`.
+
+Both new tables: `ENABLE ROW LEVEL SECURITY` (no policies). Migration names must sort after `20261110170859_add_match_dismissals`.
+
+## 6. API
+
+| Route | Who | Notes |
+|---|---|---|
+| `GET /report-options` | public | reasons per target type, labels, statuses, action labels, limits |
+| `POST /reports` | signed in | `{ targetType, targetId, reason, details?, exchangeId? }` → 201 `{ id }` |
+| `GET /admin/reports` | staff | one row per target: target summary, open report count, reasons with counts, first/last reported; `?status=open|dismissed|resolved&targetType=&page=` |
+| `GET /admin/reports/:id` | staff | the case of that report: target preview, all its reports (no reporter), linked exchange (§4), history from `moderation_actions` |
+| `POST /admin/reports/:id/resolve` | staff | `{ action: dismiss_reports \| hide_target \| suspend_owner, reason, note }`; one function driven by a table in `reportRules.ts`, like exchange actions; already-closed case → 409 `REPORT_CLOSED` |
+| `POST /admin/listings/:id/restore` · `/admin/needs/:id/restore` | staff | undo a hide |
+| `GET /admin/users?q=&page=` · `PATCH /admin/users/:id` | admin | search by email or name; `{ role?, accountStatus?, reason, note }`; reuses `setAccountByEmail`'s logic (moved to an id-based function the script also uses) |
+| `GET/POST /admin/categories` · `PATCH /admin/categories/:id` | admin | add / edit / `isActive`; reuses `category.service` |
+| `GET/POST /admin/campus-spots` · `PATCH /admin/campus-spots/:id` | admin | reuses `campusSpot.service` (`addSpot`, `setSpotActive`) |
+| `GET /admin/audit?page=` | admin | the whole log, newest first |
+
+- All `/admin/*` routes sit behind one router-level guard: not staff → 404; admin-only routes add `requireRole("admin")` → 403 for moderators.
+- Report and resolve routes join the existing **per-user write rate limit**.
+- These replace the CLAUDE.md placeholder `GET/PATCH /admin/reports[/:id]`; CLAUDE.md and `openapi.yaml` get updated with the code.
+- Hiding a listing whose pending request is accepted *at the same moment* is the same race as owner-archive vs accept, already handled by locking the listing row in one transaction (M4b).
+
+## 7. Website
+
+- **SAFE-01 Report dialog** (native `<dialog>`, like archive): on the listing page, need page and exchange page ("Report Sara"). Radio reasons from `/report-options`, details box (required note appears for Other), the line "Moderators review every report. The person won't know who reported them.", **Send report** · Cancel. Success: status line "Thanks for reporting. A moderator will review it." 409 → "You already reported this."
+- **Safety:** add a "How to report" section to the existing `/help` page (instead of a new `/safety` page) *(default)*.
+- **MOD-01 `/moderation`:** staff-only link in the account menu. Reports list (Open / Dismissed / Resolved tabs, type filter, pagination in the URL). Empty: "No open reports." (Photos tab comes with the photo slice.)
+- **MOD-02 `/moderation/reports/:id`:** target preview card, "Report 1, 2, 3", linked exchange, history, actions with reason + note + confirm, then "Action recorded" with the audit line.
+- **ADM-01–03 `/admin/users`, `/admin/categories`, `/admin/spots`:** tables with search, add/edit forms, hide/show and suspend with confirm.
+- Owner's listing/need page: "Hidden by a moderator: <reason>" notice.
+- Both themes, 360/768/1366/1920, loading/empty/error states, as always.
+
+## 8. Tests that prove "done"
+
+- **Permission matrix:** every `/admin/*` route × member (404), moderator (✓ or 403), admin (✓), suspended staff (403).
+- Report rules: own content, duplicates (incl. the race → P2002 → 409), visibility, `other` needs details, exchange context, rate limit.
+- Resolve: closes all open reports of the case in one transaction; audit row written; hide cancels pending requests; owner sees reason label but no note; reporter never in any response (a test scans the JSON).
+- Self-judging, self-demotion, last admin.
+- CHECK constraints tried against the real database once (as in earlier milestones).
+
+## 9. Slices (vertical: API, then its screen)
+
+| Slice | Content | Status |
+|---|---|---|
+| M6a | API: `reports` table, `reportRules.ts`, `POST /reports`, `GET /report-options`, `viewerCan.report` | |
+| M6b | Web: Report dialog on listing / need / exchange pages, "How to report" on `/help` | |
+| M6c | API: `moderation_actions`, `hidden_by_action_id`, queue + case detail + resolve + restore, linked exchange view, `account_suspended` cancel reason | |
+| M6d | Web: `/moderation` queue + case page, "Hidden by a moderator" notice | |
+| M6e | API: admin users / categories / spots / audit; scripts reuse the same functions | |
+| M6f | Web: `/admin/users`, `/admin/categories`, `/admin/spots` | |
+
+Then: profile photo slice (its approval queue becomes the Photos tab of `/moderation`).
+
+## 10. To confirm with the user
+
+1. **Report reasons** (§2): the list as written, including the new `money`?
+2. **Moderators hide but don't edit** students' posts (§1)?
+3. **Suspension:** cancel the person's pending requests, leave accepted / in-progress ones (§4)?
+4. **Reporter identity hidden even from moderators** (§2)? (The alternative: moderators see who reported, which helps spot revenge reports but makes reporting feel riskier.)
+5. **Appeals:** a hidden post only shows the reason. Should it also show an admin contact (e.g. a SwapSpace email) for "I think this is a mistake"? If yes, which address?
+6. **Pilot moderators:** who? (Set later with `npm run account:set`. Don't put real names in the repo.)
+
+## 11. HCI notes
+
+- Usability task "report a listing": two taps (Report → reason → Send), with the reassurance line visible *before* sending.
+- **Trust** and **privacy by default**: reporter hidden, internal notes private, owner told why something was hidden.
+- **Error prevention:** every staff action needs a reason and a confirm; nothing is deleted, every hide can be undone, and the audit log shows who did what.
