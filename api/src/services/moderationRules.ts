@@ -17,6 +17,7 @@ export const MODERATION_ACTION_LABELS = {
   // M6e: admins
   reinstate_account: "Reinstated the account",
   change_role: "Changed the role",
+  transfer_super_admin: "Handed over the super admin role",
   category_add: "Added a category",
   category_edit: "Edited a category",
   category_hide: "Hid a category",
@@ -81,6 +82,16 @@ export const ROLE_REASONS = {
 
 export const ROLE_LABELS = { member: "Member", moderator: "Moderator", admin: "Admin" } as const;
 
+// The one admin above the others (not a role: an admin with the super admin flag).
+export const SUPER_ADMIN_LABEL = "Super admin";
+
+// Why the super admin handed the role to another admin.
+export const TRANSFER_REASONS = {
+  leaving: "Leaving the university",
+  planned_handover: "Planned handover",
+  other: "Another reason",
+} as const;
+
 export type DismissReason = keyof typeof DISMISS_REASONS;
 export type RestoreReason = keyof typeof RESTORE_REASONS;
 
@@ -94,6 +105,7 @@ export function reasonLabelFor(action: string, reason: string | null): string | 
   if (action === "restore_listing" || action === "restore_need") return RESTORE_REASONS[reason as RestoreReason] ?? null;
   if (action === "reinstate_account") return REINSTATE_REASONS[reason as keyof typeof REINSTATE_REASONS] ?? null;
   if (action === "change_role") return ROLE_REASONS[reason as keyof typeof ROLE_REASONS] ?? null;
+  if (action === "transfer_super_admin") return TRANSFER_REASONS[reason as keyof typeof TRANSFER_REASONS] ?? null;
   return REPORT_REASONS[reason as ReportReasonCode]?.label ?? null;
 }
 
