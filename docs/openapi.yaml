@@ -259,10 +259,11 @@ components:
         viewerCan:
           type: object
           description: What the caller may do with this listing, decided by the API. Show or hide buttons from this; never re-implement the rule.
-          required: [edit, archive]
+          required: [edit, archive, report]
           properties:
             edit: { type: boolean, description: "True only for the owner while the listing is active." }
             archive: { type: boolean }
+            report: { type: boolean, description: "True for anyone but the owner (show the Report button). POST /reports re-checks." }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
@@ -442,8 +443,8 @@ components:
           properties: { id: { type: string, format: uuid }, displayName: { type: [string, "null"] } }
         viewerCan:
           type: object
-          required: [edit, close]
-          properties: { edit: { type: boolean }, close: { type: boolean } }
+          required: [edit, close, report]
+          properties: { edit: { type: boolean }, close: { type: boolean }, report: { type: boolean, description: "True for anyone but the owner." } }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
@@ -720,6 +721,64 @@ components:
         limit: { type: integer }
         total: { type: integer }
         totalPages: { type: integer }
+
+    ReportTargetType:
+      type: string
+      enum: [listing, need, user]
+
+    ReportReasonCode:
+      type: string
+      description: Which codes fit which target type comes from GET /report-options (e.g. `harassment` is person-only, `pirated` content-only).
+      enum: [spam_scam, inappropriate, pirated, fake_misleading, money, harassment, other]
+
+    CreateReport:
+      type: object
+      additionalProperties: false
+      description: |
+        The reporter is the caller (never sent). `targetId` is the listing, need or person id.
+        Rules: the reason must fit the target type; `details` (10–500) is required for `other`;
+        `exchangeId` only on a person report, and then the caller and the person must be the two
+        participants of that exchange.
+      required: [targetType, targetId, reason]
+      properties:
+        targetType: { $ref: "#/components/schemas/ReportTargetType" }
+        targetId: { type: string, format: uuid }
+        reason: { $ref: "#/components/schemas/ReportReasonCode" }
+        details: { type: string, minLength: 10, maxLength: 500 }
+        exchangeId: { type: string, format: uuid }
+
+    ReportOptions:
+      type: object
+      required: [targetTypes, reasons, statuses, limits]
+      properties:
+        targetTypes: { type: array, items: { $ref: "#/components/schemas/ReportTargetType" } }
+        reasons:
+          type: object
+          description: Reasons to offer, per target type, in display order.
+          properties:
+            listing: { type: array, items: { $ref: "#/components/schemas/ReportReason" } }
+            need: { type: array, items: { $ref: "#/components/schemas/ReportReason" } }
+            user: { type: array, items: { $ref: "#/components/schemas/ReportReason" } }
+        statuses:
+          type: array
+          items:
+            type: object
+            required: [value, label]
+            properties: { value: { type: string, enum: [open, dismissed, resolved] }, label: { type: string } }
+        limits:
+          type: object
+          required: [detailsMin, detailsMax, perUserPer24h]
+          properties:
+            detailsMin: { type: integer, example: 10 }
+            detailsMax: { type: integer, example: 500 }
+            perUserPer24h: { type: integer, example: 10 }
+
+    ReportReason:
+      type: object
+      required: [code, label]
+      properties:
+        code: { $ref: "#/components/schemas/ReportReasonCode" }
+        label: { type: string, example: Spam or scam }
 
     HealthReport:
       type: object
@@ -1478,3 +1537,35 @@ paths:
         maxPendingSent, meeting step/hours/time zone, contactVisibleDaysAfterCompletion). Clients never hard-code these.
       responses:
         "200": { description: The options., content: { application/json: { schema: { type: object } } } }
+
+  /api/v1/report-options:
+    get:
+      summary: Reasons, labels and limits for the Report dialog
+      security: [] # public, no token needed
+      description: Public and cached for 5 minutes. Reasons come already filtered per target type, so clients never hard-code them.
+      responses:
+        "200": { description: The options., content: { application/json: { schema: { $ref: "#/components/schemas/ReportOptions" } } } }
+
+  /api/v1/reports:
+    post:
+      summary: Report a listing, need or person
+      description: |
+        The reported person is never told, and the reporter's identity is never returned by any endpoint
+        (staff included). The answer is only the new report's id; there is no status page in v1.
+        You can only report what you can see (404 otherwise, same as opening it). One OPEN report per
+        reporter per target; after the case is closed you can report again. At most 10 reports per
+        24 hours (429 `TOO_MANY_REPORTS`), plus the per-user write limit (429 `RATE_LIMITED`).
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CreateReport" } } } }
+      responses:
+        "201":
+          description: Report received.
+          content:
+            application/json:
+              schema: { type: object, required: [id], properties: { id: { type: string, format: uuid } } }
+        "400": { description: "Invalid fields (reason doesn't fit the target, `other` without details, `exchangeId` that doesn't match).", content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/EmailDomainNotAllowed" }
+        "404": { description: "`NOT_FOUND`: the listing, need or person doesn't exist or isn't visible to you.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`CANNOT_REPORT_OWN` (your own post or account), `ALREADY_REPORTED` (you have an open report on it).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "`TOO_MANY_REPORTS` (10 per 24 hours) or `RATE_LIMITED` (burst).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

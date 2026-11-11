@@ -82,7 +82,14 @@ Coursework project for **HCI** and **App Development**. **Solo developer** (M.Fa
   - **Landing trust band contained** (2026-11-11): same width and corners as the closing box.
   - **Test data:** `npm run testdata -- add --a <id> --b <id>` / `-- remove` (fixed ids `7e570000-…`, fictional posts under the user's own two accounts). Added 2026-11-11 for Muhammad Fahim + Kamal Khan: 5 listings, 4 needs, 1 pending request. **Remove before M7.**
   - Tests: web 234, API 461.
-- **Next (decided 2026-11-11): M6 reports + moderation**, then the profile photo slice (it needs M6's moderation queue). Health check 2026-11-11: API 461 + web 234 tests green, DB migrations up to date. Write `docs/moderation.md` first, then slices.
+- **M6 in progress (reports + moderation, spec `docs/moderation.md`, slices M6a–M6g)**, then the profile photo slice (it needs M6's moderation queue). Health check before M6 (2026-11-11): API 461 + web 234 tests green, DB migrations up to date.
+  - M6a ✅ (branch `feat/reports-api`, 2026-11-12):
+    - `reports` table (migration `20261111190050_add_reports`): `target_type` listing/need/user with **real nullable FKs** `listing_id`/`need_id`/`user_id` (CHECK exactly one, matching the type), `exchange_id` (person reports only), `reason` code, `details`, `status` open/dismissed/resolved. CHECKs: reason in list, **reason fits target** (`pirated` content-only, `harassment` person-only), `other` needs details, not self. **Three partial unique indexes**: one OPEN report per reporter per target. RLS on. `closed_at` / `closed_by_action_id` come in M6c with `moderation_actions`. CHECKs tried on the real DB in a rolled-back transaction.
+    - `services/reportRules.ts`: `REPORT_REASONS` (label + targets), `reasonFitsTarget`, `reasonsForTarget`, `REPORT_STATUS_LABELS`, `REPORT_LIMITS` (details 10–500, 10 per 24 h).
+    - `POST /api/v1/reports` `{ targetType, targetId, reason, details?, exchangeId? }` → 201 `{ id }` only. Visibility reuses `getListing`/`getNeed` (404 for what you can't see); 409 `CANNOT_REPORT_OWN` / `ALREADY_REPORTED` (P2002, incl. the race); 400 when `exchangeId` doesn't link you and the person; 429 `TOO_MANY_REPORTS` (counted in the DB) + `exchangeWriteLimiter` for bursts. **`reporter_id` is never returned by any endpoint.**
+    - Public `GET /api/v1/report-options`: reasons already filtered per target type, status labels, limits.
+    - `viewerCan.report` on listings and needs (`!isOwn`).
+    - Tests: API 495.
 - **DECIDED (2026-11-09): `DESIGN.md` (repo root) is the single source of truth for UI.** The user designed "SwapSpace — Web Prototype v2" (Landing, Home, Browse, Listing, Request, Exchanges, Exchange) and wrote DESIGN.md; Claude may improve it (log in its §11). It **replaces** `docs/design-system.md` (old indigo/gradient look, kept as history). Look: paper + forest green, flat, 1px borders, no gradients/glows/glass/illustrations/emoji/ratings. Fonts: **Fraunces** (headings) + **Atkinson Hyperlegible Next** (body/UI), rem-based fluid scale. **Real photos only** (campus photo on the landing, owners' item photos; neutral fallbacks, never illustrations/stock/AI). **Profile photos kept** (approved real face, else initials). **Own date/time picker**, never native inputs. **Landing in light and dark.** **No ratings in v1.** **Phone layouts deferred** (site must still work from 360px). Status `rejected` is labelled **Declined**; labels and limits come from the API. Screen list/IDs stay in `docs/prototype-spec.md` (DESIGN.md wins on look and wording). **Reskin done (2026-11-09, branch `feat/web-reskin`):**
   - New `tokens.css` (DESIGN.md §2, flat `--color-brand`, band tokens) and a rewritten `index.css`, all class names kept.
   - Fonts swapped: Fraunces + Atkinson Hyperlegible Next.
@@ -205,7 +212,7 @@ Worked example: Sara uploads photos of the CSC270 Fall 2024 final. The API combi
 
 Use UUID primary keys, timestamps, foreign keys, indexes. Migrations via Prisma.
 
-**First schema:** `profiles` ✅, `categories` ✅, `listings` ✅, `needs` ✅, `exchange_requests` ✅, `exchange_events` ✅, `campus_spots` ✅, `contact_shares` ✅, `campuses` ✅ (M5a), `match_dismissals` ✅ (M5b), `reports`, `moderation_actions` (audit log, M6).
+**First schema:** `profiles` ✅, `categories` ✅, `listings` ✅, `needs` ✅, `exchange_requests` ✅, `exchange_events` ✅, `campus_spots` ✅, `contact_shares` ✅, `campuses` ✅ (M5a), `match_dismissals` ✅ (M5b), `reports` ✅ (M6a), `moderation_actions` (audit log, M6c).
 **Add after the core flow works:** `saved_listings`, `notifications`, `listing_images` (real item photos, same pipeline as profile photos), profile photo + details (`docs/profile-photo.md`, right after M4).
 **Future version (v2):** `courses`, `past_papers` (files in a private Supabase Storage bucket, never in the DB). Keep `moderation_actions` generic (`target_type`) so v2 can reuse it.
 
@@ -274,8 +281,9 @@ Status codes: 200 read/update, 201 created, 204 no body, 400 malformed, 401 unau
 | `PUT /api/v1/exchange-requests/:id/meeting` · `POST …/meeting/confirm` | propose campus spot + time + format · other side confirms | participant |
 | `PUT /api/v1/exchange-requests/:id/contact` | share my WhatsApp/Instagram (mutual reveal) | participant, after accept |
 | `GET /api/v1/campus-spots` | meeting places | signed in |
-| `POST /api/v1/reports` | report listing/user | signed in |
-| `GET/PATCH /api/v1/admin/reports[/:id]` | moderation queue | moderator/admin |
+| `GET /api/v1/report-options` | reasons per target type, labels, limits | public |
+| `POST /api/v1/reports` | report a listing, need or person (reporter never returned) | signed in |
+| `/api/v1/admin/...` | moderation queue, actions, users, categories, spots, audit, appeals (`docs/moderation.md` §6) | moderator/admin |
 
 v2 past-paper routes (`/courses`, `/past-papers`, `/admin/past-papers`...) are specified in `docs/past-papers.md` §5.
 
