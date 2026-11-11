@@ -20,6 +20,7 @@ const { db } = vi.hoisted(() => ({
     listing: { create: vi.fn(), findUnique: vi.fn(), update: vi.fn(), findMany: vi.fn(), count: vi.fn() },
     exchangeRequest: { updateManyAndReturn: vi.fn() },
     exchangeEvent: { createMany: vi.fn() },
+    moderationAction: { findUnique: vi.fn() },
     // $transaction has two forms: an array of queries (results in order), or a callback that
     // gets a transaction client (here: the same fake).
     $transaction: vi.fn((arg: unknown): Promise<unknown> =>
@@ -230,6 +231,27 @@ describe("getListing (who can see what)", () => {
     expect(ownerView.archivedAt).toBe("2026-11-09T09:00:00.000Z");
     expect(ownerView.viewerCan).toEqual({ edit: false, archive: false, report: false });
     expect((await getListing(moderator, LISTING_ID)).status).toBe("archived");
+  });
+
+  it("tells the owner (and staff) a moderator hid it, with the reason's label but never the note", async () => {
+    const hiddenRow = () => ({ ...archivedRow(), hiddenByActionId: "ffffffff-0000-4000-8000-000000000001" });
+    db.listing.findUnique.mockResolvedValue(hiddenRow());
+    db.moderationAction.findUnique.mockResolvedValue({
+      action: "hide_listing",
+      reason: "pirated",
+      createdAt: new Date("2026-11-09T09:00:00Z"),
+    });
+
+    const ownerView = await getListing(sara, LISTING_ID);
+    expect(ownerView.moderation).toEqual({ hiddenReasonLabel: "Pirated or copyrighted material", hiddenAt: "2026-11-09T09:00:00.000Z" });
+    expect(db.moderationAction.findUnique.mock.calls[0]![0].select).not.toHaveProperty("note");
+    expect((await getListing(moderator, LISTING_ID)).moderation?.hiddenReasonLabel).toBe("Pirated or copyrighted material");
+  });
+
+  it("has no moderation notice on a listing nobody hid (and doesn't look one up)", async () => {
+    const view = await getListing(sara, LISTING_ID);
+    expect(view.moderation).toBeNull();
+    expect(db.moderationAction.findUnique).not.toHaveBeenCalled();
   });
 
   it("returns 404 for a missing listing", async () => {

@@ -1,5 +1,12 @@
 import type { RequestHandler } from "express";
 import {
+  DISMISS_REASONS,
+  MODERATION_ACTION_LABELS,
+  MODERATION_LIMITS,
+  RESOLVE_RULES,
+  RESTORE_REASONS,
+} from "../services/moderationRules.js";
+import {
   REPORT_LIMITS,
   REPORT_STATUS_LABELS,
   REPORT_TARGET_TYPES,
@@ -14,6 +21,15 @@ const reportOptions = {
   reasons: Object.fromEntries(REPORT_TARGET_TYPES.map((type) => [type, reasonsForTarget(type)])),
   statuses: Object.entries(REPORT_STATUS_LABELS).map(([value, label]) => ({ value, label })),
   limits: REPORT_LIMITS,
+  // For the staff screens: labels and choices (who may use them is decided per case, in viewerCan).
+  moderation: {
+    resolveActions: Object.entries(RESOLVE_RULES).map(([value, rule]) => ({ value, targets: rule.targets, roles: rule.who })),
+    actionLabels: MODERATION_ACTION_LABELS,
+    dismissReasons: Object.entries(DISMISS_REASONS).map(([code, label]) => ({ code, label })),
+    restoreReasons: Object.entries(RESTORE_REASONS).map(([code, label]) => ({ code, label })),
+    // Hiding / suspending name the rule broken: the report reasons for that target type (above).
+    limits: MODERATION_LIMITS,
+  },
 };
 
 // GET /api/v1/report-options (public)

@@ -109,6 +109,16 @@ export const EXCHANGE_EVENT_TEXT: Record<ExchangeEventType, { you: string; other
   meeting_confirmed: { you: "You confirmed the meeting", other: "{name} confirmed the meeting" },
   contact_shared: { you: "You shared contact details", other: "{name} shared contact details" },
   contact_removed: { you: "You stopped sharing contact details", other: "{name} stopped sharing contact details" },
+  // M6c: staff actions that ended a pending request. The actor is the post's owner / the
+  // suspended person (never the staff member, whose identity stays in the audit log).
+  listing_hidden: {
+    you: "A moderator hid your listing, so this request was cancelled",
+    other: "A moderator hid this listing, so this request was cancelled",
+  },
+  account_suspended: {
+    you: "Your account was suspended, so this request was cancelled",
+    other: "{name}'s account was suspended, so this request was cancelled",
+  },
 };
 
 export const TERMINAL_STATUSES: readonly ExchangeStatus[] = ["completed", "rejected", "cancelled"];

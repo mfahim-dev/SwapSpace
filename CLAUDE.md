@@ -97,6 +97,14 @@ Coursework project for **HCI** and **App Development**. **Solo developer** (M.Fa
     - `/help` "How to report" section (no separate `/safety` page).
     - Checked at 1366/390, light and dark. DESIGN.md §11 has the details.
     - Tests: web 245, API 495.
+  - M6c ✅ (branch `feat/moderation-api`, 2026-11-12, API):
+    - `moderation_actions` (migration `20261111193153_add_moderation_actions`): generic audit log (`action` / `target_type` codes with CHECKs, `target_id` without FK, `reason`, internal `note`, `details` jsonb). Reason + non-blank note required except `view_exchange`. **A trigger refuses UPDATE / DELETE / TRUNCATE**, so audit rows are permanent: **test on the real DB only inside rolled-back transactions.** Also `reports.closed_at` + `closed_by_action_id` (CHECK open ⇔ both null), `listings/needs.hidden_by_action_id` (CHECK only when archived / closed), event types `listing_hidden` + `account_suspended`.
+    - `services/moderationRules.ts`: `RESOLVE_RULES` table (dismiss_reports / hide_target: moderator+admin; suspend_owner: admin; hide only listing/need), `resolveBlock` (own_case → role → target → reason), `DISMISS_REASONS`, `RESTORE_REASONS`, action labels. Hide/suspend reasons = the rule broken (a report reason; hide's must fit the target).
+    - Staff router `/api/v1/admin` (`requireAuth` + `requireStaff`: members get the same 404 as a missing route): `GET /reports` (one row per case, in-memory page, own cases excluded), `GET /reports/:id` (case: target, reports without reporter, linked exchanges without contacts + first view logged as `view_exchange`, history, `viewerCan {dismiss, hide, suspend, restore}`), `POST /reports/:id/resolve`, `POST /listings/:id/restore`, `POST /needs/:id/restore`.
+    - Resolve = one transaction: audit row → close ALL open reports of the case (0 → 409 `REPORT_CLOSED`) → guarded change. Hide listing reuses `cancelPendingRequestsForListing(…, "listing_hidden")`; suspend uses `cancelPendingRequestsForSuspendedUser` (pending sent + received). 403 `OWN_CASE` / `FORBIDDEN`, 400 hiding a person / rule doesn't fit, 409 `TARGET_ALREADY_HIDDEN` / `ALREADY_SUSPENDED` / `NOT_HIDDEN`.
+    - Owner + staff get `moderation { hiddenReasonLabel, hiddenAt }` on `GET /listings/:id` and `/needs/:id` (`services/hiddenNotice.ts`). `/report-options` gained `moderation` (actions, dismiss/restore reasons, note limits).
+    - `npm run testdata -- remove` deletes reports on the fictional posts first.
+    - Tests: API 557 (incl. the permission matrix for every `/admin` route).
 - **DECIDED (2026-11-09): `DESIGN.md` (repo root) is the single source of truth for UI.** The user designed "SwapSpace — Web Prototype v2" (Landing, Home, Browse, Listing, Request, Exchanges, Exchange) and wrote DESIGN.md; Claude may improve it (log in its §11). It **replaces** `docs/design-system.md` (old indigo/gradient look, kept as history). Look: paper + forest green, flat, 1px borders, no gradients/glows/glass/illustrations/emoji/ratings. Fonts: **Fraunces** (headings) + **Atkinson Hyperlegible Next** (body/UI), rem-based fluid scale. **Real photos only** (campus photo on the landing, owners' item photos; neutral fallbacks, never illustrations/stock/AI). **Profile photos kept** (approved real face, else initials). **Own date/time picker**, never native inputs. **Landing in light and dark.** **No ratings in v1.** **Phone layouts deferred** (site must still work from 360px). Status `rejected` is labelled **Declined**; labels and limits come from the API. Screen list/IDs stay in `docs/prototype-spec.md` (DESIGN.md wins on look and wording). **Reskin done (2026-11-09, branch `feat/web-reskin`):**
   - New `tokens.css` (DESIGN.md §2, flat `--color-brand`, band tokens) and a rewritten `index.css`, all class names kept.
   - Fonts swapped: Fraunces + Atkinson Hyperlegible Next.
@@ -219,7 +227,7 @@ Worked example: Sara uploads photos of the CSC270 Fall 2024 final. The API combi
 
 Use UUID primary keys, timestamps, foreign keys, indexes. Migrations via Prisma.
 
-**First schema:** `profiles` ✅, `categories` ✅, `listings` ✅, `needs` ✅, `exchange_requests` ✅, `exchange_events` ✅, `campus_spots` ✅, `contact_shares` ✅, `campuses` ✅ (M5a), `match_dismissals` ✅ (M5b), `reports` ✅ (M6a), `moderation_actions` (audit log, M6c).
+**First schema:** `profiles` ✅, `categories` ✅, `listings` ✅, `needs` ✅, `exchange_requests` ✅, `exchange_events` ✅, `campus_spots` ✅, `contact_shares` ✅, `campuses` ✅ (M5a), `match_dismissals` ✅ (M5b), `reports` ✅ (M6a), `moderation_actions` ✅ (audit log, M6c).
 **Add after the core flow works:** `saved_listings`, `notifications`, `listing_images` (real item photos, same pipeline as profile photos), profile photo + details (`docs/profile-photo.md`, right after M4).
 **Future version (v2):** `courses`, `past_papers` (files in a private Supabase Storage bucket, never in the DB). Keep `moderation_actions` generic (`target_type`) so v2 can reuse it.
 
@@ -275,8 +283,8 @@ Status codes: 200 read/update, 201 created, 204 no body, 400 malformed, 401 unau
 | `GET /api/v1/campuses` | active campuses (profile picker) | public |
 | `GET /api/v1/listing-options` | labels + rules for listing forms | public |
 | `GET/POST /api/v1/listings` | browse/search, create | signed in |
-| `GET/PATCH /api/v1/listings/:id` | details, edit | signed in / owner (moderator from M6, audited) |
-| `POST /api/v1/listings/:id/archive` | archive | owner (moderator from M6, audited) |
+| `GET/PATCH /api/v1/listings/:id` | details, edit | signed in / owner (moderators hide, never edit: M6c) |
+| `POST /api/v1/listings/:id/archive` | archive | owner (moderator hide/restore: `/admin`, audited) |
 | `GET/POST /api/v1/needs` | browse, create needs | signed in |
 | `GET /api/v1/matches` | ranked suggestions for my open needs (`?needId=`, paginated; `docs/matching.md`) | signed in |
 | `PUT/DELETE /api/v1/needs/:id/dismissed-listings/:listingId` | "Not useful" on a suggestion / Undo | need owner |

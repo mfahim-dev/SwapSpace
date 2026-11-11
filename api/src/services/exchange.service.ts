@@ -797,13 +797,14 @@ export async function getExchangeSummary(viewer: SignedInUser): Promise<Exchange
   };
 }
 
-// Archiving a listing cancels its PENDING requests (inside the archive's transaction);
-// accepted and in-progress exchanges carry on. Returns how many were cancelled.
+// Archiving (owner) or hiding (moderator) a listing cancels its PENDING requests, inside the
+// same transaction; accepted and in-progress exchanges carry on. Returns how many were cancelled.
 export async function cancelPendingRequestsForListing(
   tx: Prisma.TransactionClient,
   listingId: string,
   actorId: string,
   now: Date,
+  eventType: "listing_archived" | "listing_hidden" = "listing_archived",
 ): Promise<number> {
   // updateManyAndReturn tells us exactly which rows changed, so each gets its event even if
   // one was accepted a moment earlier (that one simply isn't pending any more).
@@ -817,7 +818,34 @@ export async function cancelPendingRequestsForListing(
       data: cancelled.map(({ id }) => ({
         exchangeId: id,
         actorId,
-        type: "listing_archived" as const,
+        type: eventType,
+        fromStatus: "pending" as const,
+        toStatus: "cancelled" as const,
+      })),
+    });
+  }
+  return cancelled.length;
+}
+
+// Suspending an account cancels every PENDING request the person sent or received, so nobody
+// waits for an answer that can't come (docs/moderation.md §4). Accepted / in-progress
+// exchanges stay; the other side can cancel those as usual. Inside the suspension's transaction.
+export async function cancelPendingRequestsForSuspendedUser(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  now: Date,
+): Promise<number> {
+  const cancelled = await tx.exchangeRequest.updateManyAndReturn({
+    where: { status: "pending", OR: [{ requesterId: userId }, { ownerId: userId }] },
+    data: { status: "cancelled", endedAt: now },
+    select: { id: true },
+  });
+  if (cancelled.length > 0) {
+    await tx.exchangeEvent.createMany({
+      data: cancelled.map(({ id }) => ({
+        exchangeId: id,
+        actorId: userId, // "{name}'s account was suspended": the event is about them
+        type: "account_suspended" as const,
         fromStatus: "pending" as const,
         toStatus: "cancelled" as const,
       })),

@@ -1,4 +1,5 @@
 import { Router, type RequestHandler } from "express";
+import { createAdminRouter } from "./admin.routes.js";
 import { createAuthRouter } from "./auth.routes.js";
 import { createCampusesRouter } from "./campuses.routes.js";
 import { createCampusSpotsRouter } from "./campusSpots.routes.js";
@@ -34,6 +35,7 @@ export function createApiV1Router({ requireAuth, allowedEmailDomains }: ApiV1Dep
   router.use("/exchange-requests", createExchangeRequestsRouter(requireAuth)); // participants only
   router.use("/campus-spots", createCampusSpotsRouter(requireAuth)); // signed in
   router.use("/reports", createReportsRouter(requireAuth)); // signed in
+  router.use("/admin", createAdminRouter(requireAuth)); // staff only (members get 404)
   router.use("/me", createMeRouter(requireAuth));
   return router;
 }
