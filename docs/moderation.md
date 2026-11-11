@@ -201,7 +201,7 @@ Both new tables: `ENABLE ROW LEVEL SECURITY` (no policies). Migration names must
 | M6c | API: `moderation_actions`, `hidden_by_action_id`, queue + case detail + resolve + restore, linked exchange view, `account_suspended` / `listing_hidden` events | ✅ 2026-11-12 |
 | M6d | Web: `/moderation` queue + case page, "Hidden by a moderator" notice | ✅ 2026-11-12 |
 | M6e | API: admin users / categories / spots / audit; scripts reuse the same functions | ✅ 2026-11-12 |
-| M6f | Web: `/admin/users`, `/admin/categories`, `/admin/spots` | |
+| M6f | Web: `/admin/users`, `/admin/categories`, `/admin/spots` (+ `/admin/audit`) | ✅ 2026-11-12 |
 | M6g | API + web: appeals (§4a): `appeals` table, Ask for a review form, Appeals tab, `SUPPORT_EMAIL` on the suspended message | |
 
 Then: profile photo slice (its approval queue becomes the Photos tab of `/moderation`).
