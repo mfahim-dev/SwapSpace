@@ -99,6 +99,13 @@ All actions need a **reason code** and an internal **note** (10–500 characters
 - **Own cases** are left out of a staff member's queue, and opening one gives 403 `OWN_CASE` (the report details might point at the reporter).
 - **Owner's notice:** `GET /listings/:id` and `GET /needs/:id` carry `moderation { hiddenReasonLabel, hiddenAt }` for the owner and staff (null when not hidden). The label only, never the note.
 
+**Built in M6e (defaults):**
+- **Accounts:** `PATCH /admin/users/:id` takes ONE change (role or status), each with its own reason list: suspend → the rule broken (a report reason), reinstate → Suspended by mistake · Appeal accepted · Suspension served · Another reason, role → Appointed for the pilot · Stepped down · Access removed · Another reason. Reason + note required.
+- **Self and last admin:** your own account → 403 `OWN_ACCOUNT`. Leaving no active admin → 409 `LAST_ADMIN`, checked with the active admins' rows locked (`FOR UPDATE`), so two admins demoting each other at the same moment can't both succeed. The `account:set` command shares the function (`changeAccountById`), so the rule protects it too; it writes no audit row (whoever runs it has full database access).
+- **Suspending from the accounts page** has the same effect as from a case: pending requests (sent and received) are cancelled with `account_suspended` events.
+- **Categories and spots:** config changes have no rule to cite, so their audit rows have no reason and an optional note (CHECK). One PATCH that edits and hides writes two rows (`category_edit` with before/after values, `category_hide`). Slugs never change; names are unique ignoring case (409 `CATEGORY_EXISTS` / `SPOT_EXISTS`). The admin lists show how many posts / meetings use each, which is why they can only be hidden.
+- **Audit log:** `GET /admin/audit?action=&page=`, newest first, with a readable name for each target.
+
 **Staff and exchanges:** staff still get 404 on `/exchange-requests/:id` in general. A report's detail includes the linked exchange (status, listing, timeline, request note) **but never contact details**. The first view is logged as `view_exchange`.
 
 ## 4a. Appeals ("I think this is a mistake")
@@ -187,7 +194,7 @@ Both new tables: `ENABLE ROW LEVEL SECURITY` (no policies). Migration names must
 | M6b | Web: Report dialog on listing / need / exchange pages, "How to report" on `/help` | ✅ 2026-11-12 |
 | M6c | API: `moderation_actions`, `hidden_by_action_id`, queue + case detail + resolve + restore, linked exchange view, `account_suspended` / `listing_hidden` events | ✅ 2026-11-12 |
 | M6d | Web: `/moderation` queue + case page, "Hidden by a moderator" notice | ✅ 2026-11-12 |
-| M6e | API: admin users / categories / spots / audit; scripts reuse the same functions | |
+| M6e | API: admin users / categories / spots / audit; scripts reuse the same functions | ✅ 2026-11-12 |
 | M6f | Web: `/admin/users`, `/admin/categories`, `/admin/spots` | |
 | M6g | API + web: appeals (§4a): `appeals` table, Ask for a review form, Appeals tab, `SUPPORT_EMAIL` on the suspended message | |
 
