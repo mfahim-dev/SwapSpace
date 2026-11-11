@@ -164,14 +164,17 @@ Both new tables: `ENABLE ROW LEVEL SECURITY` (no policies). Migration names must
 
 Then: profile photo slice (its approval queue becomes the Photos tab of `/moderation`).
 
-## 10. To confirm with the user
+## 10. Decisions
 
-1. **Report reasons** (§2): the list as written, including the new `money`?
-2. **Moderators hide but don't edit** students' posts (§1)?
-3. **Suspension:** cancel the person's pending requests, leave accepted / in-progress ones (§4)?
-4. **Reporter identity hidden even from moderators** (§2)? (The alternative: moderators see who reported, which helps spot revenge reports but makes reporting feel riskier.)
-5. **Appeals:** a hidden post only shows the reason. Should it also show an admin contact (e.g. a SwapSpace email) for "I think this is a mistake"? If yes, which address?
-6. **Pilot moderators:** who? (Set later with `npm run account:set`. Don't put real names in the repo.)
+Confirmed by the user (2026-11-11):
+1. **Report reasons** as in §2, including `money`.
+2. **Moderators hide, they don't edit** (§1).
+3. **Suspension** cancels the person's pending requests only; accepted / in-progress ones stay (§4).
+4. **Reporter identity hidden from everyone in the app**, moderators included (§2).
+
+Still open:
+5. **Appeals:** a hidden post shows only the reason. Should it also show an admin contact address for "I think this is a mistake"? Until decided: no contact shown.
+6. **Pilot moderators:** chosen by the user later and set with `npm run account:set` (no real names in the repo).
 
 ## 11. HCI notes
 
