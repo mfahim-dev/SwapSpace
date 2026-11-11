@@ -8,23 +8,30 @@ function slotFor(options: GridOptions, day: string, part: string): AvailabilityS
   return options.availability.find((slot) => slot.day === day && slot.part === part)
 }
 
-interface AvailabilityGridProps {
+interface AvailabilityPickerProps {
   options: GridOptions
   value: string[]
   onChange: (value: string[]) => void
   legend: string
   hint?: string
   error?: string
-  emptyText?: string // what "nothing ticked" means here
+  emptyText?: string // what "nothing chosen" means here
 }
 
-// "When are you usually free?" as a weekly timetable: days are rows, parts of the day are
-// columns (this shape fits a phone with big enough tap targets). Rows, columns and labels
-// all come from GET /listing-options.
+// Presentation grouping only: which days count as "weekdays" and "weekends". The slots,
+// parts of the day and every label still come from GET /listing-options.
+const DAY_GROUPS = [
+  { key: 'weekdays', label: 'Weekdays', range: 'Mon to Fri', days: ['mon', 'tue', 'wed', 'thu', 'fri'] },
+  { key: 'weekends', label: 'Weekends', range: 'Sat and Sun', days: ['sat', 'sun'] },
+]
+
+// "When are you usually free?" as a few simple chips: Weekdays or Weekends, times of the day,
+// or "Flexible" (nothing chosen). Each chip stands for a set of the API's weekly slots (for
+// example Weekdays + Evening = Monday to Friday evening), so the API and the saved data are
+// unchanged. A chip is "on" when every slot it stands for is chosen.
 //
-// Accessibility: a real <table> with row and column headers, and every cell is a real
-// checkbox named after its slot ("Tuesday morning"), so screen readers and keyboards work
-// as usual. The day and part headers are buttons that fill or clear a whole row/column.
+// Accessibility: real checkboxes inside labelled groups (fieldset > role="group"), so a
+// keyboard and a screen reader work as for any checkbox.
 export function AvailabilityGrid({
   options,
   value,
@@ -32,38 +39,41 @@ export function AvailabilityGrid({
   legend,
   hint,
   error,
-  emptyText = 'Nothing ticked: shown as "Flexible".',
-}: AvailabilityGridProps) {
+  emptyText = 'Nothing chosen: shown as "Flexible".',
+}: AvailabilityPickerProps) {
   const id = useId()
   const selected = new Set(value)
   const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(' ') || undefined
+
+  const slotsOf = (days: string[], part: string) =>
+    options.availability.filter((slot) => days.includes(slot.day) && slot.part === part)
+  const isOn = (slots: AvailabilitySlot[]) => slots.length > 0 && slots.every((slot) => selected.has(slot.value))
 
   // Always return values in the API's order (Monday morning first), not click order.
   function emit(next: Set<string>) {
     onChange(options.availability.map((slot) => slot.value).filter((v) => next.has(v)))
   }
 
-  function toggle(slotValue: string) {
+  function toggle(slots: AvailabilitySlot[]) {
     const next = new Set(selected)
-    if (next.has(slotValue)) next.delete(slotValue)
-    else next.add(slotValue)
-    emit(next)
-  }
-
-  // Fill a whole row or column; if it's already full, clear it.
-  function toggleMany(slots: AvailabilitySlot[]) {
-    const next = new Set(selected)
-    const allOn = slots.every((slot) => next.has(slot.value))
+    const on = isOn(slots)
     for (const slot of slots) {
-      if (allOn) next.delete(slot.value)
+      if (on) next.delete(slot.value)
       else next.add(slot.value)
     }
     emit(next)
   }
 
-  const daySlots = (day: string) => options.availability.filter((slot) => slot.day === day)
-  const partSlots = (part: string) => options.availability.filter((slot) => slot.part === part)
-  const isFull = (slots: AvailabilitySlot[]) => slots.length > 0 && slots.every((slot) => selected.has(slot.value))
+  // Times chosen before (for example a single "Tuesday morning") that no chip stands for on
+  // its own: kept as they are, said out loud, and removable, so editing never loses them.
+  const covered = new Set<string>()
+  for (const group of DAY_GROUPS) {
+    for (const part of options.availabilityParts) {
+      const slots = slotsOf(group.days, part.value)
+      if (isOn(slots)) slots.forEach((slot) => covered.add(slot.value))
+    }
+  }
+  const leftover = value.filter((v) => !covered.has(v))
 
   return (
     <fieldset className="availability" aria-describedby={describedBy} data-invalid={error ? true : undefined}>
@@ -74,80 +84,74 @@ export function AvailabilityGrid({
         </p>
       )}
 
-      <table className="availability-grid">
-        <thead>
-          <tr>
-            <td className="availability-grid__corner">
-              {value.length > 0 && (
-                <button type="button" className="link-button small" onClick={() => onChange([])}>
-                  Clear
-                </button>
-              )}
-            </td>
-            {options.availabilityParts.map((part) => {
-              const full = isFull(partSlots(part.value))
-              return (
-                <th key={part.value} scope="col">
-                  <button
-                    type="button"
-                    className="availability-grid__head"
-                    aria-pressed={full}
-                    aria-label={`${part.label}, ${full ? 'clear every day' : 'select every day'}`}
-                    onClick={() => toggleMany(partSlots(part.value))}
-                  >
-                    <span>{part.label}</span>
-                    <span className="availability-grid__hours">{part.description}</span>
-                  </button>
-                </th>
-              )
-            })}
-          </tr>
-        </thead>
-        <tbody>
-          {options.availabilityDays.map((day) => {
-            const full = isFull(daySlots(day.value))
-            return (
-              <tr key={day.value}>
-                <th scope="row">
-                  <button
-                    type="button"
-                    className="availability-grid__head availability-grid__head--day"
-                    aria-pressed={full}
-                    aria-label={`${day.shortLabel}, ${full ? 'clear the whole day' : 'select the whole day'}`}
-                    onClick={() => toggleMany(daySlots(day.value))}
-                  >
-                    {day.shortLabel}
-                  </button>
-                </th>
-                {options.availabilityParts.map((part) => {
-                  const slot = slotFor(options, day.value, part.value)
-                  if (!slot) return <td key={part.value} />
-                  return (
-                    <td key={part.value}>
-                      <label className="slot">
-                        <input
-                          type="checkbox"
-                          name="availability"
-                          value={slot.value}
-                          checked={selected.has(slot.value)}
-                          onChange={() => toggle(slot.value)}
-                        />
-                        <span className="slot__box" aria-hidden="true">
-                          <Icon name="check" size={16} />
-                        </span>
-                        <span className="visually-hidden">{slot.label}</span>
-                      </label>
-                    </td>
-                  )
-                })}
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+      <div className="availability-chips">
+        {DAY_GROUPS.map((group) => (
+          <div
+            key={group.key}
+            role="group"
+            aria-label={`${group.label} (${group.range})`}
+            className="availability-chips__row"
+          >
+            <span className="availability-chips__day" aria-hidden="true">
+              {group.label}
+              <span className="availability-chips__range">{group.range}</span>
+            </span>
+            <div className="choice-group__options">
+              {options.availabilityParts.map((part) => {
+                const slots = slotsOf(group.days, part.value)
+                if (slots.length === 0) return null
+                return (
+                  <label key={part.value} className="choice">
+                    <input
+                      type="checkbox"
+                      name="availability"
+                      checked={isOn(slots)}
+                      aria-label={`${group.label}, ${part.label.toLowerCase()} (${part.description})`}
+                      onChange={() => toggle(slots)}
+                    />
+                    <span className="choice__box">
+                      <span className="choice__text">
+                        <span className="choice__label">{part.label}</span>
+                        <span className="availability-chips__hours">{part.description}</span>
+                      </span>
+                      <span className="choice__check" aria-hidden="true">
+                        <Icon name="check" size={14} />
+                      </span>
+                    </span>
+                  </label>
+                )
+              })}
+            </div>
+          </div>
+        ))}
+
+        <label className="choice availability-chips__flexible">
+          <input
+            type="checkbox"
+            name="availability-flexible"
+            checked={value.length === 0}
+            onChange={() => value.length > 0 && onChange([])}
+          />
+          <span className="choice__box">
+            <span className="choice__label">Flexible, any time</span>
+            <span className="choice__check" aria-hidden="true">
+              <Icon name="check" size={14} />
+            </span>
+          </span>
+        </label>
+      </div>
 
       <p className="small muted availability__summary" aria-live="polite">
-        {value.length === 0 ? emptyText : `${value.length} of ${options.availability.length} times ticked`}
+        {value.length === 0 ? emptyText : 'You can agree an exact time for each exchange.'}
+        {leftover.length > 0 && (
+          <>
+            {' '}
+            Also kept: {leftover.length} specific {leftover.length === 1 ? 'time' : 'times'} you chose earlier.{' '}
+            <button type="button" className="link-button" onClick={() => emit(covered)}>
+              Remove {leftover.length === 1 ? 'it' : 'them'}
+            </button>
+          </>
+        )}
       </p>
 
       {error && (

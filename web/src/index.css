@@ -2017,3 +2017,13 @@ time, .tabular { font-variant-numeric: tabular-nums; }
 }
 .how-sample__link { display: flex; gap: var(--space-2); align-items: center; justify-content: center; margin: 0; color: var(--color-primary); font-weight: 600; font-size: var(--text-sm); text-align: center; }
 .how-sample__link svg { flex: none; }
+
+/* Availability chips (replaces the 21-box weekly grid, 2026-11-11): two short rows of chips. */
+.availability-chips { display: grid; gap: var(--space-4); }
+.availability-chips__row { display: grid; gap: var(--space-2); }
+.availability-chips__day { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); font-weight: 700; font-size: var(--text-secondary); }
+.availability-chips__range { font-weight: 400; font-size: var(--text-sm); color: var(--color-text-muted); }
+.availability-chips__hours { font-size: var(--text-sm); font-weight: 400; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.availability-chips .choice__text { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); align-items: baseline; }
+.availability-chips__flexible { justify-self: start; }
+.choice input:checked + .choice__box .availability-chips__hours { color: inherit; }

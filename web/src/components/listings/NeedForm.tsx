@@ -226,7 +226,7 @@ export function NeedForm({ mode, meta, initialValues, ownerName, submitLabel, ca
 
           <AvailabilityGrid
             legend="When are you usually free to meet? (optional)"
-            hint="Tick the times you're usually free. Tap a day or a time of day to fill the whole row or column."
+            hint="Pick the times you're usually free, or leave it flexible."
             options={options}
             value={values.availability}
             onChange={(availability) => update('availability', availability)}

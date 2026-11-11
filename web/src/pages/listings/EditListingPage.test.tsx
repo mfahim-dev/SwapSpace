@@ -57,12 +57,13 @@ describe('EditListingPage', () => {
     const title = await screen.findByLabelText('Title')
     await user.clear(title)
     await user.paste('SQL and joins help')
-    await user.click(screen.getByRole('checkbox', { name: 'Tuesday evening' }))
+    await user.click(screen.getByRole('checkbox', { name: /Weekdays, evening/ }))
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
 
     expect(updateListingMock).toHaveBeenCalledWith(listing.id, {
       title: 'SQL and joins help',
-      availability: ['tue_evening', 'sat_morning'], // in the API's order (Monday first), not click order
+      // Weekdays + evening = Monday to Friday evening; the earlier single time is kept, in the API's order.
+      availability: ['mon_evening', 'tue_evening', 'wed_evening', 'thu_evening', 'fri_evening', 'sat_morning'],
     })
     expect(await screen.findByTestId('location')).toHaveTextContent(`/listings/${listing.id}`)
   })
@@ -71,7 +72,7 @@ describe('EditListingPage', () => {
     renderEdit(makeListing({ status: 'archived', viewerCan: { edit: false, archive: false } }))
 
     expect(await screen.findByRole('heading', { name: "You can't edit this listing" })).toBeInTheDocument()
-    expect(screen.getByText("Archived listings can no longer be changed.")).toBeInTheDocument()
+    expect(screen.getByText('Archived listings can no longer be changed.')).toBeInTheDocument()
   })
 
   it("explains why someone else's listing can't be edited", async () => {

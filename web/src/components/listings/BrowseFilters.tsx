@@ -86,8 +86,8 @@ export function BrowseFilters({ id, meta, filters, typeLegend = 'Type', open, on
         </summary>
         <AvailabilityGrid
           legend="When do you need it?"
-          hint="Shows listings whose owner is usually free at any of the ticked times."
-          emptyText="Nothing ticked: any time."
+          hint="Shows listings whose owner is usually free at any of the chosen times."
+          emptyText="Nothing chosen: any time."
           options={options}
           value={filters.availability}
           onChange={(availability) => onChange({ availability })}

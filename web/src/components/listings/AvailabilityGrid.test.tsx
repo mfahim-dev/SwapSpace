@@ -10,7 +10,7 @@ function Harness({ initial = [], onChange = vi.fn() }: { initial?: string[]; onC
   return (
     <AvailabilityGrid
       legend="When are you usually free to meet? (optional)"
-      hint="Tick the times you're usually free."
+      hint="Pick the times you are usually free."
       options={OPTIONS}
       value={value}
       onChange={(v) => {
@@ -21,81 +21,99 @@ function Harness({ initial = [], onChange = vi.fn() }: { initial?: string[]; onC
   )
 }
 
-describe('AvailabilityGrid', () => {
-  it('draws the week from the API: 7 day rows x 3 parts, each cell a named checkbox', () => {
+describe('AvailabilityGrid (simple chips)', () => {
+  it('offers Weekdays and Weekends x the API parts of the day, plus Flexible', () => {
     render(<Harness />)
 
-    const group = screen.getByRole('group', { name: 'When are you usually free to meet? (optional)' })
-    expect(within(group).getAllByRole('checkbox')).toHaveLength(21)
-    expect(screen.getByRole('checkbox', { name: 'Tuesday morning' })).not.toBeChecked()
-    expect(screen.getByRole('columnheader', { name: /Morning/ })).toHaveTextContent('8:00–12:00')
-    expect(screen.getByText('Nothing ticked: shown as "Flexible".')).toBeInTheDocument()
+    const weekdays = screen.getByRole('group', { name: 'Weekdays (Mon to Fri)' })
+    expect(within(weekdays).getAllByRole('checkbox')).toHaveLength(3)
+    expect(within(weekdays).getByRole('checkbox', { name: 'Weekdays, evening (17:00–21:00)' })).not.toBeChecked()
+    expect(within(screen.getByRole('group', { name: 'Weekends (Sat and Sun)' })).getAllByRole('checkbox')).toHaveLength(
+      3,
+    )
+    expect(screen.getByRole('checkbox', { name: 'Flexible, any time' })).toBeChecked() // nothing chosen
+    expect(screen.getByText('Nothing chosen: shown as "Flexible".')).toBeInTheDocument()
   })
 
-  it('ticks single slots and reports them in the API order, not click order', async () => {
+  it('a chip stands for its API slots, reported in the API order', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
     render(<Harness onChange={onChange} />)
 
-    await user.click(screen.getByRole('checkbox', { name: 'Saturday evening' }))
-    await user.click(screen.getByRole('checkbox', { name: 'Tuesday morning' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Weekends, morning (8:00–12:00)' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Weekdays, evening (17:00–21:00)' }))
 
-    expect(onChange).toHaveBeenLastCalledWith(['tue_morning', 'sat_evening'])
-    expect(screen.getByText('2 of 21 times ticked')).toBeInTheDocument()
+    expect(onChange).toHaveBeenLastCalledWith([
+      'mon_evening',
+      'tue_evening',
+      'wed_evening',
+      'thu_evening',
+      'fri_evening',
+      'sat_morning',
+      'sun_morning',
+    ])
+    expect(screen.getByRole('checkbox', { name: 'Flexible, any time' })).not.toBeChecked()
   })
 
-  it('fills a whole day from the day header, and clears it on a second press', async () => {
+  it('a second press clears just that chip', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
-    render(<Harness onChange={onChange} />)
+    render(<Harness initial={['sat_evening', 'sun_evening', 'sat_morning', 'sun_morning']} onChange={onChange} />)
 
-    const monday = screen.getByRole('button', { name: 'Mon, select the whole day' })
-    await user.click(monday)
-    expect(onChange).toHaveBeenLastCalledWith(['mon_morning', 'mon_afternoon', 'mon_evening'])
-    expect(screen.getByRole('button', { name: 'Mon, clear the whole day' })).toHaveAttribute('aria-pressed', 'true')
+    const evening = screen.getByRole('checkbox', { name: 'Weekends, evening (17:00–21:00)' })
+    expect(evening).toBeChecked()
+    await user.click(evening)
 
-    await user.click(screen.getByRole('button', { name: 'Mon, clear the whole day' }))
+    expect(onChange).toHaveBeenLastCalledWith(['sat_morning', 'sun_morning'])
+  })
+
+  it('Flexible clears everything', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(
+      <Harness
+        initial={['mon_morning', 'tue_morning', 'wed_morning', 'thu_morning', 'fri_morning']}
+        onChange={onChange}
+      />,
+    )
+
+    await user.click(screen.getByRole('checkbox', { name: 'Flexible, any time' }))
+
     expect(onChange).toHaveBeenLastCalledWith([])
   })
 
-  it('fills a whole column (e.g. every evening) without touching other ticks', async () => {
+  it('keeps times chosen earlier that no chip stands for, says so, and lets you remove them', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
-    render(<Harness initial={['wed_morning']} onChange={onChange} />)
+    render(<Harness initial={['tue_morning']} onChange={onChange} />)
 
-    await user.click(screen.getByRole('button', { name: 'Evening, select every day' }))
+    expect(screen.getByRole('checkbox', { name: 'Weekdays, morning (8:00–12:00)' })).not.toBeChecked()
+    expect(screen.getByText(/Also kept: 1 specific time you chose earlier/)).toBeInTheDocument()
 
-    const last = onChange.mock.lastCall![0] as string[]
-    expect(last).toHaveLength(8) // 7 evenings + Wednesday morning
-    expect(last).toContain('wed_morning')
-    expect(last.filter((v) => v.endsWith('_evening'))).toHaveLength(7)
-  })
-
-  it('has a Clear button once something is ticked', async () => {
-    const user = userEvent.setup()
-    const onChange = vi.fn()
-    render(<Harness initial={['mon_morning', 'fri_evening']} onChange={onChange} />)
-
-    await user.click(screen.getByRole('button', { name: 'Clear' }))
-
+    await user.click(screen.getByRole('button', { name: 'Remove it' }))
     expect(onChange).toHaveBeenLastCalledWith([])
-    expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument()
   })
 
-  it('can be used with the keyboard: Tab to a cell, Space ticks it', async () => {
+  it('works with the keyboard: Tab to a chip, Space turns it on', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
     render(<Harness onChange={onChange} />)
 
-    screen.getByRole('checkbox', { name: 'Monday morning' }).focus()
+    screen.getByRole('checkbox', { name: 'Weekdays, morning (8:00–12:00)' }).focus()
     await user.keyboard(' ')
 
-    expect(onChange).toHaveBeenLastCalledWith(['mon_morning'])
+    expect(onChange).toHaveBeenLastCalledWith([
+      'mon_morning',
+      'tue_morning',
+      'wed_morning',
+      'thu_morning',
+      'fri_morning',
+    ])
   })
 })
 
 describe('AvailabilityView (listing page)', () => {
-  it('says "Flexible" when nothing was ticked', () => {
+  it('says "Flexible" when nothing was chosen', () => {
     render(<AvailabilityView options={OPTIONS} value={[]} />)
 
     expect(screen.getByText('Flexible')).toBeInTheDocument()
