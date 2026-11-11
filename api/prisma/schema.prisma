@@ -50,6 +50,8 @@ model Profile {
   exchangeEvents   ExchangeEvent[]
   proposedMeetings ExchangeRequest[] @relation("MeetingProposer")
   contactShares    ContactShare[]
+  reportsMade      Report[]          @relation("Reporter")
+  reportsAbout     Report[]          @relation("ReportedUser")
 
   @@index([campusId]) // foreign keys get an index (Postgres does not add one by itself)
   @@map("profiles")
@@ -160,6 +162,7 @@ model Listing {
   exchangeRequests ExchangeRequest[] @relation("RequestedListing")
   offeredIn        ExchangeRequest[] @relation("OfferedListing")
   dismissals       MatchDismissal[]
+  reports          Report[]
 
   @@index([ownerId]) // "my listings"
   @@index([categoryId]) // filter by category
@@ -194,6 +197,7 @@ model Need {
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz
   dismissals      MatchDismissal[]
+  reports         Report[]
 
   @@index([ownerId]) // "my needs"
   @@index([categoryId]) // filter by category
@@ -253,6 +257,7 @@ model ExchangeRequest {
   updatedAt            DateTime        @updatedAt @map("updated_at") @db.Timestamptz
   events               ExchangeEvent[]
   contactShares        ContactShare[]
+  reports              Report[]
 
   @@index([requesterId, updatedAt]) // "sent"
   @@index([ownerId, updatedAt]) // "received"
@@ -368,4 +373,57 @@ model MatchDismissal {
   @@id([needId, listingId]) // one row per pair, so dismissing twice changes nothing
   @@index([listingId]) // foreign key index
   @@map("match_dismissals")
+}
+
+// ---------------------------------------------------------------------------------------
+// Reports and moderation (M6, spec: docs/moderation.md). The reasons, statuses and who may
+// do what live in services/reportRules.ts; CHECK constraints in the migration mirror them.
+
+// What a report points at. Exactly one of listing_id / need_id / user_id is set, matching
+// this type (CHECK).
+enum ReportTargetType {
+  listing
+  need
+  user
+}
+
+enum ReportStatus {
+  open // waiting for a moderator
+  dismissed // a moderator decided no rule was broken
+  resolved // a moderator acted (hid the post / suspended the account)
+}
+
+// One student says "this listing, need or person breaks the rules". The reported person is
+// never told; reporter_id is never returned by any endpoint (docs/moderation.md §2).
+model Report {
+  id         String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  // Always the signed-in user from the token, never the body. Hidden from every response.
+  reporterId String           @map("reporter_id") @db.Uuid
+  reporter   Profile          @relation("Reporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  targetType ReportTargetType @map("target_type")
+  // Real foreign keys (not a loose target_id), so a report can never point at nothing.
+  listingId  String?          @map("listing_id") @db.Uuid
+  listing    Listing?         @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  needId     String?          @map("need_id") @db.Uuid
+  need       Need?            @relation(fields: [needId], references: [id], onDelete: Restrict)
+  userId     String?          @map("user_id") @db.Uuid
+  user       Profile?         @relation("ReportedUser", fields: [userId], references: [id], onDelete: Restrict)
+  // Only for a person report raised from an exchange page, so the moderator can see what
+  // happened there (CHECK: only with target_type = 'user').
+  exchangeId String?          @map("exchange_id") @db.Uuid
+  exchange   ExchangeRequest? @relation(fields: [exchangeId], references: [id], onDelete: Restrict)
+  // A fixed code from services/reportRules.ts (never free text), checked by a CHECK too.
+  reason     String           @db.VarChar(30)
+  // Optional context, required when reason = 'other' (CHECK).
+  details    String?          @db.VarChar(500)
+  status     ReportStatus     @default(open)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  // closed_at and closed_by_action_id arrive in M6c, with the moderation_actions audit log.
+
+  @@index([status, createdAt]) // the moderation queue: oldest open first
+  @@index([listingId]) // "reports about this listing"
+  @@index([needId])
+  @@index([userId])
+  @@index([reporterId]) // the per-user 24h limit, and abuse patterns for the admin
+  @@map("reports")
 }
