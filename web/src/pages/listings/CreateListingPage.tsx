@@ -1,10 +1,11 @@
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { createListing } from '../../api/listings'
 import { RequireSignedIn } from '../../auth/RequireSignedIn'
 import { ListingForm } from '../../components/listings/ListingForm'
 import { EMPTY_LISTING_FORM, type ListingFormValues } from '../../components/listings/listingFormValues'
 import { ListingMetaGate } from '../../components/listings/ListingMetaGate'
-import { Icon } from '../../components/ui/Icon'
+import { ProfileSetupCard } from '../../components/ui/ProfileSetupCard'
+import { missingForProfile } from '../../lib/profileComplete'
 import { useDocumentTitle } from '../../lib/useDocumentTitle'
 
 export function CreateListingPage() {
@@ -35,24 +36,13 @@ export function CreateListingPage() {
             <p className="muted">Offer a book, your notes or a skill to other students on campus.</p>
           </div>
 
-          {/* The API refuses listings without a display name (409 PROFILE_INCOMPLETE).
-              Saying so up front saves the user from filling in the whole form first. */}
-          {!profile.displayName ? (
-            <section className="card setup-card" aria-labelledby="name-needed-heading">
-              <div className="setup-card__text">
-                <span className="feature__icon">
-                  <Icon name="user" size={22} />
-                </span>
-                <div>
-                  <h2 id="name-needed-heading">Add a display name first</h2>
-                  <p>Listings show who's offering them, so other students know who they'll meet.</p>
-                </div>
-              </div>
-              <Link to="/profile" className="button">
-                Set up profile
-                <Icon name="arrowRight" size={18} />
-              </Link>
-            </section>
+          {/* The API refuses posts until the profile has a name and a campus (409
+              PROFILE_INCOMPLETE), so say so before the whole form is filled in. */}
+          {missingForProfile(profile) ? (
+            <ProfileSetupCard
+              missing={missingForProfile(profile)!}
+              why="Listings show who's offering them and on which campus, so other students know who they'll meet and where."
+            />
           ) : (
             <ListingMetaGate>
               {(meta) => (
@@ -60,7 +50,7 @@ export function CreateListingPage() {
                   mode="create"
                   meta={meta}
                   initialValues={EMPTY_LISTING_FORM}
-                  ownerName={profile.displayName}
+                  ownerName={profile.displayName ?? ''}
                   submitLabel="Publish listing"
                   cancelTo="/me/listings"
                   onSubmit={publish}

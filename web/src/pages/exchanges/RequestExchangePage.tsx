@@ -15,6 +15,7 @@ import { Alert, LoadingScreen, Spinner } from '../../components/ui/Feedback'
 import { TextAreaField } from '../../components/ui/FormFields'
 import { Icon } from '../../components/ui/Icon'
 import { FirstTimeHint } from '../../components/ui/FirstTimeHint'
+import { missingForProfile } from '../../lib/profileComplete'
 import { EmptyState, ErrorState } from '../../components/ui/StateMessage'
 import { addDays, campusToday } from '../../lib/campusTime'
 import { initials } from '../../lib/initials'
@@ -156,7 +157,7 @@ function RequestForm({ meta, profile, listing, mine }: RequestFormProps) {
     if (sending) return
     // Checked before sending (DESIGN.md §7.4): point at the notice instead of a failed submit.
     // The API still enforces it (409 PROFILE_INCOMPLETE).
-    if (!profile.displayName) {
+    if (missingForProfile(profile)) {
       nameNoticeRef.current?.focus()
       return
     }
@@ -223,11 +224,11 @@ function RequestForm({ meta, profile, listing, mine }: RequestFormProps) {
         </p>
       </FirstTimeHint>
 
-      {!profile.displayName && (
+      {missingForProfile(profile) && (
         <div ref={nameNoticeRef} tabIndex={-1} className="alert-focus">
-          <Alert tone="warning" title="Add a display name first">
+          <Alert tone="warning" title={`Add ${missingForProfile(profile)} first`}>
             <p>
-              {ownerName} decides based on who's asking, so requests show your name.{' '}
+              {ownerName} decides based on who's asking, so requests show your name and campus.{' '}
               <Link to="/profile">Set up your profile</Link>
             </p>
           </Alert>

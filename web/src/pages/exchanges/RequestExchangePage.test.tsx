@@ -5,7 +5,7 @@ import { ApiError } from '../../api/client'
 import { createExchange, loadExchangeOptions } from '../../api/exchanges'
 import { getListing, getMyListings, loadListingMeta } from '../../api/listings'
 import { EXCHANGE_OPTIONS, makeExchange } from '../../test/exchangeFixtures'
-import { makeListing, META } from '../../test/listingFixtures'
+import { DHAMTOUR, makeListing, META } from '../../test/listingFixtures'
 import type { AccountState } from '../../auth/AuthContext'
 import { renderWithAuth, SARA, SIGNED_IN } from '../../test/renderWithAuth'
 import { RequestExchangePage } from './RequestExchangePage'
@@ -22,7 +22,7 @@ vi.mock('../../api/listings', async (importOriginal) => ({
   getMyListings: vi.fn(),
 }))
 
-const SARA_READY = { status: 'ready' as const, profile: { ...SARA, displayName: 'Sara Khan' } }
+const SARA_READY = { status: 'ready' as const, profile: { ...SARA, displayName: 'Sara Khan', campus: DHAMTOUR } }
 
 beforeEach(() => {
   vi.mocked(loadListingMeta).mockReset().mockResolvedValue(META)
@@ -57,14 +57,14 @@ function renderRequest(listing = otherListing(), account: AccountState = SARA_RE
 describe('RequestExchangePage', () => {
   it('without a display name: points at the notice instead of sending (DESIGN.md §7.4)', async () => {
     const user = userEvent.setup()
-    renderRequest(otherListing(), { status: 'ready', profile: { ...SARA, displayName: null } })
+    renderRequest(otherListing(), { status: 'ready', profile: { ...SARA, displayName: null, campus: DHAMTOUR } })
 
     await user.click(await screen.findByRole('radio', { name: /Give away/ }))
     await user.type(screen.getByLabelText(/Note to Ali Raza/), 'I need this for my exam next week, thank you!')
     await user.click(screen.getByRole('button', { name: /Send request/ }))
 
     expect(vi.mocked(createExchange)).not.toHaveBeenCalled()
-    expect(screen.getByText('Add a display name first').closest('.alert-focus')).toHaveFocus()
+    expect(screen.getByText('Add a display name first').closest('.alert-focus')).toHaveFocus() // campus is set here
     expect(screen.getByRole('link', { name: 'Set up your profile' })).toHaveAttribute('href', '/profile')
   })
 

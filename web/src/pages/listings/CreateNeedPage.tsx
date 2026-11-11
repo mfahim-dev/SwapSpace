@@ -1,10 +1,11 @@
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { createNeed } from '../../api/needs'
 import { RequireSignedIn } from '../../auth/RequireSignedIn'
 import { ListingMetaGate } from '../../components/listings/ListingMetaGate'
 import { NeedForm } from '../../components/listings/NeedForm'
 import { EMPTY_NEED_FORM, type NeedFormValues } from '../../components/listings/needFormValues'
-import { Icon } from '../../components/ui/Icon'
+import { ProfileSetupCard } from '../../components/ui/ProfileSetupCard'
+import { missingForProfile } from '../../lib/profileComplete'
 import { useDocumentTitle } from '../../lib/useDocumentTitle'
 
 export function CreateNeedPage() {
@@ -24,23 +25,12 @@ export function CreateNeedPage() {
             <h1>Post a need</h1>
             <p className="muted">Ask for a book, someone's notes or help with a subject. Other students can find it.</p>
           </div>
-          {/* The API refuses needs without a display name (409), so say so up front. */}
-          {!profile.displayName ? (
-            <section className="card setup-card" aria-labelledby="need-name-heading">
-              <div className="setup-card__text">
-                <span className="feature__icon">
-                  <Icon name="user" size={22} />
-                </span>
-                <div>
-                  <h2 id="need-name-heading">Add a display name first</h2>
-                  <p>Needs show who's asking, so others know who they'd be helping.</p>
-                </div>
-              </div>
-              <Link to="/profile" className="button">
-                Set up profile
-                <Icon name="arrowRight" size={18} />
-              </Link>
-            </section>
+          {/* The API refuses needs until the profile has a name and a campus (409), so say so up front. */}
+          {missingForProfile(profile) ? (
+            <ProfileSetupCard
+              missing={missingForProfile(profile)!}
+              why="Needs show who's asking and on which campus, so others know who they'd be helping and where to meet."
+            />
           ) : (
             <ListingMetaGate>
               {(meta) => (
@@ -48,7 +38,7 @@ export function CreateNeedPage() {
                   mode="create"
                   meta={meta}
                   initialValues={EMPTY_NEED_FORM}
-                  ownerName={profile.displayName}
+                  ownerName={profile.displayName ?? ''}
                   submitLabel="Post need"
                   cancelTo="/me/needs"
                   onSubmit={post}

@@ -90,9 +90,13 @@ components:
           description: Private prefill. Handle with or without "@" (or a profile link); stored lowercase. null clears it.
           example: "@sara.k"
         campusId:
-          type: [string, "null"]
+          type: string
           format: uuid
-          description: The campus you're usually at (from GET /campuses; must be active, else 400 on `campusId`). null clears it. Gives "same campus" in suggestions.
+          description: |
+            The campus you're usually at (from GET /campuses; must be active, else 400 on `campusId`). Required for a
+            complete profile, so it can be changed but not cleared (null → 400). Posting a listing or need and requesting
+            an exchange answer 409 `PROFILE_INCOMPLETE` with `details.missing` (e.g. ["campusId"]) until both a display
+            name and a campus are set.
 
     Role:
       type: string

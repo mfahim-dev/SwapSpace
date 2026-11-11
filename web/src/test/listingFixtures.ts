@@ -20,9 +20,30 @@ const PARTS = [
 // Mirrors GET /api/v1/listing-options and /categories from the API (fictional data).
 export const OPTIONS: ListingOptions = {
   types: [
-    { value: 'physical_resource', label: 'Physical item', description: 'Books, calculators, lab kits', allowedExchangeModes: ['swap', 'lend', 'give_away'], requiresCondition: true, requiresRightsDeclaration: false },
-    { value: 'digital_resource', label: 'Digital notes', description: 'Your own original notes', allowedExchangeModes: ['swap', 'give_away'], requiresCondition: false, requiresRightsDeclaration: true },
-    { value: 'skill', label: 'Skill or help', description: 'Tutoring, programming help', allowedExchangeModes: ['skill_exchange', 'free_help'], requiresCondition: false, requiresRightsDeclaration: false },
+    {
+      value: 'physical_resource',
+      label: 'Physical item',
+      description: 'Books, calculators, lab kits',
+      allowedExchangeModes: ['swap', 'lend', 'give_away'],
+      requiresCondition: true,
+      requiresRightsDeclaration: false,
+    },
+    {
+      value: 'digital_resource',
+      label: 'Digital notes',
+      description: 'Your own original notes',
+      allowedExchangeModes: ['swap', 'give_away'],
+      requiresCondition: false,
+      requiresRightsDeclaration: true,
+    },
+    {
+      value: 'skill',
+      label: 'Skill or help',
+      description: 'Tutoring, programming help',
+      allowedExchangeModes: ['skill_exchange', 'free_help'],
+      requiresCondition: false,
+      requiresRightsDeclaration: false,
+    },
   ],
   exchangeModes: [
     { value: 'swap', label: 'Swap', description: 'Trade it for something of yours' },
@@ -50,14 +71,31 @@ export const OPTIONS: ListingOptions = {
 }
 
 export const CATEGORIES: Category[] = [
-  { id: '7d1c2a9e-0f3b-4c6d-8e2a-1b3c5d7e9f01', slug: 'programming', name: 'Programming & Software', description: null },
+  {
+    id: '7d1c2a9e-0f3b-4c6d-8e2a-1b3c5d7e9f01',
+    slug: 'programming',
+    name: 'Programming & Software',
+    description: null,
+  },
   { id: '7d1c2a9e-0f3b-4c6d-8e2a-1b3c5d7e9f02', slug: 'databases', name: 'Databases', description: null },
-  { id: '7d1c2a9e-0f3b-4c6d-8e2a-1b3c5d7e9f03', slug: 'general', name: 'General & Other', description: 'Calculators, stationery, lab coats, anything else' },
+  {
+    id: '7d1c2a9e-0f3b-4c6d-8e2a-1b3c5d7e9f03',
+    slug: 'general',
+    name: 'General & Other',
+    description: 'Calculators, stationery, lab coats, anything else',
+  },
 ]
 
 export const META: ListingMeta = { categories: CATEGORIES, options: OPTIONS }
 
-export const SARA_WITH_NAME = { ...SARA, displayName: 'Sara K.' }
+// A complete profile: display name + campus (both required to post or request).
+export const DHAMTOUR = {
+  id: '3e1f6a2b-7c4d-4e8f-9a0b-1c2d3e4f5a6b',
+  slug: 'dhamtour',
+  name: 'Dhamtour',
+  description: null,
+}
+export const SARA_WITH_NAME = { ...SARA, displayName: 'Sara K.', campus: DHAMTOUR }
 
 export function makeListing(overrides: Partial<Listing> = {}): Listing {
   return {

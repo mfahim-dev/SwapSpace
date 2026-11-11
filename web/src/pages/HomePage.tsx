@@ -15,6 +15,8 @@ import { LoadingScreen, Spinner } from '../components/ui/Feedback'
 import { Icon, type IconName } from '../components/ui/Icon'
 import { displayEmail, emailName } from '../lib/displayEmail'
 import { ErrorState } from '../components/ui/StateMessage'
+import { ProfileSetupCard } from '../components/ui/ProfileSetupCard'
+import { missingForProfile } from '../lib/profileComplete'
 import { initials } from '../lib/initials'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { useLoader } from '../lib/useLoader'
@@ -226,8 +228,9 @@ function Landing() {
         <HowItWorksSample />
       </section>
 
-      <section id="trust" className="trust-band" aria-labelledby="trust-heading">
-        <div className="container trust-band__inner">
+      {/* Contained like every other section (it used to run edge to edge, wider than the content). */}
+      <section id="trust" className="container trust-section" aria-labelledby="trust-heading">
+        <div className="trust-band trust-band__inner">
           <div className="trust-band__intro">
             <h2 id="trust-heading">Built for one campus, not a marketplace</h2>
             <p>
@@ -290,23 +293,12 @@ function Dashboard({ profile }: { profile: MyProfile }) {
         </div>
       </section>
 
-      {!profile.displayName && (
-        <section className="card setup-card" aria-labelledby="setup-heading">
-          <div className="setup-card__text">
-            <span className="feature__icon">
-              <Icon name="user" size={22} />
-            </span>
-            <div>
-              <h2 id="setup-heading">Finish setting up your profile</h2>
-              <p>
-                Add a display name so other students know who they're exchanging with. You need one to post or request.
-              </p>
-            </div>
-          </div>
-          <Link to="/profile" className="button">
-            Set up profile
-          </Link>
-        </section>
+      {missingForProfile(profile) && (
+        <ProfileSetupCard
+          title="Finish setting up your profile"
+          missing={missingForProfile(profile)!}
+          why={`Add ${missingForProfile(profile)} so other students know who they're exchanging with and where. You need ${missingForProfile(profile) === 'your campus' ? 'it' : 'them'} to post or request.`}
+        />
       )}
 
       <ExchangeMetaGate>

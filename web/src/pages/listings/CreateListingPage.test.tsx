@@ -47,8 +47,15 @@ describe('CreateListingPage', () => {
   it('asks for a display name first instead of showing a form the API would refuse', () => {
     renderPage(SARA)
 
-    expect(screen.getByRole('heading', { name: 'Add a display name first' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Add a display name and your campus first' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Set up profile/ })).toHaveAttribute('href', '/profile')
+    expect(screen.queryByRole('button', { name: 'Publish listing' })).not.toBeInTheDocument()
+  })
+
+  it('asks for just the campus when the name is already set (campus is required)', () => {
+    renderPage({ ...SARA, displayName: 'Sara K.', campus: null })
+
+    expect(screen.getByRole('heading', { name: 'Add your campus first' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Publish listing' })).not.toBeInTheDocument()
   })
 
@@ -64,10 +71,11 @@ describe('CreateListingPage', () => {
 
     const modes = screen.getByRole('group', { name: 'How would you like to exchange?' })
     // Only the modes the API allows for skills:
-    expect(within(modes).getAllByRole('checkbox').map((box) => (box as HTMLInputElement).value)).toEqual([
-      'skill_exchange',
-      'free_help',
-    ])
+    expect(
+      within(modes)
+        .getAllByRole('checkbox')
+        .map((box) => (box as HTMLInputElement).value),
+    ).toEqual(['skill_exchange', 'free_help'])
   })
 
   it('shows condition for physical items and the rights declaration for digital notes', async () => {
@@ -89,7 +97,9 @@ describe('CreateListingPage', () => {
 
     await user.click(await screen.findByRole('radio', { name: /Physical item/ }))
     await user.click(screen.getByRole('combobox', { name: 'Category' }))
-    expect(screen.getByRole('option', { name: /General & Other/ })).toHaveTextContent('Calculators, stationery, lab coats')
+    expect(screen.getByRole('option', { name: /General & Other/ })).toHaveTextContent(
+      'Calculators, stationery, lab coats',
+    )
 
     await user.click(screen.getByRole('option', { name: /General & Other/ }))
 

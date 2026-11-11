@@ -148,14 +148,14 @@ describe('ProfilePage', () => {
 })
 
 describe('ProfilePage: campus', () => {
-  it('lists the campuses from the API plus "Not saying", with the current one chosen', async () => {
+  it('lists the campuses from the API (no "Not saying": campus is required), with the current one chosen', async () => {
     renderProfile({ ...SARA, displayName: 'Sara K.', campus: DHAMTOUR })
 
-    const group = await screen.findByRole('group', { name: 'Campus (optional)' })
+    const group = await screen.findByRole('group', { name: 'Campus' })
     expect(screen.getByRole('radio', { name: 'Dhamtour' })).toBeChecked()
     expect(screen.getByRole('radio', { name: 'Main campus' })).not.toBeChecked()
-    expect(screen.getByRole('radio', { name: 'Not saying' })).not.toBeChecked()
-    expect(group).toHaveAccessibleDescription(/same campus/)
+    expect(screen.queryByRole('radio', { name: 'Not saying' })).not.toBeInTheDocument()
+    expect(group).toHaveAccessibleDescription(/Needed before you post or request/)
   })
 
   it('saves only the campus when only the campus changed', async () => {
@@ -171,23 +171,12 @@ describe('ProfilePage: campus', () => {
     expect(screen.getByRole('radio', { name: 'Main campus' })).toBeChecked()
   })
 
-  it('"Not saying" sends null', async () => {
-    const user = userEvent.setup()
-    updateMeMock.mockResolvedValue({ ...SARA, displayName: 'Sara K.', campus: null })
-    renderProfile({ ...SARA, displayName: 'Sara K.', campus: DHAMTOUR })
-
-    await user.click(await screen.findByRole('radio', { name: 'Not saying' }))
-    await user.click(saveButton())
-
-    expect(updateMeMock).toHaveBeenCalledWith({ campusId: null })
-  })
-
   it('still works when the campus list fails to load (the rest of the form stays usable)', async () => {
     vi.mocked(getCampuses).mockRejectedValue(new ApiError(0, 'NETWORK_ERROR', "Can't reach the SwapSpace server."))
     renderProfile({ ...SARA, displayName: 'Sara K.' })
 
     expect(await screen.findByText(/couldn't load the campus list/)).toBeInTheDocument()
-    expect(screen.queryByRole('group', { name: 'Campus (optional)' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Campus' })).not.toBeInTheDocument()
     expect(nameInput()).toBeEnabled()
   })
 })

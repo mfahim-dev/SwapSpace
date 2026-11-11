@@ -781,18 +781,21 @@ time, .tabular { font-variant-numeric: tabular-nums; }
 .trust-band {
   background: var(--color-band);
   color: var(--color-band-text);
-  border-block: 1px solid var(--color-band-edge);
+  border: 1px solid var(--color-band-edge);
+  border-radius: var(--radius-xl);
 }
-.trust-band__inner { display: grid; gap: var(--space-10); padding-block: var(--space-16); }
-@media (min-width: 64rem) {
-  .trust-band__inner { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+/* Same width and corners as the closing box; heading on top, the three promises in one row. */
+.trust-section { margin-block: var(--space-16); }
+.trust-band__inner { display: grid; gap: var(--space-10); padding: var(--space-12) var(--space-10); }
+@media (max-width: 40rem) {
+  .trust-band__inner { padding: var(--space-8) var(--space-6); }
 }
 .trust-band h2 { color: var(--color-band-text); font-size: clamp(1.75rem, 1.2rem + 1.8vw, 2.5rem); line-height: 1.15; }
 .trust-band p { color: var(--color-band-muted); margin: 0; }
-.trust-band__intro p { max-width: 30rem; }
+.trust-band__intro p { max-width: 40rem; }
 .trust-band__list { display: grid; gap: var(--space-6); margin: 0; padding: 0; list-style: none; }
-@media (min-width: 40rem) {
-  .trust-band__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 48rem) {
+  .trust-band__list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .trust-band__list svg { color: var(--color-band-icon); margin-bottom: var(--space-2); }
 .trust-band__list h3 { font-family: var(--font-sans); font-size: var(--text-base); font-weight: 700; color: var(--color-band-text); margin-bottom: var(--space-1); }

@@ -26,7 +26,14 @@ describe('HomePage', () => {
   it('greets users by display name and hides the setup prompt once done', () => {
     renderWithAuth(<HomePage />, {
       session: SIGNED_IN,
-      account: { status: 'ready', profile: { ...SARA, displayName: 'Sara K.' } },
+      account: {
+        status: 'ready',
+        profile: {
+          ...SARA,
+          displayName: 'Sara K.',
+          campus: { id: 'c', slug: 'dhamtour', name: 'Dhamtour', description: null },
+        },
+      },
     })
 
     expect(screen.getByRole('heading', { name: 'Welcome back, Sara K.' })).toBeInTheDocument()

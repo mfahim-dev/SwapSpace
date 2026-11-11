@@ -75,7 +75,7 @@ describe('CreateNeedPage', () => {
   it('asks for a display name first', () => {
     render(<CreateNeedPage />, '/needs/new', '/needs/new', SARA)
 
-    expect(screen.getByRole('heading', { name: 'Add a display name first' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Add a display name and your campus first' })).toBeInTheDocument()
   })
 
   it('shows exchange options only for the chosen kinds of offer (several allowed)', async () => {
