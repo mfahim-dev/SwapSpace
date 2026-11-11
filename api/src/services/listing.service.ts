@@ -12,6 +12,7 @@ import { toPage, type Page } from "../schemas/pagination.js";
 import { AppError } from "../utils/AppError.js";
 import { fieldError } from "../utils/validation.js";
 import { cancelPendingRequestsForListing, EXCHANGE_TRANSACTION_OPTIONS } from "./exchange.service.js";
+import { hiddenNoticeFor, type HiddenNotice } from "./hiddenNotice.js";
 import { listingRuleIssues } from "./listingRules.js";
 import { requireCompleteProfile, requireDatabase } from "./profile.service.js";
 import { browseOrder, isRecordNotFound, isStaff, searchWordConditions } from "./serviceHelpers.js";
@@ -45,6 +46,8 @@ export interface ListingView {
   // What the person asking may do with it, decided HERE so clients never re-implement
   // the rule (the website just shows or hides the Edit/Archive/Report buttons).
   viewerCan: { edit: boolean; archive: boolean; report: boolean };
+  // Only on GET /listings/:id, for the owner and staff: why a moderator hid it (null if not hidden).
+  moderation?: HiddenNotice | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -155,11 +158,16 @@ async function findOwnActiveListing(id: string, viewer: SignedInUser): Promise<L
 // GET /listings/:id
 // The listing page also says how many active listings the owner has ("2 active listings",
 // DESIGN.md BRW-02 owner card). Only on this endpoint, not on every card in a list.
+// Its owner (and staff) also see whether a moderator hid it, with the reason's label.
 export async function getListing(viewer: SignedInUser, id: string): Promise<ListingView> {
   const row = await findVisibleListing(id, viewer);
-  const activeListings = await requireDatabase().listing.count({ where: { ownerId: row.ownerId, status: "active" } });
+  const mayKnow = row.ownerId === viewer.userId || isStaff(viewer);
+  const [activeListings, moderation] = await Promise.all([
+    requireDatabase().listing.count({ where: { ownerId: row.ownerId, status: "active" } }),
+    mayKnow ? hiddenNoticeFor(row.hiddenByActionId) : Promise.resolve(null),
+  ]);
   const view = toListingView(row, viewer);
-  return { ...view, owner: { ...view.owner, activeListings } };
+  return { ...view, owner: { ...view.owner, activeListings }, moderation };
 }
 
 // PATCH /listings/:id

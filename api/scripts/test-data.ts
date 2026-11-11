@@ -137,7 +137,12 @@ async function remove() {
     select: { id: true },
   });
   const exchangeIds = exchanges.map((e) => e.id);
-  const [, , ex, , ls, ns] = await db.$transaction([
+  // Reports on the fictional posts go first (they point at them). Staff audit rows about them
+  // stay: moderation_actions is insert-only by design and has no foreign key to the posts.
+  const [, , , ex, , ls, ns] = await db.$transaction([
+    db.report.deleteMany({
+      where: { OR: [{ listingId: { in: [...LISTINGS] } }, { needId: { in: [...NEEDS] } }, { exchangeId: { in: exchangeIds } }] },
+    }),
     db.contactShare.deleteMany({ where: { exchangeId: { in: exchangeIds } } }),
     db.exchangeEvent.deleteMany({ where: { exchangeId: { in: exchangeIds } } }),
     db.exchangeRequest.deleteMany({ where: { id: { in: exchangeIds } } }),
