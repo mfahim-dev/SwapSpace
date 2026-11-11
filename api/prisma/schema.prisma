@@ -40,6 +40,10 @@ model Profile {
   campusId         String?            @map("campus_id") @db.Uuid
   campus           Campus?            @relation(fields: [campusId], references: [id], onDelete: Restrict)
   role             Role               @default(member)
+  // The one super admin (M6e): an admin who also manages the other admins and can't be
+  // demoted or suspended, only hand the role over. At most one (unique index), always an
+  // active admin (CHECK). Not a fourth role, so every "is an admin" check stays the same.
+  isSuperAdmin     Boolean            @default(false) @map("is_super_admin")
   accountStatus    AccountStatus      @default(active) @map("account_status")
   createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz

@@ -14,6 +14,18 @@ export const MODERATION_ACTION_LABELS = {
   restore_need: "Restored the need",
   suspend_account: "Suspended the account",
   view_exchange: "Opened the linked exchange",
+  // M6e: admins
+  reinstate_account: "Reinstated the account",
+  change_role: "Changed the role",
+  transfer_super_admin: "Handed over the super admin role",
+  category_add: "Added a category",
+  category_edit: "Edited a category",
+  category_hide: "Hid a category",
+  category_show: "Showed a category again",
+  spot_add: "Added a campus spot",
+  spot_edit: "Edited a campus spot",
+  spot_hide: "Hid a campus spot",
+  spot_show: "Showed a campus spot again",
 } as const;
 
 export type ModerationActionCode = keyof typeof MODERATION_ACTION_LABELS;
@@ -52,6 +64,34 @@ export const RESTORE_REASONS = {
   other: "Another reason",
 } as const;
 
+// Why an admin reinstated a suspended account (e.g. after an emailed appeal, §4a).
+export const REINSTATE_REASONS = {
+  suspended_by_mistake: "Suspended by mistake",
+  appeal_accepted: "Appeal accepted",
+  suspension_served: "Suspension served",
+  other: "Another reason",
+} as const;
+
+// Why an admin changed someone's role.
+export const ROLE_REASONS = {
+  appointed: "Appointed for the pilot",
+  stepped_down: "Stepped down",
+  access_removed: "Access removed",
+  other: "Another reason",
+} as const;
+
+export const ROLE_LABELS = { member: "Member", moderator: "Moderator", admin: "Admin" } as const;
+
+// The one admin above the others (not a role: an admin with the super admin flag).
+export const SUPER_ADMIN_LABEL = "Super admin";
+
+// Why the super admin handed the role to another admin.
+export const TRANSFER_REASONS = {
+  leaving: "Leaving the university",
+  planned_handover: "Planned handover",
+  other: "Another reason",
+} as const;
+
 export type DismissReason = keyof typeof DISMISS_REASONS;
 export type RestoreReason = keyof typeof RESTORE_REASONS;
 
@@ -63,6 +103,9 @@ export function reasonLabelFor(action: string, reason: string | null): string | 
   if (!reason) return null;
   if (action === "dismiss_reports") return DISMISS_REASONS[reason as DismissReason] ?? null;
   if (action === "restore_listing" || action === "restore_need") return RESTORE_REASONS[reason as RestoreReason] ?? null;
+  if (action === "reinstate_account") return REINSTATE_REASONS[reason as keyof typeof REINSTATE_REASONS] ?? null;
+  if (action === "change_role") return ROLE_REASONS[reason as keyof typeof ROLE_REASONS] ?? null;
+  if (action === "transfer_super_admin") return TRANSFER_REASONS[reason as keyof typeof TRANSFER_REASONS] ?? null;
   return REPORT_REASONS[reason as ReportReasonCode]?.label ?? null;
 }
 

@@ -6,12 +6,25 @@ import {
   postRestoreListing,
   postRestoreNeed,
 } from "../controllers/moderation.controller.js";
+import {
+  getAdminCategories,
+  getAdminSpots,
+  getAudit,
+  getUsers,
+  patchCategory,
+  patchSpot,
+  patchUser,
+  postCategory,
+  postSpot,
+  postTransferSuperAdmin,
+} from "../controllers/admin.controller.js";
 import { exchangeWriteLimiter } from "../middleware/rateLimit.js";
+import { requireRole } from "../middleware/requireRole.js";
 import { requireStaff } from "../middleware/requireStaff.js";
 
 // The staff area (M6, docs/moderation.md §6). One guard for every route: not signed in -> 401,
 // suspended -> 403 (requireAuth), member -> 404 as if it didn't exist (requireStaff).
-// Admin-only routes (M6e) add requireRole("admin") -> 403 for moderators. Suspending, which
+// Admin-only routes add requireRole("admin") -> 403 for moderators. Suspending, which
 // shares the resolve route, is checked by the service (moderationRules.RESOLVE_RULES).
 // Writes join the per-user write limiter.
 export function createAdminRouter(requireAuth: RequestHandler) {
@@ -22,5 +35,19 @@ export function createAdminRouter(requireAuth: RequestHandler) {
   router.post("/reports/:id/resolve", exchangeWriteLimiter, postResolveReport);
   router.post("/listings/:id/restore", exchangeWriteLimiter, postRestoreListing);
   router.post("/needs/:id/restore", exchangeWriteLimiter, postRestoreNeed);
+
+  // Admins only (M6e). Moderators know the area exists, so they get 403 here, not 404.
+  const adminOnly = requireRole("admin");
+  router.get("/users", adminOnly, getUsers);
+  router.patch("/users/:id", adminOnly, exchangeWriteLimiter, patchUser);
+  // Only the super admin succeeds (403 SUPER_ADMIN_ONLY for other admins, from the service).
+  router.post("/super-admin/transfer", adminOnly, exchangeWriteLimiter, postTransferSuperAdmin);
+  router.get("/categories", adminOnly, getAdminCategories);
+  router.post("/categories", adminOnly, exchangeWriteLimiter, postCategory);
+  router.patch("/categories/:id", adminOnly, exchangeWriteLimiter, patchCategory);
+  router.get("/campus-spots", adminOnly, getAdminSpots);
+  router.post("/campus-spots", adminOnly, exchangeWriteLimiter, postSpot);
+  router.patch("/campus-spots/:id", adminOnly, exchangeWriteLimiter, patchSpot);
+  router.get("/audit", adminOnly, getAudit);
   return router;
 }

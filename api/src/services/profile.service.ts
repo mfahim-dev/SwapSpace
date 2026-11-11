@@ -22,7 +22,8 @@ export interface MyProfile {
   role: Profile["role"];
   accountStatus: Profile["accountStatus"];
   // Which staff areas the website shows (account menu links). The routes check again.
-  viewerCan: { moderate: boolean; administer: boolean };
+  viewerCan: { moderate: boolean; administer: boolean; manageAdmins: boolean };
+  isSuperAdmin: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -47,7 +48,9 @@ function toMyProfile(profile: ProfileRow): MyProfile {
     viewerCan: {
       moderate: profile.role === "moderator" || profile.role === "admin", // /moderation
       administer: profile.role === "admin", // /admin/* (M6f)
+      manageAdmins: profile.isSuperAdmin, // make / change / suspend admins, hand over the role
     },
+    isSuperAdmin: profile.isSuperAdmin,
     createdAt: profile.createdAt.toISOString(),
     updatedAt: profile.updatedAt.toISOString(),
   };

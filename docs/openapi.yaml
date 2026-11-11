@@ -109,7 +109,7 @@ components:
     MyProfile:
       type: object
       description: The caller's own profile. Includes private fields (email), so only returned by /me.
-      required: [id, email, displayName, bio, savedContacts, campus, role, accountStatus, viewerCan, createdAt, updatedAt]
+      required: [id, email, displayName, bio, savedContacts, campus, role, accountStatus, viewerCan, isSuperAdmin, createdAt, updatedAt]
       properties:
         id: { type: string, format: uuid }
         email: { type: string, format: email }
@@ -135,6 +135,8 @@ components:
           properties:
             moderate: { type: boolean, description: "Moderators and admins: /moderation." }
             administer: { type: boolean, description: "Admins only: /admin screens (M6f)." }
+            manageAdmins: { type: boolean, description: "The super admin only: make / change / suspend admins, hand over the role." }
+        isSuperAdmin: { type: boolean, description: "The one admin above the others (can't be demoted or suspended)." }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
@@ -876,7 +878,7 @@ components:
       required: [id, action, actionLabel, reason, reasonLabel, note, details, actor, createdAt]
       properties:
         id: { type: string, format: uuid }
-        action: { type: string, enum: [dismiss_reports, hide_listing, hide_need, restore_listing, restore_need, suspend_account, view_exchange] }
+        action: { type: string, enum: [dismiss_reports, hide_listing, hide_need, restore_listing, restore_need, suspend_account, view_exchange, reinstate_account, change_role, transfer_super_admin, category_add, category_edit, category_hide, category_show, spot_add, spot_edit, spot_hide, spot_show] }
         actionLabel: { type: string }
         reason: { type: [string, "null"] }
         reasonLabel: { type: [string, "null"] }
@@ -903,6 +905,75 @@ components:
       properties:
         reason: { type: string, enum: [hidden_by_mistake, new_information, other] }
         note: { type: string, minLength: 10, maxLength: 500 }
+
+    AdminUser:
+      type: object
+      required: [id, email, displayName, role, isSuperAdmin, accountStatus, campus, createdAt, viewerCan]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, description: "Admins only: students write to the support address from it." }
+        displayName: { type: [string, "null"] }
+        role: { $ref: "#/components/schemas/Role" }
+        isSuperAdmin: { type: boolean }
+        accountStatus: { $ref: "#/components/schemas/AccountStatus" }
+        campus: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+        viewerCan:
+          type: object
+          description: "All false on your own row and on the super admin's. Only the super admin gets true on other admins, makeAdmin and makeSuperAdmin."
+          properties:
+            changeRole: { type: boolean }
+            makeAdmin: { type: boolean }
+            suspend: { type: boolean }
+            reinstate: { type: boolean }
+            makeSuperAdmin: { type: boolean }
+
+    UpdateUser:
+      type: object
+      additionalProperties: false
+      description: "Exactly one of role / accountStatus. Reason list: role -> moderation.roleReasons; suspended -> a report reason (the rule broken); active -> moderation.reinstateReasons."
+      required: [reason, note]
+      properties:
+        role: { $ref: "#/components/schemas/Role" }
+        accountStatus: { $ref: "#/components/schemas/AccountStatus" }
+        reason: { type: string }
+        note: { type: string, minLength: 10, maxLength: 500 }
+
+    AdminCategory:
+      type: object
+      required: [id, slug, name, description, isActive, sortOrder, listingCount, needCount]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string, description: Never changes once created. }
+        name: { type: string }
+        description: { type: [string, "null"] }
+        isActive: { type: boolean }
+        sortOrder: { type: integer }
+        listingCount: { type: integer }
+        needCount: { type: integer }
+
+    AdminSpot:
+      type: object
+      required: [id, name, description, isActive, sortOrder, meetingCount]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: [string, "null"] }
+        isActive: { type: boolean }
+        sortOrder: { type: integer }
+        meetingCount: { type: integer }
+
+    AuditItem:
+      allOf:
+        - { $ref: "#/components/schemas/ModerationHistoryItem" }
+        - type: object
+          properties:
+            target:
+              type: object
+              properties:
+                type: { type: string, enum: [listing, need, user, exchange, category, campus_spot] }
+                id: { type: string, format: uuid }
+                label: { type: [string, "null"], description: "Title / name; null if it can't be found." }
 
     ReportOptions:
       type: object
@@ -937,6 +1008,11 @@ components:
             actionLabels: { type: object, additionalProperties: { type: string } }
             dismissReasons: { type: array, items: { $ref: "#/components/schemas/ReportReason" } }
             restoreReasons: { type: array, items: { $ref: "#/components/schemas/ReportReason" } }
+            reinstateReasons: { type: array, items: { $ref: "#/components/schemas/ReportReason" } }
+            roleReasons: { type: array, items: { $ref: "#/components/schemas/ReportReason" } }
+            roles: { type: array, items: { type: object, properties: { value: { type: string }, label: { type: string } } } }
+            superAdminLabel: { type: string, example: Super admin }
+            transferReasons: { type: array, items: { $ref: "#/components/schemas/ReportReason" } }
             limits: { type: object, properties: { noteMin: { type: integer }, noteMax: { type: integer } } }
 
     ReportReason:
@@ -1833,3 +1909,224 @@ paths:
         "403": { description: "`OWN_CASE`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "404": { description: "Not staff, or no such need.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "409": { description: "`NOT_HIDDEN`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  # --- Admin only (M6e): members 404, moderators 403. Every change writes an audit row. ---
+
+  /api/v1/admin/users:
+    get:
+      summary: Search accounts by email (incl. registration number) or name
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: role, in: query, schema: { $ref: "#/components/schemas/Role" } }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/AccountStatus" } }
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: A page of accounts, staff first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, limit, total, totalPages]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AdminUser" } }
+                  page: { type: integer }
+                  limit: { type: integer }
+                  total: { type: integer }
+                  totalPages: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "Moderators (`FORBIDDEN`: admins only) and suspended accounts.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "Not staff.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/admin/users/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      summary: Change one account's role or status
+      description: |
+        One change per request, audited (`change_role`, `suspend_account`, `reinstate_account`).
+        Suspending cancels the person's pending requests (sent and received). Admins manage
+        members and moderators; only the super admin makes, changes or suspends admins.
+        Shares `changeAccountById` with the `account:set` command.
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/UpdateUser" } } } }
+      responses:
+        "200": { description: "The account.", content: { application/json: { schema: { $ref: "#/components/schemas/AdminUser" } } } }
+        "400": { description: "Both or neither change; a reason from the wrong list.", content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "`FORBIDDEN` (moderators), `OWN_ACCOUNT` (your own role or status), `SUPER_ADMIN_ONLY` (making, changing or suspending an admin).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "Not staff, or no such account.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`SUPER_ADMIN_PROTECTED`: the super admin can't be demoted or suspended (hand the role over first).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/admin/super-admin/transfer:
+    post:
+      summary: Hand the super admin role to another active admin
+      description: |
+        Only the super admin. They stay an admin. Both accounts are locked during the change;
+        audited as `transfer_super_admin`. Recovery without the app: `npm run account:set -- --super-admin`.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [userId, reason, note]
+              properties:
+                userId: { type: string, format: uuid }
+                reason: { type: string, enum: [leaving, planned_handover, other] }
+                note: { type: string, minLength: 10, maxLength: 500 }
+      responses:
+        "200": { description: "The new super admin's account.", content: { application/json: { schema: { $ref: "#/components/schemas/AdminUser" } } } }
+        "400": { description: "Invalid fields, or yourself.", content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "`FORBIDDEN` (moderators), `SUPER_ADMIN_ONLY` (other admins).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "Not staff, or no such account.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`NOT_AN_ADMIN`: only an active admin can become the super admin.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/admin/categories:
+    get:
+      summary: All categories, hidden ones too, with how many posts use each
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: "The categories.", content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/AdminCategory" } } } } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "Moderators (`FORBIDDEN`: admins only) and suspended accounts.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    post:
+      summary: Add a category (audited as category_add)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [slug, name]
+              properties:
+                slug: { type: string, pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$", minLength: 2, maxLength: 40 }
+                name: { type: string, minLength: 2, maxLength: 60 }
+                description: { type: string, maxLength: 200 }
+                sortOrder: { type: integer, minimum: 0, maximum: 999 }
+                note: { type: string, maxLength: 500, description: "Optional." }
+      responses:
+        "201": { description: "Added.", content: { application/json: { schema: { $ref: "#/components/schemas/AdminCategory" } } } }
+        "400": { description: "Invalid fields.", content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "Moderators (`FORBIDDEN`: admins only) and suspended accounts.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`CATEGORY_EXISTS` (same slug, or same name ignoring case).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/admin/categories/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      summary: Edit, hide or show a category (never deleted; the slug can't change)
+      description: "Audited as category_edit (with before/after values) and/or category_hide / category_show."
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: { type: string }
+                description: { type: [string, "null"] }
+                sortOrder: { type: integer }
+                isActive: { type: boolean }
+                note: { type: string }
+      responses:
+        "200": { description: "The category.", content: { application/json: { schema: { $ref: "#/components/schemas/AdminCategory" } } } }
+        "400": { description: "Invalid fields, or nothing to change.", content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "Moderators (`FORBIDDEN`: admins only) and suspended accounts.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "No such category.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`CATEGORY_EXISTS`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/admin/campus-spots:
+    get:
+      summary: All campus spots, hidden ones too, with how many meetings used each
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: "The spots.", content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/AdminSpot" } } } } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "Moderators (`FORBIDDEN`: admins only) and suspended accounts.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    post:
+      summary: Add a real campus spot (audited as spot_add)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string, minLength: 3, maxLength: 60 }
+                description: { type: string, maxLength: 200 }
+                sortOrder: { type: integer, minimum: 0, maximum: 999 }
+                note: { type: string, maxLength: 500 }
+      responses:
+        "201": { description: "Added.", content: { application/json: { schema: { $ref: "#/components/schemas/AdminSpot" } } } }
+        "400": { description: "Invalid fields.", content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "Moderators (`FORBIDDEN`: admins only) and suspended accounts.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`SPOT_EXISTS` (same name, ignoring case).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/admin/campus-spots/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      summary: Edit, hide or show a campus spot (never deleted; exchanges point to it)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: { type: string }
+                description: { type: [string, "null"] }
+                sortOrder: { type: integer }
+                isActive: { type: boolean }
+                note: { type: string }
+      responses:
+        "200": { description: "The spot.", content: { application/json: { schema: { $ref: "#/components/schemas/AdminSpot" } } } }
+        "400": { description: "Invalid fields, or nothing to change.", content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "Moderators (`FORBIDDEN`: admins only) and suspended accounts.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "No such spot.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`SPOT_EXISTS`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/admin/audit:
+    get:
+      summary: The whole staff audit log, newest first
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: action, in: query, schema: { type: string }, description: "One action code, e.g. hide_listing." }
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: A page of audit entries.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, limit, total, totalPages]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AuditItem" } }
+                  page: { type: integer }
+                  limit: { type: integer }
+                  total: { type: integer }
+                  totalPages: { type: integer }
+        "400": { description: "Unknown action code.", content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "Moderators (`FORBIDDEN`: admins only) and suspended accounts.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
