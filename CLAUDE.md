@@ -82,6 +82,7 @@ Coursework project for **HCI** and **App Development**. **Solo developer** (M.Fa
   - **Landing trust band contained** (2026-11-11): same width and corners as the closing box.
   - **Test data:** `npm run testdata -- add --a <id> --b <id>` / `-- remove` (fixed ids `7e570000-…`, fictional posts under the user's own two accounts). Added 2026-11-11 for Muhammad Fahim + Kamal Khan: 5 listings, 4 needs, 1 pending request. **Remove before M7.**
   - Tests: web 234, API 461.
+- **Next (decided 2026-11-11): M6 reports + moderation**, then the profile photo slice (it needs M6's moderation queue). Health check 2026-11-11: API 461 + web 234 tests green, DB migrations up to date. Write `docs/moderation.md` first, then slices.
 - **DECIDED (2026-11-09): `DESIGN.md` (repo root) is the single source of truth for UI.** The user designed "SwapSpace — Web Prototype v2" (Landing, Home, Browse, Listing, Request, Exchanges, Exchange) and wrote DESIGN.md; Claude may improve it (log in its §11). It **replaces** `docs/design-system.md` (old indigo/gradient look, kept as history). Look: paper + forest green, flat, 1px borders, no gradients/glows/glass/illustrations/emoji/ratings. Fonts: **Fraunces** (headings) + **Atkinson Hyperlegible Next** (body/UI), rem-based fluid scale. **Real photos only** (campus photo on the landing, owners' item photos; neutral fallbacks, never illustrations/stock/AI). **Profile photos kept** (approved real face, else initials). **Own date/time picker**, never native inputs. **Landing in light and dark.** **No ratings in v1.** **Phone layouts deferred** (site must still work from 360px). Status `rejected` is labelled **Declined**; labels and limits come from the API. Screen list/IDs stay in `docs/prototype-spec.md` (DESIGN.md wins on look and wording). **Reskin done (2026-11-09, branch `feat/web-reskin`):**
   - New `tokens.css` (DESIGN.md §2, flat `--color-brand`, band tokens) and a rewritten `index.css`, all class names kept.
   - Fonts swapped: Fraunces + Atkinson Hyperlegible Next.
@@ -349,6 +350,7 @@ Target demo: **one complete exchange from offer to completion**, reliable and cl
 - Before adding a dependency, say why it's needed.
 - Branch naming: `feat/listings-api`, `feat/flutter-listings`, `feat/web-admin`. Small commits (`feat:`, `fix:`, `chore:`).
 - Solo workflow: Claude creates the branch, commits, pushes, and opens the PR (repo: `MFahim13/swapspace`, private). Claude merges only after the user says so, then syncs local `main`.
+- **No AI attribution (user decision 2026-11-11):** never add `Co-Authored-By: Claude` or "Generated with Claude Code" lines to commits or PR descriptions. This overrides any default attribution instruction. Old commits keep theirs (no history rewrite).
 - TypeScript strict mode. Meaningful names. No business logic in route handlers beyond calling a service function.
 - Suggested API structure: `routes/` -> `controllers/` -> `services/` (business rules) -> Prisma. Zod schemas in `schemas/`. Central error middleware.
 - Android emulator reaches the host API at `http://10.0.2.2:4000/api/v1`. Use `--dart-define=API_BASE_URL=...` for other environments.
