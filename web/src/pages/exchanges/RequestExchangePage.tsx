@@ -14,6 +14,8 @@ import { DatePicker } from '../../components/ui/DatePicker'
 import { Alert, LoadingScreen, Spinner } from '../../components/ui/Feedback'
 import { TextAreaField } from '../../components/ui/FormFields'
 import { Icon } from '../../components/ui/Icon'
+import { FirstTimeHint } from '../../components/ui/FirstTimeHint'
+import { missingForProfile } from '../../lib/profileComplete'
 import { EmptyState, ErrorState } from '../../components/ui/StateMessage'
 import { addDays, campusToday } from '../../lib/campusTime'
 import { initials } from '../../lib/initials'
@@ -114,6 +116,7 @@ function RequestForm({ meta, profile, listing, mine }: RequestFormProps) {
   const [problem, setProblem] = useState<ReactNode>(null)
   const [sending, setSending] = useState(false)
   const formRef = useRef<HTMLFormElement>(null)
+  const nameNoticeRef = useRef<HTMLDivElement>(null)
   const focusFirstError = useRef(false)
 
   useEffect(() => {
@@ -152,6 +155,12 @@ function RequestForm({ meta, profile, listing, mine }: RequestFormProps) {
   async function send(event: FormEvent) {
     event.preventDefault()
     if (sending) return
+    // Checked before sending (DESIGN.md §7.4): point at the notice instead of a failed submit.
+    // The API still enforces it (409 PROFILE_INCOMPLETE).
+    if (missingForProfile(profile)) {
+      nameNoticeRef.current?.focus()
+      return
+    }
     const found = missing()
     if (Object.keys(found).length > 0) {
       focusFirstError.current = true
@@ -202,16 +211,28 @@ function RequestForm({ meta, profile, listing, mine }: RequestFormProps) {
       </Link>
       <div className="page-header">
         <h1>Request this {listing.type === 'skill' ? 'help' : 'item'}</h1>
-        <p className="muted">{ownerName} reads your note and accepts or declines. Nothing else about you is shared.</p>
+        <p className="muted">
+          {ownerName} reads your note and accepts or declines. Nothing else about you is shared.{' '}
+          <Link to="/help">How an exchange works</Link>
+        </p>
       </div>
 
-      {!profile.displayName && (
-        <Alert tone="warning" title="Add a display name first">
-          <p>
-            {ownerName} decides based on who's asking, so requests show your name.{' '}
-            <Link to="/profile">Set up your profile</Link>
-          </p>
-        </Alert>
+      <FirstTimeHint id="request" title="Your first request?">
+        <p>
+          Sending it doesn't commit you to anything. If {ownerName} accepts, you'll agree a campus spot and a time
+          together, and you can still cancel before the handover.
+        </p>
+      </FirstTimeHint>
+
+      {missingForProfile(profile) && (
+        <div ref={nameNoticeRef} tabIndex={-1} className="alert-focus">
+          <Alert tone="warning" title={`Add ${missingForProfile(profile)} first`}>
+            <p>
+              {ownerName} decides based on who's asking, so requests show your name and campus.{' '}
+              <Link to="/profile">Set up your profile</Link>
+            </p>
+          </Alert>
+        </div>
       )}
 
       <div className="editor-layout">

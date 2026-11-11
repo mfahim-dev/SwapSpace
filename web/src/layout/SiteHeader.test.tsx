@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { renderWithAuth, SARA, SIGNED_IN } from '../test/renderWithAuth'
 import { SiteHeader } from './SiteHeader'
@@ -29,6 +30,21 @@ describe('SiteHeader', () => {
     })
 
     expect(screen.getByRole('link', { name })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('has an off switch for the "/" search shortcut in the account menu (WCAG 2.1.4)', async () => {
+    const user = userEvent.setup()
+    localStorage.clear()
+    renderWithAuth(<SiteHeader />, { session: SIGNED_IN, account: { status: 'ready', profile: SARA } })
+
+    await user.click(screen.getByRole('button', { name: 'Your account' }))
+    const toggle = screen.getByRole('menuitemcheckbox', { name: 'Search with / shortcut' })
+    expect(toggle).toHaveAttribute('aria-checked', 'true') // on by default
+
+    await user.click(toggle)
+
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
+    expect(localStorage.getItem('swapspace-search-shortcut')).toBe('off')
   })
 
   it('shows only log in / sign up to signed-out visitors', () => {

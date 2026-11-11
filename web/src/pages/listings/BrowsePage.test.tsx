@@ -51,7 +51,15 @@ describe('BrowsePage', () => {
     expect(await screen.findByRole('link', { name: 'Casio calculator' })).toHaveAttribute('href', '/listings/b1')
     expect(screen.getByText('Bilal A.')).toBeInTheDocument()
     expect(screen.getByText('1 listing')).toBeInTheDocument()
-    expect(lastFilters()).toEqual({ q: undefined, category: undefined, type: [], mode: [], availability: [], sort: 'newest', page: 1 })
+    expect(lastFilters()).toEqual({
+      q: undefined,
+      category: undefined,
+      type: [],
+      mode: [],
+      availability: [],
+      sort: 'newest',
+      page: 1,
+    })
   })
 
   it('loads the filters from the URL (so links and refresh work)', async () => {
@@ -93,10 +101,11 @@ describe('BrowsePage', () => {
 
     await user.click(screen.getByRole('checkbox', { name: /Skill or help/ }))
 
-    expect(within(screen.getByRole('group', { name: 'Exchange' })).getAllByRole('checkbox').map((c) => (c as HTMLInputElement).value)).toEqual([
-      'skill_exchange',
-      'free_help',
-    ])
+    expect(
+      within(screen.getByRole('group', { name: 'Exchange' }))
+        .getAllByRole('checkbox')
+        .map((c) => (c as HTMLInputElement).value),
+    ).toEqual(['skill_exchange', 'free_help'])
     expect(location()).toBe('/listings?type=skill') // "lend" was dropped
   })
 
@@ -110,21 +119,24 @@ describe('BrowsePage', () => {
     expect(location()).toBe('/listings?category=general')
   })
 
-  it('filters by availability with the weekly grid', async () => {
+  it('filters by availability with the time chips', async () => {
     const user = userEvent.setup()
     renderBrowse()
 
     await user.click(await screen.findByText('Free at certain times'))
-    await user.click(screen.getByRole('checkbox', { name: 'Tuesday morning' }))
+    await user.click(screen.getByRole('checkbox', { name: /Weekends, morning/ }))
 
-    expect(location()).toBe('/listings?availability=tue_morning')
+    expect(location()).toBe('/listings?availability=sat_morning%2Csun_morning')
   })
 
   it('keeps every filter in the page links', async () => {
     getListingsMock.mockResolvedValue(page([BILAL_LISTING], { total: 45, totalPages: 3 }))
     renderBrowse('/listings?q=calc&mode=lend')
 
-    expect(await screen.findByRole('link', { name: /Next/ })).toHaveAttribute('href', '/listings?q=calc&mode=lend&page=2')
+    expect(await screen.findByRole('link', { name: /Next/ })).toHaveAttribute(
+      'href',
+      '/listings?q=calc&mode=lend&page=2',
+    )
   })
 
   it('clears search and filters in one go', async () => {
@@ -154,11 +166,15 @@ describe('BrowsePage', () => {
 
   it('explains an old link with an invalid filter instead of offering a useless retry', async () => {
     getListingsMock.mockRejectedValue(
-      new ApiError(400, 'VALIDATION_ERROR', 'Some fields are invalid', { issues: [{ field: 'category', message: 'Unknown category' }] }),
+      new ApiError(400, 'VALIDATION_ERROR', 'Some fields are invalid', {
+        issues: [{ field: 'category', message: 'Unknown category' }],
+      }),
     )
     renderBrowse('/listings?category=astrology')
 
-    expect(await screen.findByRole('heading', { name: "Some filters in this link aren't valid any more" })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: "Some filters in this link aren't valid any more" }),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Try again/ })).not.toBeInTheDocument()
   })
 

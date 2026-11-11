@@ -12,6 +12,13 @@ export function typeIcon(type: string): IconName {
   return TYPE_ICONS[type] ?? 'tag'
 }
 
+// The card media panel's fallback surface (DESIGN.md §6): skills never have a photo and use
+// the primary-soft surface; items use the muted surface until the owner adds a photo. Two
+// existing surfaces, not a colour per type (the type pill names the type).
+export function mediaSurface(type: string): 'soft' | 'muted' {
+  return type === 'skill' ? 'soft' : 'muted'
+}
+
 // Status names shown the same way on every screen (HCI: consistency).
 const STATUS_BADGES: Record<string, { label: string; tone: string }> = {
   active: { label: 'Active', tone: 'success' },

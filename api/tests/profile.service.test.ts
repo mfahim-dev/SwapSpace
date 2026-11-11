@@ -4,6 +4,7 @@ import { setAccountByEmail } from "../src/services/account.service.js";
 import {
   getAccountForAuth,
   getOrCreateMyProfile,
+  requireCompleteProfile,
   updateMyProfile,
 } from "../src/services/profile.service.js";
 
@@ -133,16 +134,25 @@ describe("updateMyProfile: campus", () => {
     });
     expect(profileTable.update).not.toHaveBeenCalled();
   });
+});
 
-  it("null clears the campus without a lookup", async () => {
-    profileTable.upsert.mockResolvedValue(row);
-    profileTable.update.mockResolvedValue(row);
+describe("requireCompleteProfile (display name + campus)", () => {
+  it("passes when both are set, and names what's missing otherwise", async () => {
+    profileTable.findUnique.mockResolvedValueOnce({ displayName: "Sara K.", campusId: "c" });
+    await expect(requireCompleteProfile(auth.userId, "posting a need")).resolves.toBeUndefined();
 
-    const profile = await updateMyProfile(auth, { campusId: null });
+    profileTable.findUnique.mockResolvedValueOnce({ displayName: null, campusId: null });
+    await expect(requireCompleteProfile(auth.userId, "posting a need")).rejects.toMatchObject({
+      statusCode: 409,
+      code: "PROFILE_INCOMPLETE",
+      message: "Add a display name and your campus to your profile before posting a need",
+      details: { missing: ["displayName", "campusId"] },
+    });
 
-    expect(campusTable.findFirst).not.toHaveBeenCalled();
-    expect(profileTable.update.mock.calls[0]![0].data.campusId).toBeNull();
-    expect(profile.campus).toBeNull();
+    profileTable.findUnique.mockResolvedValueOnce(null); // no row yet = nothing set
+    await expect(requireCompleteProfile(auth.userId, "posting a need")).rejects.toMatchObject({
+      details: { missing: ["displayName", "campusId"] },
+    });
   });
 });
 

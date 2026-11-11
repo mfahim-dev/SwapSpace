@@ -43,7 +43,7 @@ import {
   type WhatsappContact,
 } from "./contactRules.js";
 import { EXCHANGE_MODE_LABELS } from "./listingRules.js";
-import { requireDatabase } from "./profile.service.js";
+import { requireCompleteProfile, requireDatabase } from "./profile.service.js";
 import { isRecordNotFound, isUniqueViolation } from "./serviceHelpers.js";
 
 // Exchange requests (M4, spec: docs/exchange-flow.md). Only the two participants ever see
@@ -251,11 +251,8 @@ export async function createExchangeRequest(
 ): Promise<ExchangeRequestView> {
   const db = requireDatabase();
 
-  const me = await db.profile.findUnique({ where: { id: viewer.userId }, select: { displayName: true } });
-  // The owner decides based on who is asking, so a name is required (as for posting).
-  if (!me?.displayName) {
-    throw new AppError(409, "PROFILE_INCOMPLETE", "Add a display name to your profile before requesting an exchange");
-  }
+  // The owner decides based on who is asking: a name and a campus are required (as for posting).
+  await requireCompleteProfile(viewer.userId, "requesting an exchange");
 
   const listing = await db.listing.findUnique({
     where: { id: input.listingId },

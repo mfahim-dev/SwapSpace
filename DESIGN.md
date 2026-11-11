@@ -1,6 +1,7 @@
 # SwapSpace — DESIGN.md
 Single source of truth for UI. Read before touching any `web/` screen. If a rule here conflicts with a guess, the rule wins. If something is missing, extend the nearest pattern and add it here.
 Reference: the Design canvas "SwapSpace — Web Prototype v2" (Landing, Home, Browse, Listing, Request, Exchanges, Exchange). The prototype shows the look; this file states the rules. Prototype data and illustrations are **placeholders**; never ship them.
+Second reference (2026-11-10): the canvas "SwapSpace — Browse page mockup" (light and dark). It shows the listing-card media panel, the larger page title and the search hint. Only the changes logged under 2026-11-10 in §11 are adopted; its header and its colours are approximations, so §2 and §5 win.
 
 Scope: web only (`web/`). No `mobile/`. Past Papers is v2: do not design it. Milestones follow CLAUDE.md (M4 exchange workflow is the current priority). The full screen list (IDs, states, flows) is in `docs/prototype-spec.md`; this file wins wherever the two differ on look and wording.
 
@@ -41,11 +42,11 @@ Use the token file (`web/src/styles/tokens.css`). Never hardcode hex in componen
 
 Rules: text must meet WCAG AA (4.5:1; 3:1 for large text and UI borders) in **both** themes. Re-measure any new pair. Dark theme is a first-class theme on **every** screen, including the landing page (`[data-theme="dark"]`).
 **Measured 2026-11-09 (all pass):** text on bg 14.5 / 15.7; muted on bg 6.0 / 7.7 (on surface); white on brand 11.9 / 6.3; border-strong on surface 3.8 / 3.9; need, info and warning pairs 5.2–9.7; band text 11.9 / 13.0; band body 7.9 / 8.7; gold band icons 6.3 / 8.1; white on brand hover 15.2 / 5.1.
-**Need accent** (amber; offers use the brand green, see §11) is only for: the "Need" label on need cards, and the Your need ⇄ Offer pair in suggestions/exchange context. Never use them for status, buttons or decoration. Listing **types** are neutral (muted pill), not coloured.
+**Need accent** (amber; offers use the brand green, see §11) is only for: the "Need" label on need cards, and the Your need ⇄ Offer pair in suggestions/exchange context. Never use them for status, buttons or decoration. Listing **types** are neutral (muted pill), not coloured. The card media fallback (§6) follows this: two existing soft surfaces and the type icon, not a colour per type.
 
 ## 3. Typography
 Two families, self-hosted with `@fontsource` (no requests to Google at runtime):
-- **Headings: Fraunces** (variable, `@fontsource-variable/fraunces`), weight 600, `font-optical-sizing: auto`, letter-spacing -0.015em at 28px and above (0 below), `text-wrap: balance`. A warm, bookish serif that fits "paper and forest green" and reads well at large sizes. Headings only, never body text, never italic.
+- **Headings: Fraunces** (variable, `@fontsource-variable/fraunces`), weight 600, `font-optical-sizing: auto`, letter-spacing by level: -0.03em on h1 (landing hero and page titles), -0.015em on h2, -0.01em on card titles, `text-wrap: balance`. A warm, bookish serif that fits "paper and forest green" and reads well at large sizes. Headings only, never body text, never italic.
 - **Body and UI: Atkinson Hyperlegible Next** (variable, `@fontsource-variable/atkinson-hyperlegible-next`), weights 400 / 500 / 600 / 700. It was designed by the Braille Institute for readers with low vision: letters that are easy to confuse (I l 1, O 0, rn m) look clearly different. That matters on this site because names, registration numbers (FA23-BCS-084), dates and times are read and typed constantly. It also avoids the "every AI site uses Inter" look. It's a good accessibility story for the HCI report.
 - Numbers in times, dates, counts and tables: `font-variant-numeric: tabular-nums` so columns line up.
 - No other families. Fallbacks: `Georgia, serif` (headings) and `system-ui, sans-serif` (body).
@@ -55,7 +56,7 @@ Two families, self-hosted with `@fontsource` (no requests to Google at runtime):
 | Use | Size | Line height | Font |
 |---|---|---|---|
 | Landing hero (h1) | `clamp(2.5rem, 1.6rem + 3.6vw, 4rem)` = 40–64 | 1.05 | Fraunces 600 |
-| Page title (h1) | `clamp(2rem, 1.6rem + 1.6vw, 2.75rem)` = 32–44 | 1.1 | Fraunces 600 |
+| Page title (h1) | `clamp(2.25rem, 1.6rem + 2.2vw, 3.25rem)` = 36–52 | 1.05 | Fraunces 600 |
 | Section (h2) | `clamp(1.375rem, 1.2rem + 0.6vw, 1.75rem)` = 22–28 | 1.2 | Fraunces 600 |
 | Card title (h3) | 1.1875rem = 19 (large cards 1.3125rem = 21) | 1.25 | Fraunces 600 |
 | Reading text (descriptions, notes) | 1.0625rem = 17 | 1.65 | Atkinson 400 |
@@ -77,7 +78,7 @@ Two families, self-hosted with `@fontsource` (no requests to Google at runtime):
 - Shadows: none, except the two overlay chips on the landing hero photo (`0 2px 10px rgba(29,36,32,.08)`) and the open date picker / menu popover (same value).
 - Max widths: Browse/Listing/Exchange 1180–1280 · Home 1100 · Exchanges 1000 · Request 760 · Landing 1200.
 - Layout is fluid: `flex-wrap` / `grid auto-fit minmax(...)`, content column `flex: 999 1 560px; min-width: 0`, side column `flex: 1 1 300–320px; max-width: 380–400px`. Wide tables scroll in an `overflow-x:auto` box.
-- **Phone layouts are deferred** (not designed yet; a phone app may come later). Until then the site must still **work** from 360px up: one column, nothing cut off, no horizontal page scroll, header links wrap into a simple menu below 768px. Don't spend effort polishing phone-specific layouts.
+- **Phone layouts: the exchange path is designed, the rest is deferred** (changed 2026-11-10, §11). Browse, Listing, Request, Exchanges and Exchange are laid out and checked at 390px, because students and usability-test participants will mostly open the site on a phone. Do this before the M7 tests. On those screens: one column, the filters rail collapses into a "Filters" disclosure above the results, the main action (Request exchange, the What's next buttons) comes before long secondary content, and targets stay ≥ 44px. Every other screen must still **work** from 360px up (one column, nothing cut off, no horizontal page scroll, header links wrap into a simple menu below 768px) without phone-specific polish. A separate phone app may still come later.
 
 ## 5. Components
 **Buttons** (min height): default 48, small 44, large 56 (hero/primary page action). Atkinson 600, 16–17px, **never wrap**: `white-space: nowrap` with enough min-width (the prototype's "Send request" and "Browse resources" wrapped).
@@ -101,7 +102,7 @@ Two families, self-hosted with `@fontsource` (no requests to Google at runtime):
 | rejected | Declined | danger bg/text | x |
 | cancelled | Cancelled | muted bg/text | slashed circle |
 
-**Cards:** surface, 1px border, 14 radius; hover on clickable = border becomes primary (+2px lift on listing cards, .15s). Text inside cards is clamped with an ellipsis (title 3 lines, description 2–3 lines), never cut mid-word. **Rows:** same card, icon tile 44–48 radius 12, text block, trailing action.
+**Cards:** surface, 1px border, 14 radius; hover on clickable = border becomes primary (+2px lift on listing cards, .15s). Text inside cards is clamped with an ellipsis (title 3 lines, description 2–3 lines), never cut mid-word. Listing cards start with the media panel (§6). A clickable card's title is the link and the whole card takes the hover and focus style, so it reads as clickable without hovering (§7.14). **Rows:** same card, icon tile 44–48 radius 12, text block, trailing action.
 
 **Avatar:** circle, 1px border; sizes 32 / 44 / 52–72.
 - Shows the person's **approved profile photo** when the API sends one (`photoUrl`): a real photo with the face clearly visible, moderator-approved, and only for viewers the person allowed (rules in `docs/profile-photo.md`). `alt` = the person's name, or empty when the name is printed next to it.
@@ -111,6 +112,8 @@ Two families, self-hosted with `@fontsource` (no requests to Google at runtime):
 **Count badge:** 22px pill brand fill; its `aria-label` says what it counts ("2 need your action"). Next to a tab, say it in text too where space allows ("Received · 2 need you"), so it isn't read as the total.
 
 **Inputs:** 48–60 high, 12–14 radius, 1px strong border, 16px text (never <16 on inputs). Always a visible `<label>` (search may use a visually-hidden label). Help text under the label. Invalid = 2px danger border + `role="alert"` message with icon; the text says how to fix it ("Write at least 10 characters so Sara knows what you need."). Counter "n / 500" `aria-describedby`. Limits in help text (10 characters, 120 days, 08:00–20:45) come from the API's options, never hard-coded.
+
+**Search shortcut:** on Browse, pressing `/` moves focus to the search field. It is ignored while focus is in any text field and when a modifier key is held. The search box shows a quiet "Press /" hint (13px, muted, `<kbd>` with a strong border), hidden on touch-only devices (`@media (hover: none)`) and when the shortcut is off. Because it is a single-character shortcut, WCAG 2.1.4 requires an off switch: "Search with /" in the account menu (a switch; accessible name "Search with / shortcut"), on by default, saved in localStorage like the theme. No other single-key shortcuts.
 
 **Textarea/Input values:** bind with `value` + `onChange` (React controlled). Never put the value in children: it produced `[object Object]` in the prototype.
 
@@ -123,7 +126,7 @@ Two families, self-hosted with `@fontsource` (no requests to Google at runtime):
 
 **Confirmations:** inline panel inside the "What's next" card (muted bg, title, one-line consequence, confirm + "Go back"). Destructive confirms are danger-styled and state "cannot be undone". Cancel requires a reason chip; decline reason is optional (both are stored and shown in History). No modal pop-ups for these.
 
-**Toast/status line:** inline `role="status"`, success tint, 14px; undo where the action is reversible (dismiss suggestion).
+**Toast/status line:** inline `role="status"`, success tint, 14px; undo where the action is reversible (dismiss suggestion). After an exchange action it says what happened and repeats the API's `nextStep` label; it never invents its own wording.
 
 **Empty states:** dashed-border card, serif title (24), one calming sentence, one action. Never blank.
 
@@ -138,17 +141,21 @@ Two families, self-hosted with `@fontsource` (no requests to Google at runtime):
 | Place | Photo | Until a real photo exists |
 |---|---|---|
 | Landing hero | A real photo of the campus (e.g. a recognisable building or the library), taken by the team or used with the university's permission | Plain surface-muted panel with the tagline; no illustration |
-| Listing cards and listing page (physical items, digital notes) | The **owner's own photo** of the item, uploaded with the listing (same upload pipeline as profile photos) | Cards: an 84px surface-muted strip with the type icon + type pill (same height as the skill strip, so a grid without photos still looks calm). Listing page: no image block at all |
-| Skills and needs | **No photo by design**: skill = primary-soft strip (84px) with owner avatar + "Skill or help" pill; need = need-soft strip (56px) with "Need" | – |
+| Listing cards (physical items, digital notes) | The **owner's own photo** of the item, uploaded with the listing (same upload pipeline as profile photos), in the card's media panel | The media panel shows the **fallback**: `--color-surface-muted` with the type icon (box for physical items, file for digital notes), 44px, 1.5px stroke, `--color-primary`, `aria-hidden` |
+| Listing page | The same photo, large | No image block at all |
+| Skill cards | **No photo by design** | Always the fallback: `--color-primary-soft` with the lightbulb icon, same size and colour |
+| Needs | **No photo and no media panel**: the amber "Need" pill sits inline above the title | – |
 | Avatars | Approved profile photo (§5) | Initials |
 | Campus meeting places (later, optional) | A photo of the spot, so students recognise it ("Library entrance") | Name + description only |
+
+**Card media panel (2026-11-10):** every listing card starts with one panel, 132px high and full card width, so a grid with and without photos keeps one rhythm. It holds the photo (`object-fit: cover`) or the fallback above. The fallback is an icon from our own set on an existing soft surface: not an illustration, not a colour code (the type pill still names the type), and no new tokens. Icon contrast measured 2026-11-10: 10.1–10.5 light, 8.1–8.2 dark.
 
 **Rules for every photo**
 - **Rights:** taken by the uploader, or used with permission. No photos copied from the internet.
 - **People:** no identifiable people in campus or listing photos without their consent. The only faces are profile photos, which show their owner.
 - **Privacy:** the API re-saves every upload and strips EXIF/GPS metadata.
 - **Size and format:** served as WebP. Hero up to 1600px wide (~300 KB, with `srcset`). Cards 800px. Lazy-load everything except the hero.
-- **Fixed shapes** (no layout jump while loading): card image 16:10 with `object-fit: cover`; listing page image 3:2, max 400px tall, radius 20, 1px border; type pill overlays the top-left on a surface bg.
+- **Fixed shapes** (no layout jump while loading): card media panel 132px high with `object-fit: cover`; listing page image 3:2, max 400px tall, radius 20, 1px border; type pill overlays the top-left on a surface bg.
 - **Alt text:** meaningful ("Database Systems textbook, 7th edition"); empty alt for purely decorative photos.
 
 **Icons:** one outline set, 2px stroke, round caps/joins, 14–24px (Lucide style). `aria-hidden` when next to text. No filled/duotone icons.
@@ -157,18 +164,40 @@ Two families, self-hosted with `@fontsource` (no requests to Google at runtime):
 1. **Next action first.** Every exchange state shows one dominant "What's next" panel (role-aware). Home leads with "Needs your action" (amber frame + count). Suggestions are visually quieter and labelled "Optional".
 2. **Visibility of status:** status badge + stepper + History always agree.
 3. **Buttons come from `viewerCan`**, never from client-side guesses of role/status.
-4. **Prevent errors:** confirm every irreversible step, validate inline (note ≥ 10 chars, return date within the API's limits), explain conflicts ("This request just changed…") with a "show latest" action, never lose typed input.
-5. **Recognition over recall:** chips and pickers instead of free text where possible (return-date chips + our calendar; day/time/place chips for meetings).
+4. **Prevent errors:** confirm every irreversible step, validate inline (note ≥ 10 chars, return date within the API's limits), explain conflicts ("This request just changed…") with a "show latest" action, never lose typed input. Check what a form needs before showing it: if the profile has no display name, show a notice with a link to the profile above the form instead of failing on submit (the API still enforces it).
+5. **Recognition over recall:** chips and pickers instead of free text where possible (return-date chips + our calendar; day/time/place chips for meetings). Search and filters live in the URL; saved contact details prefill the share form. When built: recent searches and saved listings (item 12).
 6. **Privacy default:** contact details are hidden until both sides share; show lock text before acceptance. No chat/Message button in v1.
 7. **Honesty:** "Campus membership and verification are signals, not guarantees." Suggestions are candidates: "Nothing is ever sent for you." Always show **why** a suggestion appears (reason string + ✓ chips). No ratings or scores anywhere.
 8. **Accessibility (WCAG 2.2 AA):** targets ≥ 44px; 3px focus ring (`--color-focus`, 3px offset) on every interactive element; `:focus-visible`; logical heading order (one h1); landmarks (header/nav/main/aside), `aria-label` on repeated navs; `aria-live="polite"` on result counts; `role="alert"` on errors; colour never the only cue; tables have `th scope` and a caption; read-only availability grid ships a screen-reader sentence; respect `prefers-reduced-motion` (drop lifts/transitions); text resizes to 200% without loss.
-9. **Motion:** only hover/press border + 2px lift at .15s. No page-load animations, parallax or auto-playing anything.
+9. **Motion:** hover/press border + 2px lift at .15s, plus one status cue: when an exchange's status changes on screen, the newly reached stepper step fills over .2s and the status line appears (§5). Both are off under `prefers-reduced-motion`. No page-load animations, parallax or auto-playing anything.
 10. **Filters & sort combine:** search + type + mode + category + sort apply together; result count updates; "Clear all" always present; zero results shows the empty state.
 11. **Test controls are not product.** Role/status/simulation switches live in Tweaks/dev tooling only; never in student UI.
+12. **Efficiency for regular users:** the `/` search shortcut (§5) and full keyboard support everywhere. Patterns for features that are not built yet (schedule them in CLAUDE.md first):
+    - **Saved listings** (P1): a Save toggle on the listing page and cards: outline bookmark icon + text "Save" / "Saved", `aria-pressed`. Never a heart or star.
+    - **Recent searches:** the last 5 submitted searches, kept in this browser only (localStorage), listed under the search field when it has focus and is empty, with "Clear recent searches".
+    - **Post a similar listing:** on your own listing page, opens the form prefilled from that listing; nothing is posted until the student submits.
+13. **Help and documentation:** a plain help page, "How an exchange works" (HELP-01, §9), linked from the footer, the Request page and the What's next card. First-time hints: one dismissible inline note the first time a student opens the Request page and an Exchange page, remembered per browser. Never a tour, modal or coach marks. The Meeting card carries one quiet line of safe-handover guidance (meet at the listed campus spot, within campus hours).
+14. **Clickable looks clickable at rest,** without hovering: links in running text are underlined; a clickable card's title is the link; tags (13px, no strong border) are never clickable and chips (44px, strong border) always are, so the two never share a look.
+
+**HCI coverage map** (Nielsen's 10 heuristics, for the report; cite one only with a screenshot or a real test finding):
+
+| Heuristic | Where it shows |
+|---|---|
+| 1. Visibility of system status | Status badge, stepper and History (§5); Exchanges count in the header; `aria-live` result counts; status line after every action |
+| 2. Match with the real world | Vocabulary in §8; campus spots; registration numbers; "Wed 11 Nov" dates in campus time |
+| 3. User control and freedom | Withdraw, cancel, archive, close; "Back to results"; undo on reversible actions; Esc closes popovers |
+| 4. Consistency and standards | Tokens (§2); one badge style per status; labels and limits from the API |
+| 5. Error prevention | Confirm panels; inline validation; limits from the API; profile check before forms (item 4) |
+| 6. Recognition rather than recall | Chips and pickers; filters kept in the URL; saved contact prefill; recent searches and saved listings when built |
+| 7. Flexibility and efficiency of use | `/` search shortcut; full keyboard support; Post a similar listing when built |
+| 8. Aesthetic and minimalist design | §1; one primary button per view region; quiet optional suggestions |
+| 9. Help users recognise and recover from errors | Error text says how to fix it; `role="alert"`; "show latest" on conflicts; invalid filters offer "Clear all" |
+| 10. Help and documentation | HELP-01; first-time hints; safety notes on the listing page and Meeting card (item 13) |
 
 ## 8. Content & vocabulary
 - Tagline: "Share what you know. Exchange what you need."
 - Trust promises (landing): Campus members only · Private by default · No money, ever. Body copy says **"contact details"** (we share WhatsApp, Instagram or the university email), not "email and phone".
+- Footer line: "SwapSpace is a campus pilot. Being a campus member is a signal, not a safety guarantee, so meet at a listed campus spot." Help link label: **How an exchange works**.
 - Terms (use exactly): **Listing**, **Need**, **Exchange**, **Request exchange**, **Post** / "Post something", **Browse**, **My posts**, **Exchanges** (Received | Sent).
 - Types: Physical item · Digital notes · Skill or help. Modes: Swap · Lend · Give away · Skill exchange · Free help. Statuses as in §5. Category names exactly as the API sends them (e.g. "Networks & Computer Systems", not "Networks").
 - Never use: Message, chat, rating, stars, score, "criteria met", "verified student" as a guarantee, price/money words, "AI".
@@ -179,21 +208,22 @@ Two families, self-hosted with `@fontsource` (no requests to Google at runtime):
 ## 9. Screens and their roles
 | ID | Screen | Key rules |
 |---|---|---|
-| PUB-01 | Landing | Real campus photo hero with two actions: **Browse resources** (primary) + **Offer something** (outline); recent listings (real listing photos or the neutral fallback); how it works; trust band (`--color-band`); contained closing CTA; 3-column footer. **Light and dark.** |
+| PUB-01 | Landing | Real campus photo hero with two actions: **Browse resources** (primary) + **Offer something** (outline); recent listings (real listing photos or the neutral fallback); how it works (built from the real components: a NeedCard, a ListingCard, a StatusBadge and the Stepper, with sample data labelled as sample); trust band (`--color-band`); contained closing CTA; 3-column footer. **Light and dark.** |
 | HOME-01 | Home | Welcome + big search + Post something (large primary) + Resources/Skills tiles + activity summary; then amber "Needs your action"; then quiet "Suggested for you" (reason, ✓ chips, Request exchange / View / Not useful + undo). |
-| BRW-01 | Browse | Prominent search → Listings\|Needs → filters rail (Type, Exchange, Category, Clear all) + results (count, sort: Newest · Oldest · A to Z). Categories: the 6 most used as chips + "Show all categories (13)". Cards per §5–6. Pagination below the grid. |
+| BRW-01 | Browse | Prominent search (with the "Press /" hint, §5) → Listings\|Needs → filters rail (Type, Exchange, Category, Clear all) + results (count, sort: Newest · Oldest · A to Z). Categories: the 6 most used as chips + "Show all categories (13)". Cards per §5–6; listing cards start with the media panel. Pagination below the grid. Designed at 390px (§4). |
 | BRW-02 | Listing | Large photo (or fallback), title, highlighted exchange modes, about, read-only availability, quiet safety note; sticky owner card ("n active listings", **View profile** opens the person card) + 56px Request exchange; Report listing inline. No ratings/message. |
 | EXC-01 | Request | Mode radio-cards, return date (chips + our calendar, lend only), swap: pick one of your own items to offer, note with counter, privacy notice, Send; success page with link to the exchange. No meeting time in the proposal. |
 | EXC-02 | Exchanges | Received \| Sent tabs with "need you" counts, status filter chips, rows with badge + "your move" line. |
 | EXC-03–06 | Exchange detail | Header + status, stepper, What's next panel (role × status), request details, History, Meeting card (none → suggested → confirmed; place/day/time chips + our picker), Contact card (locked → none → one-sided → revealed). |
+| HELP-01 | How an exchange works (new 2026-11-10; add it to `docs/prototype-spec.md`) | One h1 and short sections: the four steps shown with the real Stepper and StatusBadge, what each side does at each step, when contact details are revealed, meeting safely at campus spots, how to cancel and how to report. Plain text, no illustrations, sample data labelled as sample. Open to signed-in and signed-out visitors. |
 
-Not yet designed: profile (incl. photo upload and crop), post-a-listing form (incl. item photo), suggestions page, safety/report, moderation/admin, onboarding, notifications, saved listings, phone layouts (deferred, §4). Design them from §1–§8; do not invent new colours or components.
+Not yet designed: profile (incl. photo upload and crop), post-a-listing form (incl. item photo), suggestions page, safety/report, moderation/admin, onboarding, notifications, saved listings, recent searches and Post a similar listing (patterns in §7.12), phone layouts for screens outside the exchange path (§4). Design them from §1–§8; do not invent new colours or components.
 
 ## 10. Implementation notes for Claude Code
 - React + Vite + TS in `web/`. Style through the token CSS variables; component styles read tokens only. Light/dark via `[data-theme]`.
 - Build the shared pieces once and reuse: `Button`, `Chip`, `SegmentedControl`, `Tag`, `StatusBadge`, `Avatar` (photo or initials), `Photo` (real image with fixed ratio + fallback), `Card`, `Row`, `Field` (label/help/error/counter), `EmptyState`, `Stepper`, `Timeline`, `ConfirmPanel`, `Toast`, `Header`, `DatePicker` / `TimeChips`.
 - Data/rules come from the API (CLAUDE.md): `viewerCan`, status labels and limits, reason strings for suggestions, exchange state machine, contact reveal after mutual share. The UI never computes permissions.
-- Before finishing any screen: keyboard-only pass, 360px (works, not polished) and 1366/1440px checks, both themes, contrast of any new colour pair, empty/error/loading states present, copy matches §8.
+- Before finishing any screen: keyboard-only pass, 360px (works, not polished; 390px designed for the exchange-path screens, §4) and 1366/1440px checks, both themes, contrast of any new colour pair, empty/error/loading states present, copy matches §8.
 - HCI report honesty: only report results from real tests; label mock data as mock.
 
 ## 11. Decisions and changes (log)
@@ -241,6 +271,10 @@ Not yet designed: profile (incl. photo upload and crop), post-a-listing form (in
   - Listing/need cards dropped the empty grey "media strip"; the type pill moved inline above the title. The strip only comes back as a real item photo later.
   - The listing page shows a quieter "Meeting safely" note (not a tinted block competing with the main action) and the real **Request this** action (was "coming soon").
   - Read-only availability is now a short per-day list ("Tuesday · Morning, Evening"), not a 21-cell grid of mostly-empty boxes.
+- **Prototype rendering fixes to carry over** (not design changes):
+  - White text on brand buttons.
+  - The overlaps on the Landing heading, the Request heading, the Exchange title and the History rows.
+  - The broken pagination stub on Browse.
 - **2026-11-10, suggestions (M5c, Claude):** SUG-01 built from §1–§8 with existing tokens and components only.
   - **One suggestion card** everywhere:
     - Kind badge: **Mutual match** (success badge, swap icon) or **Relevant suggestion** (neutral badge, lightbulb icon). Words, icon and colour all differ.
@@ -260,8 +294,33 @@ Not yet designed: profile (incl. photo upload and crop), post-a-listing form (in
   - **Profile:** "Campus (optional)" radio chips (campuses from the API, plus "Not saying"), with an honest hint about what other students can see.
   - The listing page's Back link now also returns to suggestions or Home (`lib/backLink.ts`; only known in-app paths).
   - Visual check: light and dark at 1366, light at 768, dark at 360 (iframe).
-
-- **Prototype rendering fixes to carry over** (not design changes):
-  - White text on brand buttons.
-  - The overlaps on the Landing heading, the Request heading, the Exchange title and the History rows.
-  - The broken pagination stub on Browse.
+- **2026-11-10, design review with the user (Claude); reference canvas "SwapSpace — Browse page mockup". The user chose to adopt all of these:**
+  - **Listing cards get a media panel again** (132px: the owner's photo, or a soft surface with the type icon). This reverses the 2026-11-09 change that dropped the strip: text-only grids looked plain. Needs keep no panel. Card images are no longer 16:10 (§6).
+  - **Page titles are larger with tighter tracking** (36–52px, -0.03em); h2 and card titles get their own tracking (§3).
+  - **`/` focuses search on Browse**, with a visible hint and an off switch in the account menu (needed for WCAG 2.1.4) (§5).
+  - **Help:** new page HELP-01 "How an exchange works", first-time hints, one safe-handover line on the Meeting card, and a footer safety line (§7.13, §8, §9).
+  - **Profile check before forms** instead of a failed submit (§7.4).
+  - **One status-change motion cue** on the stepper, off under reduced motion (§7.9).
+  - **Phone layouts:** the exchange path (Browse, Listing, Request, Exchanges, Exchange) is designed at 390px before the M7 tests. This replaces the blanket deferral of 2026-11-09 (§4).
+  - **Clickable looks clickable at rest** (§7.14) and an **HCI coverage map** for the report (§7).
+  - **Patterns only, not built:** saved listings, recent searches, Post a similar listing (§7.12). Schedule them in CLAUDE.md before building.
+  - **Already in place, so unchanged:** the Exchanges count in the header, undo on dismissing a suggestion.
+  - **Not taken from the mockup:** a tint colour per listing type (types stay neutral, §2: physical and digital share `--color-surface-muted`, skills use `--color-primary-soft`), its header layout, and its approximated border colours.
+  - **Built the same day (Claude, branch `feat/design-refresh`):** everything above except the "patterns only" items.
+    - The profile check already existed on Post a listing / Post a need. The Request page now also stops at the notice instead of submitting.
+    - The status line joins the API's event text and `nextStep.label` ("You accepted. Agree where and when to meet").
+    - The "Press /" hint is also hidden below 480px, so the placeholder stays readable.
+    - On the listing page, the HTML itself is ordered title → owner card → details (not a CSS reorder), so reading and Tab order match what you see on a phone.
+    - The landing's "How it works" shows a real NeedCard and ListingCard as a labelled sample. It isn't another stepper, because the hero example already shows one.
+  - **2026-11-11, from the user's review of the built site:**
+    - Availability in forms and the Browse filter is a few chips: Weekdays / Weekends × Morning / Afternoon / Evening, plus "Flexible". This replaced the 21-box grid. The read-only view is unchanged.
+    - The account menu switch reads "Search with /" and is a real switch, not On/Off text.
+    - **Campus is required**, like the display name. The profile has no "Not saying". Post a listing, Post a need, Request and Home show one shared "Add … first" card or notice naming what's missing (`ProfileSetupCard`).
+    - **Suggestion cards match listing cards**:
+      - They use the listing grid (same column width), the same 132px media panel and title style, and a whole-card link.
+      - Cards in a row share one height, with the actions at the bottom.
+      - At most 3 "why" chips plus "+N more".
+      - "Why this suggestion?" opens a dialog (SUG-02), so a card never changes size.
+      - The owner's exchange modes are no longer repeated (the listing page shows them).
+    - **The trust band is contained**: same width and 20px corners as the closing box, with the three promises in one row. It used to run edge to edge, wider than everything else on the page.
+  - **Known drift, not fixed here:** the PUB-01 and HOME-01 rows in §9 still describe the pre-redesign Landing hero actions and Home; the 2026-11-09 log entries above are the current truth.

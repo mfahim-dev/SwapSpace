@@ -38,7 +38,7 @@ DESIGN.md forbids "match %" scores in the UI. The website shows the **signals** 
 - `category` and `mode` are always present, because they are hard rules. They are still listed so the breakdown adds up and is honest.
 - A signal that gives 0 points is left out, so there's no chip.
 - `availability` is a fixed bonus: one shared slot is enough, and more slots don't add more. If either side left availability empty, there are no points; we never guess.
-- `campus` uses the optional campus on each profile (`GET /campuses`, `PATCH /me {campusId}`). If either side's campus is unknown, there are no points.
+- `campus` uses the campus on each profile (`GET /campuses`, `PATCH /me {campusId}`). It's required before posting or requesting (since 2026-11-11), but older or brand-new profiles can still lack one; if either side's campus is unknown, there are no points.
 - `type` can be 0 for a real candidate. Example: a need for a physical book by swap, and digital notes offered by swap. That's still useful, so it's suggested but ranked lower.
 - Range: 55 (only the two hard rules) to 100.
 - **Reason sentence:** `Matches your need for “<need title>”`.

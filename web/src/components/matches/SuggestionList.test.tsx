@@ -26,7 +26,7 @@ function renderList(props: Partial<Parameters<typeof SuggestionList>[0]> = {}) {
 }
 
 describe('SuggestionCard (via SuggestionList)', () => {
-  it('shows the listing, the reason and a ✓ chip per reason, but never the score', async () => {
+  it('shows the listing, the reason and up to three ✓ chips, but never the score', async () => {
     renderList()
 
     const card = (await screen.findByRole('heading', { name: 'SQL help for beginners' })).closest('article')!
@@ -37,7 +37,7 @@ describe('SuggestionCard (via SuggestionList)', () => {
       'Same category',
       'Type fits',
       'Exchange mode fits',
-      'Same campus',
+      '+1 more', // the strongest three as chips; every reason is in "Why this suggestion?"
     ])
     expect(card).not.toHaveTextContent('99') // DESIGN.md: no scores
     expect(within(card).getByText(/Ali K\./)).toBeInTheDocument()

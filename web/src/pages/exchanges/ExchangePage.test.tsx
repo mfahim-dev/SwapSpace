@@ -113,6 +113,61 @@ describe('ExchangePage', () => {
     expect(await screen.findByRole('heading', { name: 'Agree where and when to meet' })).toBeInTheDocument()
   })
 
+  it("after an action: a status line in the API's words, and the newly reached step is marked", async () => {
+    const user = userEvent.setup()
+    renderExchange(
+      makeExchange({
+        viewerRole: 'owner',
+        owner: SARA_PERSON,
+        requester: ALI,
+        nextStep: { who: 'you', code: 'answer', label: 'Accept or decline this request' },
+        viewerCan: can({ accept: true, reject: true }),
+      }),
+    )
+    vi.mocked(acceptExchange).mockResolvedValue(
+      makeExchange({
+        status: 'accepted',
+        viewerRole: 'owner',
+        owner: SARA_PERSON,
+        requester: ALI,
+        nextStep: { who: 'you', code: 'plan_meeting', label: 'Agree where and when to meet' },
+        viewerCan: can({ cancel: true, proposeMeeting: true }),
+        events: [
+          {
+            id: 'ev-1',
+            type: 'requested',
+            fromStatus: null,
+            toStatus: 'pending',
+            reason: null,
+            actor: ALI,
+            createdAt: '2026-11-08T09:00:00.000Z',
+          },
+          {
+            id: 'ev-2',
+            type: 'accepted',
+            fromStatus: 'pending',
+            toStatus: 'accepted',
+            reason: null,
+            actor: SARA_PERSON,
+            createdAt: '2026-11-08T10:00:00.000Z',
+          },
+        ],
+      }),
+    )
+    const progress = await screen.findByRole('list', { name: 'Progress' })
+    expect(progress.querySelector('.stepper__step--reached')).toBeNull() // no cue on first load
+
+    await user.click(screen.getByRole('button', { name: /Accept request/ }))
+
+    // Event text from /exchange-options (viewer-aware) + the API's nextStep label.
+    expect(await screen.findByText('You accepted. Agree where and when to meet')).toBeInTheDocument()
+    expect(
+      screen.getByText('You accepted. Agree where and when to meet').closest('[role="status"]'),
+    ).toBeInTheDocument()
+    const reached = progress.querySelectorAll('.stepper__step--reached')
+    expect([...reached].map((step) => step.textContent)).toEqual(['Accepted (done)'])
+  })
+
   it('requires a reason to cancel, and sends the chosen one', async () => {
     const user = userEvent.setup()
     renderExchange(

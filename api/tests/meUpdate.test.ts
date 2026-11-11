@@ -157,15 +157,16 @@ describe("PATCH /api/v1/me: invalid input returns 400 with a field message", () 
     expect(updateMyProfileMock).not.toHaveBeenCalled();
   });
 
-  it("accepts a campus id or null, and rejects anything that isn't an id", async () => {
+  it("accepts a campus id, but a campus can't be cleared (it's required)", async () => {
     const campusId = "3e1f6a2b-7c4d-4e8f-9a0b-1c2d3e4f5a6b";
     expect((await patchMe({ campusId })).status).toBe(200);
     expect(updateMyProfileMock).toHaveBeenLastCalledWith(expect.anything(), { campusId });
-    expect((await patchMe({ campusId: null })).status).toBe(200);
 
-    const res = await patchMe({ campusId: "dhamtour" });
-    expect(res.status).toBe(400);
-    expect(res.body.error.details.issues).toEqual([{ field: "campusId", message: "Choose one of the campuses" }]);
+    for (const bad of [null, "dhamtour"]) {
+      const res = await patchMe({ campusId: bad });
+      expect(res.status).toBe(400);
+      expect(res.body.error.details.issues).toEqual([{ field: "campusId", message: "Choose your campus" }]);
+    }
   });
 
   it("rejects an empty object", async () => {

@@ -85,6 +85,23 @@ async function findOrCreateProfileRow(auth: AuthUser): Promise<ProfileRow> {
   }
 }
 
+// A profile is "complete" with a display name AND a campus (campus required since
+// 2026-11-11). The row itself is created empty at first sign-in, so the columns stay
+// nullable; posting a listing or need and requesting an exchange check it here instead.
+// 409 = the request is fine, but the profile isn't ready yet. details.missing tells clients
+// which fields to ask for.
+export async function requireCompleteProfile(userId: string, action: string): Promise<void> {
+  const me = await requireDatabase().profile.findUnique({
+    where: { id: userId },
+    select: { displayName: true, campusId: true },
+  });
+  const missing = [...(me?.displayName ? [] : ["displayName"]), ...(me?.campusId ? [] : ["campusId"])];
+  if (missing.length === 0) return;
+  const what =
+    missing.length === 2 ? "a display name and your campus" : missing[0] === "displayName" ? "a display name" : "your campus";
+  throw new AppError(409, "PROFILE_INCOMPLETE", `Add ${what} to your profile before ${action}`, { missing });
+}
+
 // Used by requireAuth on every signed-in request: role and status from our database.
 // Creates the profile on the first visit, so a brand-new user is a normal active member.
 export async function getAccountForAuth(auth: AuthUser): Promise<AccountInfo> {

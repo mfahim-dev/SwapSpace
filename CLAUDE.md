@@ -61,6 +61,27 @@ Coursework project for **HCI** and **App Development**. **Solo developer** (M.Fa
     - DESIGN.md §11 has the details; it also has the user's darker dark-theme values and the amber Need accent.
     - Visual check done: light/dark at 1366, 768, and 360 (iframe).
     - Tests: web 221.
+- **Design refresh done (2026-11-10, branch `feat/design-refresh`, on top of M5c)** from the user's DESIGN.md review (§11 "2026-11-10, design review"):
+  - Page titles 36–52px, tracking per heading level. Tags (light border) never look like chips (44px, strong border).
+  - Listing cards start with a 132px media panel (type icon on a soft surface until item photos exist). Needs: no panel.
+  - `/` focuses search on Browse ("Press /" hint, `aria-keyshortcuts`). Off switch "Search with /" (a switch) in the account menu (`lib/searchShortcut.ts`, localStorage).
+  - HELP-01 `/help` "How an exchange works": real stepper/badges, API limits. Linked from the footer, Request page and What's next card. Footer safety line.
+  - First-time hints on Request and Exchange (`FirstTimeHint`, per browser).
+  - Meeting card: safe-handover line.
+  - Landing "How it works": real NeedCard + ListingCard, labelled as a sample.
+  - Request: no display name → focus the notice, no API call.
+  - Exchange: visible status line after actions in the API's words (event text + `nextStep.label`), plus a .2s stepper cue (off under reduced motion).
+  - Listing page HTML order: title → owner card/Request → details (phone first). Checked at 390 and 1366, light and dark.
+  - **Visual checks of signed-in screens:** run the real app on a temporary page with a fake Supabase session in localStorage and `window.fetch` answering API calls with fictional data. Screenshot with `npx -y playwright@1.55.1 screenshot --viewport-size=390,844 --full-page --wait-for-selector=...`; 1.55.1 matches the cached Chromium. Headless Brave screenshots raced the app's loading. Delete the preview files afterwards.
+  - **Availability picker (2026-11-11, user feedback):** the 21-box weekly grid in forms and the Browse filter became **chips**: Weekdays (Mon–Fri) and Weekends (Sat–Sun) × Morning/Afternoon/Evening, plus "Flexible, any time". Each chip stands for a set of the API's 21 slots, so the API, the stored data and the read-only view are unchanged. Earlier single times that no chip covers are kept, announced ("Also kept: …") and removable. (Component is still `AvailabilityGrid.tsx`.)
+  - **Campus required (2026-11-11, user decision):**
+    - `requireCompleteProfile` (profile.service) checks display name + campus for posting a listing or need and for requesting an exchange: 409 `PROFILE_INCOMPLETE` with `details.missing`.
+    - `PATCH /me` can change the campus but not clear it.
+    - The column stays nullable, because the profile row is created empty at first sign-in.
+    - Web: `lib/profileComplete.ts` + `ProfileSetupCard`.
+  - **Landing trust band contained** (2026-11-11): same width and corners as the closing box.
+  - **Test data:** `npm run testdata -- add --a <id> --b <id>` / `-- remove` (fixed ids `7e570000-…`, fictional posts under the user's own two accounts). Added 2026-11-11 for Muhammad Fahim + Kamal Khan: 5 listings, 4 needs, 1 pending request. **Remove before M7.**
+  - Tests: web 234, API 461.
 - **DECIDED (2026-11-09): `DESIGN.md` (repo root) is the single source of truth for UI.** The user designed "SwapSpace — Web Prototype v2" (Landing, Home, Browse, Listing, Request, Exchanges, Exchange) and wrote DESIGN.md; Claude may improve it (log in its §11). It **replaces** `docs/design-system.md` (old indigo/gradient look, kept as history). Look: paper + forest green, flat, 1px borders, no gradients/glows/glass/illustrations/emoji/ratings. Fonts: **Fraunces** (headings) + **Atkinson Hyperlegible Next** (body/UI), rem-based fluid scale. **Real photos only** (campus photo on the landing, owners' item photos; neutral fallbacks, never illustrations/stock/AI). **Profile photos kept** (approved real face, else initials). **Own date/time picker**, never native inputs. **Landing in light and dark.** **No ratings in v1.** **Phone layouts deferred** (site must still work from 360px). Status `rejected` is labelled **Declined**; labels and limits come from the API. Screen list/IDs stay in `docs/prototype-spec.md` (DESIGN.md wins on look and wording). **Reskin done (2026-11-09, branch `feat/web-reskin`):**
   - New `tokens.css` (DESIGN.md §2, flat `--color-brand`, band tokens) and a rewritten `index.css`, all class names kept.
   - Fonts swapped: Fraunces + Atkinson Hyperlegible Next.

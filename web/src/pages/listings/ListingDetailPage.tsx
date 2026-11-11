@@ -142,32 +142,94 @@ function ListingView({ listing, meta, flash, backTo, onArchived }: ListingViewPr
         </Alert>
       )}
 
-      <div className="detail-layout">
-        <article className="detail-main">
-          <header className="detail-header">
-            <div className="listing-card__meta">
-              <span className={`type-pill type-pill--${listing.type}`}>
-                <Icon name={typeIcon(listing.type)} size={15} />
-                {labelFor(options.types, listing.type)}
+      {/* Order in the HTML = order on a phone (DESIGN.md §4): title, then who offers it with the
+          Request action, then the details. On wide screens the grid puts the owner card in the
+          right-hand column. Changing the HTML order (not just CSS) keeps reading and Tab order
+          the same as what you see. */}
+      <div className="detail-layout detail-layout--action-first">
+        <header className="detail-header detail-layout__head">
+          <div className="listing-card__meta">
+            <span className={`type-pill type-pill--${listing.type}`}>
+              <Icon name={typeIcon(listing.type)} size={15} />
+              {labelFor(options.types, listing.type)}
+            </span>
+            <span className="listing-card__category">{listing.category.name}</span>
+            {/* Visitors only ever see active listings, so a status badge only helps when archived. */}
+            {archived && (
+              <span className={`badge badge--${badge.tone}`}>
+                <span className="badge__dot" />
+                {badge.label}
               </span>
-              <span className="listing-card__category">{listing.category.name}</span>
-              {/* Visitors only ever see active listings, so a status badge only helps when archived. */}
-              {archived && (
-                <span className={`badge badge--${badge.tone}`}>
-                  <span className="badge__dot" />
-                  {badge.label}
-                </span>
-              )}
+            )}
+          </div>
+          <h1 className="detail-header__title">{listing.title}</h1>
+          <p className="small muted">
+            Posted {formatDate(listing.createdAt)}
+            {listing.updatedAt.slice(0, 10) !== listing.createdAt.slice(0, 10) &&
+              ` · Updated ${formatDate(listing.updatedAt)}`}
+            {listing.archivedAt && ` · Archived ${formatDate(listing.archivedAt)}`}
+          </p>
+        </header>
+        <aside className="detail-aside">
+          <section className="card owner-card" aria-labelledby="owner-heading">
+            <h2 id="owner-heading" className="editor-aside__label">
+              Offered by
+            </h2>
+            <div className="owner-card__person">
+              <span className="avatar avatar--lg" aria-hidden="true">
+                {initials(listing.owner.displayName, 'S')}
+              </span>
+              <div>
+                <p className="owner-card__name">{listing.owner.displayName ?? 'SwapSpace member'}</p>
+                {listing.owner.activeListings !== undefined && !isMine && (
+                  <p className="small muted">
+                    {listing.owner.activeListings} active {listing.owner.activeListings === 1 ? 'listing' : 'listings'}
+                  </p>
+                )}
+              </div>
             </div>
-            <h1 className="detail-header__title">{listing.title}</h1>
-            <p className="small muted">
-              Posted {formatDate(listing.createdAt)}
-              {listing.updatedAt.slice(0, 10) !== listing.createdAt.slice(0, 10) &&
-                ` · Updated ${formatDate(listing.updatedAt)}`}
-              {listing.archivedAt && ` · Archived ${formatDate(listing.archivedAt)}`}
-            </p>
-          </header>
 
+            {(listing.viewerCan.edit || listing.viewerCan.archive) && (
+              <div className="owner-card__actions">
+                {listing.viewerCan.edit && (
+                  <Link to={`/listings/${listing.id}/edit`} className="button button--block">
+                    <Icon name="edit" size={18} />
+                    Edit listing
+                  </Link>
+                )}
+                {listing.viewerCan.archive && (
+                  <button
+                    type="button"
+                    className="button button--secondary button--block"
+                    onClick={() => setConfirming(true)}
+                  >
+                    <Icon name="archive" size={18} />
+                    Archive
+                  </button>
+                )}
+              </div>
+            )}
+
+            {!isMine && <RequestAction listingId={listing.id} />}
+            {isMine && (
+              <Link to="/exchanges?role=received" className="text-link">
+                Requests you've received <Icon name="arrowRight" size={16} />
+              </Link>
+            )}
+          </section>
+
+          <section className="safety-card" aria-labelledby="safety-heading">
+            <h2 id="safety-heading" className="safety-card__title">
+              <Icon name="shield" size={18} /> Meeting safely
+            </h2>
+            <ul>
+              <li>Meet in a busy, public place on campus.</li>
+              <li>Check the item before you hand anything over.</li>
+              <li>SwapSpace never involves money. Don't send any.</li>
+            </ul>
+          </section>
+        </aside>
+        <article className="detail-main">
           {archived && (
             <Alert tone="info" title="This listing is archived">
               <p>Only you can see it. Archived listings can't be edited.</p>
@@ -234,66 +296,6 @@ function ListingView({ listing, meta, flash, backTo, onArchived }: ListingViewPr
             </dl>
           </section>
         </article>
-
-        <aside className="detail-aside">
-          <section className="card owner-card" aria-labelledby="owner-heading">
-            <h2 id="owner-heading" className="editor-aside__label">
-              Offered by
-            </h2>
-            <div className="owner-card__person">
-              <span className="avatar avatar--lg" aria-hidden="true">
-                {initials(listing.owner.displayName, 'S')}
-              </span>
-              <div>
-                <p className="owner-card__name">{listing.owner.displayName ?? 'SwapSpace member'}</p>
-                {listing.owner.activeListings !== undefined && !isMine && (
-                  <p className="small muted">
-                    {listing.owner.activeListings} active {listing.owner.activeListings === 1 ? 'listing' : 'listings'}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {(listing.viewerCan.edit || listing.viewerCan.archive) && (
-              <div className="owner-card__actions">
-                {listing.viewerCan.edit && (
-                  <Link to={`/listings/${listing.id}/edit`} className="button button--block">
-                    <Icon name="edit" size={18} />
-                    Edit listing
-                  </Link>
-                )}
-                {listing.viewerCan.archive && (
-                  <button
-                    type="button"
-                    className="button button--secondary button--block"
-                    onClick={() => setConfirming(true)}
-                  >
-                    <Icon name="archive" size={18} />
-                    Archive
-                  </button>
-                )}
-              </div>
-            )}
-
-            {!isMine && <RequestAction listingId={listing.id} />}
-            {isMine && (
-              <Link to="/exchanges?role=received" className="text-link">
-                Requests you've received <Icon name="arrowRight" size={16} />
-              </Link>
-            )}
-          </section>
-
-          <section className="safety-card" aria-labelledby="safety-heading">
-            <h2 id="safety-heading" className="safety-card__title">
-              <Icon name="shield" size={18} /> Meeting safely
-            </h2>
-            <ul>
-              <li>Meet in a busy, public place on campus.</li>
-              <li>Check the item before you hand anything over.</li>
-              <li>SwapSpace never involves money. Don't send any.</li>
-            </ul>
-          </section>
-        </aside>
       </div>
 
       <ConfirmDialog

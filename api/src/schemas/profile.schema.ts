@@ -35,8 +35,9 @@ export const updateMyProfileSchema = z
       // Private prefill for sharing on exchanges (never shown on the profile). null clears it.
       whatsapp: whatsappInput.nullable().optional(),
       instagram: instagramInput.nullable().optional(),
-      // Which campus you're usually at; null = not saying. Must be an active campus (service).
-      campusId: z.uuid({ error: "Choose one of the campuses" }).nullable().optional(),
+      // Which campus you're usually at. Required for a complete profile (2026-11-11), so it can
+      // be changed but not cleared. Must be an active campus (checked in the service).
+      campusId: z.uuid({ error: "Choose your campus" }).optional(),
     },
     { error: "Request body must be a JSON object" },
   )

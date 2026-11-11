@@ -29,7 +29,7 @@ export function getMe(): Promise<MyProfile> {
 export interface UpdateMyProfileInput {
   displayName?: string
   bio?: string | null
-  campusId?: string | null // null = not saying
+  campusId?: string // required for a complete profile; can be changed, not cleared
 }
 
 // One problem from a 400 VALIDATION_ERROR: { field: "displayName", message: "..." }

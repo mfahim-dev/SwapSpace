@@ -13,7 +13,7 @@ import { AppError } from "../utils/AppError.js";
 import { fieldError } from "../utils/validation.js";
 import { cancelPendingRequestsForListing, EXCHANGE_TRANSACTION_OPTIONS } from "./exchange.service.js";
 import { listingRuleIssues } from "./listingRules.js";
-import { requireDatabase } from "./profile.service.js";
+import { requireCompleteProfile, requireDatabase } from "./profile.service.js";
 import { browseOrder, isRecordNotFound, isStaff, searchWordConditions } from "./serviceHelpers.js";
 
 // Kept exported from here too (tests and older imports use it).
@@ -75,21 +75,12 @@ export function toListingView(row: ListingRow, viewer: AuthUser): ListingView {
 export async function createListing(auth: AuthUser, input: CreateListingInput): Promise<ListingView> {
   const db = requireDatabase();
 
-  // Two independent lookups, run at the same time.
-  const [owner, category] = await Promise.all([
-    db.profile.findUnique({ where: { id: auth.userId }, select: { displayName: true } }),
+  // Listings show the owner's name ("anonymous" offers are harder to trust) and need a campus
+  // (meetings and suggestions). 409 PROFILE_INCOMPLETE otherwise.
+  const [, category] = await Promise.all([
+    requireCompleteProfile(auth.userId, "posting a listing"),
     db.category.findFirst({ where: { id: input.categoryId, isActive: true }, select: { id: true } }),
   ]);
-
-  // Listings show the owner's name; "anonymous" offers are harder to trust (HCI: trust).
-  // 409 = the request is fine, but the current state of the profile doesn't allow it yet.
-  if (!owner?.displayName) {
-    throw new AppError(
-      409,
-      "PROFILE_INCOMPLETE",
-      "Add a display name to your profile before posting a listing",
-    );
-  }
   // Missing and hidden categories get the same answer: neither can be chosen.
   if (!category) {
     throw fieldError("categoryId", "Choose one of the available categories");

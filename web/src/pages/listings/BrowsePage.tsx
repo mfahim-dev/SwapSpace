@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import {
@@ -21,6 +21,7 @@ import { Segmented } from '../../components/ui/Segmented'
 import { EmptyState, ErrorState } from '../../components/ui/StateMessage'
 import { activeFilterCount, hasAnyFilter, parseBrowseParams } from '../../lib/browseParams'
 import { useDocumentTitle } from '../../lib/useDocumentTitle'
+import { useSearchShortcutEnabled, useSlashFocuses } from '../../lib/searchShortcut'
 import { useLoader } from '../../lib/useLoader'
 
 // What differs between browsing offers (listings) and needs; everything else is shared.
@@ -90,6 +91,10 @@ export function BrowseNeedsPage() {
 function SearchBox({ initial, onSearch }: { initial: string; onSearch: (q: string) => void }) {
   const [text, setText] = useState(initial)
   const id = useId()
+  const inputRef = useRef<HTMLInputElement>(null)
+  // "/" jumps here (DESIGN.md §5), unless the student turned it off in the account menu.
+  const shortcut = useSearchShortcutEnabled()
+  useSlashFocuses(inputRef, shortcut)
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -101,16 +106,27 @@ function SearchBox({ initial, onSearch }: { initial: string; onSearch: (q: strin
       <label htmlFor={id} className="visually-hidden">
         Search listings
       </label>
-      <Icon name="search" size={20} className="search-box__icon" />
-      <input
-        id={id}
-        type="search"
-        className="input search-box__input"
-        placeholder="Search: e.g. SQL, calculator, Discrete Maths notes"
-        maxLength={100}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-      />
+      <div className="search-box__field">
+        <Icon name="search" size={20} className="search-box__icon" />
+        <input
+          ref={inputRef}
+          id={id}
+          type="search"
+          className={`input search-box__input${shortcut ? ' search-box__input--hinted' : ''}`}
+          aria-keyshortcuts={shortcut ? '/' : undefined}
+          placeholder="Search: e.g. SQL, calculator, Discrete Maths notes"
+          maxLength={100}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+        {/* Quiet reminder for keyboard users; hidden on touch-only devices, while typing, and
+          when the shortcut is off. aria-keyshortcuts tells screen readers instead. */}
+        {shortcut && (
+          <span className="search-box__hint" aria-hidden="true">
+            Press <kbd>/</kbd>
+          </span>
+        )}
+      </div>
       <button type="submit" className="button">
         Search
       </button>

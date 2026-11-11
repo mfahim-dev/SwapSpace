@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { getExchangeSummary } from '../api/exchanges'
-import { getListings, getMyListings, type BrowseFilters } from '../api/listings'
+import { getListings, getMyListings, loadListingMeta, type BrowseFilters } from '../api/listings'
 import { getMyNeeds } from '../api/needs'
 import type { MyProfile } from '../api/me'
 import { useAuth } from '../auth/AuthContext'
@@ -8,12 +8,15 @@ import { RequireSignedIn } from '../auth/RequireSignedIn'
 import { ExchangeMetaGate } from '../components/exchanges/exchangeDisplay'
 import { type ExchangeMeta } from '../components/exchanges/exchangeText'
 import { ExchangeRow } from '../components/exchanges/ExchangeRow'
-import { ListingCard } from '../components/listings/ListingCard'
+import { ListingCard, type ListingCardData } from '../components/listings/ListingCard'
+import { NeedCard, type NeedCardData } from '../components/listings/NeedCard'
 import { SuggestionList } from '../components/matches/SuggestionList'
 import { LoadingScreen, Spinner } from '../components/ui/Feedback'
 import { Icon, type IconName } from '../components/ui/Icon'
 import { displayEmail, emailName } from '../lib/displayEmail'
 import { ErrorState } from '../components/ui/StateMessage'
+import { ProfileSetupCard } from '../components/ui/ProfileSetupCard'
+import { missingForProfile } from '../lib/profileComplete'
 import { initials } from '../lib/initials'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { useLoader } from '../lib/useLoader'
@@ -118,6 +121,51 @@ function HeroPicture() {
   )
 }
 
+// Sample data for "How it works", drawn with the real NeedCard and ListingCard (DESIGN.md
+// PUB-01) and labelled as a sample. Fictional people; never shown as real posts.
+const SAMPLE_NEED: NeedCardData = {
+  title: 'Scientific calculator for the Discrete Maths final',
+  description: 'Mine broke last week. I only need it for the exam on the 20th and can return it the same day.',
+  desiredTypes: ['physical_resource'],
+  acceptableModes: ['lend'],
+  status: 'open',
+  owner: { id: 'sample-sara', displayName: 'Sara K.' },
+  createdAt: '2026-11-08T10:00:00.000Z',
+  category: { name: 'Mathematics & Statistics' },
+}
+const SAMPLE_LISTING: ListingCardData = {
+  type: 'physical_resource',
+  title: 'Casio fx-991ES calculator',
+  description: 'Works perfectly, with its cover. Happy to lend it for exams.',
+  exchangeModes: ['lend'],
+  condition: 'good',
+  status: 'active',
+  owner: { id: 'sample-ali', displayName: 'Ali R.' },
+  createdAt: '2026-11-07T10:00:00.000Z',
+  category: { name: 'Mathematics & Statistics' },
+}
+
+// Shown only when the (public) labels load; the numbered steps above already explain it.
+function HowItWorksSample() {
+  const { state } = useLoader('listing-meta', loadListingMeta)
+  if (state.status !== 'ready') return null
+  return (
+    <figure className="how-sample">
+      <div className="how-sample__pair">
+        <NeedCard need={SAMPLE_NEED} options={state.data.options} />
+        <p className="how-sample__link">
+          <Icon name="swap" size={20} />
+          <span>Suggested to Sara, with the reason: “Matches your need for a calculator”</span>
+        </p>
+        <ListingCard listing={SAMPLE_LISTING} options={state.data.options} />
+      </div>
+      <figcaption className="small muted">
+        Sample posts, not real students: a need, and an offer that fits it.
+      </figcaption>
+    </figure>
+  )
+}
+
 function Landing() {
   useDocumentTitle('')
   return (
@@ -177,10 +225,12 @@ function Landing() {
             </li>
           ))}
         </ol>
+        <HowItWorksSample />
       </section>
 
-      <section id="trust" className="trust-band" aria-labelledby="trust-heading">
-        <div className="container trust-band__inner">
+      {/* Contained like every other section (it used to run edge to edge, wider than the content). */}
+      <section id="trust" className="container trust-section" aria-labelledby="trust-heading">
+        <div className="trust-band trust-band__inner">
           <div className="trust-band__intro">
             <h2 id="trust-heading">Built for one campus, not a marketplace</h2>
             <p>
@@ -243,23 +293,12 @@ function Dashboard({ profile }: { profile: MyProfile }) {
         </div>
       </section>
 
-      {!profile.displayName && (
-        <section className="card setup-card" aria-labelledby="setup-heading">
-          <div className="setup-card__text">
-            <span className="feature__icon">
-              <Icon name="user" size={22} />
-            </span>
-            <div>
-              <h2 id="setup-heading">Finish setting up your profile</h2>
-              <p>
-                Add a display name so other students know who they're exchanging with. You need one to post or request.
-              </p>
-            </div>
-          </div>
-          <Link to="/profile" className="button">
-            Set up profile
-          </Link>
-        </section>
+      {missingForProfile(profile) && (
+        <ProfileSetupCard
+          title="Finish setting up your profile"
+          missing={missingForProfile(profile)!}
+          why={`Add ${missingForProfile(profile)} so other students know who they're exchanging with and where. You need ${missingForProfile(profile) === 'your campus' ? 'it' : 'them'} to post or request.`}
+        />
       )}
 
       <ExchangeMetaGate>

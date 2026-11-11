@@ -48,7 +48,7 @@ const input = {
 };
 
 beforeEach(() => {
-  db.profile.findUnique.mockReset().mockResolvedValue({ displayName: "Sara K." });
+  db.profile.findUnique.mockReset().mockResolvedValue({ displayName: "Sara K.", campusId: "3e1f6a2b-7c4d-4e8f-9a0b-1c2d3e4f5a6b" });
   db.category.findFirst.mockReset().mockResolvedValue({ id: CATEGORY_ID });
   db.need.create.mockReset().mockResolvedValue(rowFor());
   db.need.findUnique.mockReset().mockResolvedValue(rowFor());
@@ -72,7 +72,7 @@ describe("createNeed", () => {
   });
 
   it("requires a display name (409) and an active category (400)", async () => {
-    db.profile.findUnique.mockResolvedValueOnce({ displayName: null });
+    db.profile.findUnique.mockResolvedValueOnce({ displayName: null, campusId: "3e1f6a2b-7c4d-4e8f-9a0b-1c2d3e4f5a6b" });
     await expect(createNeed(sara, input)).rejects.toMatchObject({ statusCode: 409, code: "PROFILE_INCOMPLETE" });
 
     db.category.findFirst.mockResolvedValueOnce(null);

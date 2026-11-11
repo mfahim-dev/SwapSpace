@@ -29,7 +29,7 @@ interface FieldErrors {
   campusId?: string
 }
 
-// The "not saying" choice. '' in the form; sent to the API as null.
+// No campus chosen yet ('' in the form). Once chosen it can be changed but not cleared.
 const NO_CAMPUS = ''
 
 type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved' } | { kind: 'error'; message: string }
@@ -62,7 +62,7 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
   const changes: UpdateMyProfileInput = {}
   if (displayName !== (saved.displayName ?? '')) changes.displayName = displayName
   if (bio !== (saved.bio ?? '')) changes.bio = bio
-  if (campusId !== (saved.campus?.id ?? NO_CAMPUS)) changes.campusId = campusId || null
+  if (campusId && campusId !== (saved.campus?.id ?? NO_CAMPUS)) changes.campusId = campusId
   const dirty = Object.keys(changes).length > 0
 
   // Warn before closing the tab with unsaved edits (user control, error prevention).
@@ -174,13 +174,10 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
               />
               {campuses.state.status === 'ready' && campuses.state.data.items.length > 0 && (
                 <ChoiceGroup
-                  legend="Campus (optional)"
-                  hint="Where you usually are. Offers from your campus show up a little higher in your suggestions. When you and another student pick the same campus, suggestions between you say so."
+                  legend="Campus"
+                  hint="Needed before you post or request. Offers from your campus show up a little higher in your suggestions, and when you and another student are on the same campus, suggestions between you say so."
                   name="campus"
-                  choices={[
-                    ...campuses.state.data.items.map((campus) => ({ value: campus.id, label: campus.name })),
-                    { value: NO_CAMPUS, label: 'Not saying' },
-                  ]}
+                  choices={campuses.state.data.items.map((campus) => ({ value: campus.id, label: campus.name }))}
                   value={campusId}
                   onChange={(value) => {
                     setCampusId(value)

@@ -8,7 +8,7 @@ import { toPage, type Page } from "../schemas/pagination.js";
 import { AppError } from "../utils/AppError.js";
 import { fieldError } from "../utils/validation.js";
 import { needRuleIssues } from "./listingRules.js";
-import { requireDatabase } from "./profile.service.js";
+import { requireCompleteProfile, requireDatabase } from "./profile.service.js";
 import { browseOrder, isRecordNotFound, isStaff, searchWordConditions } from "./serviceHelpers.js";
 
 // Needs follow the same patterns as listings (see listing.service.ts): owner from the token,
@@ -75,11 +75,8 @@ async function requireActiveCategory(categoryId: string): Promise<void> {
 // POST /needs
 export async function createNeed(auth: AuthUser, input: CreateNeedInput): Promise<NeedView> {
   const db = requireDatabase();
-  const owner = await db.profile.findUnique({ where: { id: auth.userId }, select: { displayName: true } });
-  // Same rule as listings: people should know who is asking.
-  if (!owner?.displayName) {
-    throw new AppError(409, "PROFILE_INCOMPLETE", "Add a display name to your profile before posting a need");
-  }
+  // Same rule as listings: a display name and a campus.
+  await requireCompleteProfile(auth.userId, "posting a need");
   await requireActiveCategory(input.categoryId);
 
   const need = await db.need.create({

@@ -1,11 +1,12 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../api/client'
 import { createExchange, loadExchangeOptions } from '../../api/exchanges'
 import { getListing, getMyListings, loadListingMeta } from '../../api/listings'
 import { EXCHANGE_OPTIONS, makeExchange } from '../../test/exchangeFixtures'
-import { makeListing, META } from '../../test/listingFixtures'
+import { DHAMTOUR, makeListing, META } from '../../test/listingFixtures'
+import type { AccountState } from '../../auth/AuthContext'
 import { renderWithAuth, SARA, SIGNED_IN } from '../../test/renderWithAuth'
 import { RequestExchangePage } from './RequestExchangePage'
 
@@ -21,7 +22,7 @@ vi.mock('../../api/listings', async (importOriginal) => ({
   getMyListings: vi.fn(),
 }))
 
-const SARA_READY = { status: 'ready' as const, profile: { ...SARA, displayName: 'Sara Khan' } }
+const SARA_READY = { status: 'ready' as const, profile: { ...SARA, displayName: 'Sara Khan', campus: DHAMTOUR } }
 
 beforeEach(() => {
   vi.mocked(loadListingMeta).mockReset().mockResolvedValue(META)
@@ -43,17 +44,46 @@ function otherListing() {
   })
 }
 
-function renderRequest(listing = otherListing()) {
+function renderRequest(listing = otherListing(), account: AccountState = SARA_READY) {
   vi.mocked(getListing).mockResolvedValue(listing)
   return renderWithAuth(<RequestExchangePage />, {
     path: '/listings/:id/request',
     route: '/listings/list-1/request',
     session: SIGNED_IN,
-    account: SARA_READY,
+    account,
   })
 }
 
 describe('RequestExchangePage', () => {
+  it('without a display name: points at the notice instead of sending (DESIGN.md §7.4)', async () => {
+    const user = userEvent.setup()
+    renderRequest(otherListing(), { status: 'ready', profile: { ...SARA, displayName: null, campus: DHAMTOUR } })
+
+    await user.click(await screen.findByRole('radio', { name: /Give away/ }))
+    await user.type(screen.getByLabelText(/Note to Ali Raza/), 'I need this for my exam next week, thank you!')
+    await user.click(screen.getByRole('button', { name: /Send request/ }))
+
+    expect(vi.mocked(createExchange)).not.toHaveBeenCalled()
+    expect(screen.getByText('Add a display name first').closest('.alert-focus')).toHaveFocus() // campus is set here
+    expect(screen.getByRole('link', { name: 'Set up your profile' })).toHaveAttribute('href', '/profile')
+  })
+
+  it('links to the help page and shows a first-time hint that can be closed for good', async () => {
+    const user = userEvent.setup()
+    localStorage.clear()
+    const { unmount } = renderRequest()
+
+    expect(await screen.findByRole('link', { name: 'How an exchange works' })).toHaveAttribute('href', '/help')
+    const hint = screen.getByRole('complementary', { name: 'Your first request?' })
+    await user.click(within(hint).getByRole('button', { name: 'Got it' }))
+    expect(screen.queryByRole('complementary', { name: 'Your first request?' })).not.toBeInTheDocument()
+
+    unmount()
+    renderRequest()
+    await screen.findByRole('heading', { level: 1, name: /Request this/ })
+    expect(screen.queryByRole('complementary', { name: 'Your first request?' })).not.toBeInTheDocument()
+  })
+
   it('offers only the ways this listing can be exchanged', async () => {
     renderRequest()
     expect(await screen.findByRole('heading', { level: 1, name: /Request this/ })).toBeInTheDocument()

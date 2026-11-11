@@ -1571,3 +1571,29 @@ The whole exchange flow in the browser: send a request, follow it, plan a meetin
 2. **Why does Not useful wait for the server instead of hiding the card at once?** The server is the source of truth. If it refuses (closed need, network error), the student must still see the card, plus a message saying why.
 3. **What happens to keyboard focus when a card disappears?** It moves to Undo, so keyboard and screen-reader users don't lose their place. After Undo it goes to the restored card.
 4. **Why isn't the score shown?** DESIGN.md: no "match %" numbers. The reasons are the explanation, and the number only orders the list.
+
+---
+
+### Design refresh (DESIGN.md review, 2026-11-10)
+**Built:** every change you adopted in DESIGN.md §11:
+- Larger titles; tags and chips that no longer look alike.
+- A media panel on listing cards.
+- The `/` search shortcut with an off switch.
+- The `/help` page, first-time hints and safety lines.
+- A profile check on the Request page.
+- A status line and stepper cue after exchange actions.
+- A phone-first order on the listing page.
+
+13 new web tests (234 in total).
+
+#### New concepts
+**WCAG 2.1.4 (character key shortcuts).** A shortcut that is a single key (like `/`) can fire by accident, for example with voice control or with a dictation tool typing text. So WCAG says such a shortcut must be possible to turn off (or only work when a field has focus). That's why the account menu has a "Search with /" switch. It's a `menuitemcheckbox`, so screen readers say "checked / not checked".
+
+**HTML order vs visual order.** You could move the Request button up on phones with CSS `order`. But then a screen reader or the Tab key would still visit it last, so what you see and what you hear would disagree (WCAG 1.3.2 / 2.4.3). Instead the HTML itself is ordered title → owner card → details, and on wide screens a CSS grid (`grid-template-areas`) places the owner card on the right.
+
+**Reduced motion.** The only animation (the stepper step filling over 0.2 s) is switched off for people who set "reduce motion" in their operating system (`prefers-reduced-motion`). Motion can cause dizziness for some users.
+
+#### Questions I should be able to answer
+1. **Why does the `/` shortcut need an off switch?** WCAG 2.1.4. A single-key shortcut can be triggered by accident (speech input, dictation, typing in the wrong place), so users must be able to turn it off.
+2. **Why change the HTML order instead of using CSS to move the button?** Screen readers and the Tab key follow the HTML. Visual-only reordering makes them disagree with what's on screen.
+3. **Where does the status line's wording come from?** From the API: the event text in `/exchange-options` plus `nextStep.label`. The website adds no wording of its own, so a future app would say exactly the same thing.

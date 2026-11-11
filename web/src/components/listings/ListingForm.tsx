@@ -280,7 +280,7 @@ export function ListingForm({
 
               <AvailabilityGrid
                 legend="When are you usually free to meet? (optional)"
-                hint="Tick the times you're usually free, like your timetable. Tap a day or a time of day to fill the whole row or column. It's a rough guide: you'll agree an exact time for each exchange."
+                hint="A rough guide: you'll agree an exact time for each exchange."
                 options={options}
                 value={values.availability}
                 onChange={(availability) => update('availability', availability)}

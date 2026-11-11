@@ -122,7 +122,7 @@ export function SuggestionList({
 
       {visible.length > 0 ? (
         <ul
-          className={`suggestion-grid${state.status === 'loading' ? ' is-stale' : ''}`}
+          className={`listing-grid suggestion-grid${state.status === 'loading' ? ' is-stale' : ''}`}
           aria-busy={state.status === 'loading'}
         >
           {visible.map((match) => (

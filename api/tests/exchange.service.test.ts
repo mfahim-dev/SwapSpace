@@ -89,7 +89,7 @@ const lendInput: CreateExchangeRequestInput = {
 };
 
 beforeEach(() => {
-  db.profile.findUnique.mockReset().mockResolvedValue({ displayName: "Ali R." });
+  db.profile.findUnique.mockReset().mockResolvedValue({ displayName: "Ali R.", campusId: "3e1f6a2b-7c4d-4e8f-9a0b-1c2d3e4f5a6b" });
   db.listing.findUnique.mockReset().mockResolvedValue(listing());
   db.listing.findFirst.mockReset().mockResolvedValue({ type: "physical_resource" });
   db.exchangeRequest.count.mockReset().mockResolvedValue(0);
@@ -162,9 +162,27 @@ describe("createExchangeRequest", () => {
     expect(db.exchangeRequest.create).not.toHaveBeenCalled();
   });
 
-  it("requires a display name", async () => {
-    db.profile.findUnique.mockResolvedValueOnce({ displayName: null });
-    await expect(createExchangeRequest(ali, lendInput)).rejects.toMatchObject({ statusCode: 409, code: "PROFILE_INCOMPLETE" });
+  it("requires a display name and a campus (409 PROFILE_INCOMPLETE, says which is missing)", async () => {
+    db.profile.findUnique.mockResolvedValueOnce({ displayName: null, campusId: "3e1f6a2b-7c4d-4e8f-9a0b-1c2d3e4f5a6b" });
+    await expect(createExchangeRequest(ali, lendInput)).rejects.toMatchObject({
+      statusCode: 409,
+      code: "PROFILE_INCOMPLETE",
+      message: "Add a display name to your profile before requesting an exchange",
+      details: { missing: ["displayName"] },
+    });
+
+    db.profile.findUnique.mockResolvedValueOnce({ displayName: "Ali R.", campusId: null });
+    await expect(createExchangeRequest(ali, lendInput)).rejects.toMatchObject({
+      message: "Add your campus to your profile before requesting an exchange",
+      details: { missing: ["campusId"] },
+    });
+
+    db.profile.findUnique.mockResolvedValueOnce({ displayName: null, campusId: null });
+    await expect(createExchangeRequest(ali, lendInput)).rejects.toMatchObject({
+      message: "Add a display name and your campus to your profile before requesting an exchange",
+      details: { missing: ["displayName", "campusId"] },
+    });
+    expect(db.exchangeRequest.create).not.toHaveBeenCalled();
   });
 
   it("only allows a mode the listing offers", async () => {

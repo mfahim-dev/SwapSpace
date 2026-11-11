@@ -67,7 +67,7 @@ function rowFor(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   db.exchangeRequest.updateManyAndReturn.mockReset().mockResolvedValue([]);
   db.exchangeEvent.createMany.mockReset().mockResolvedValue({ count: 0 });
-  db.profile.findUnique.mockReset().mockResolvedValue({ displayName: "Sara K." });
+  db.profile.findUnique.mockReset().mockResolvedValue({ displayName: "Sara K.", campusId: "3e1f6a2b-7c4d-4e8f-9a0b-1c2d3e4f5a6b" });
   db.category.findFirst.mockReset().mockResolvedValue({ id: CATEGORY_ID });
   db.listing.create.mockReset().mockResolvedValue(rowFor());
   db.listing.findUnique.mockReset().mockResolvedValue(rowFor());
@@ -122,8 +122,19 @@ describe("createListing", () => {
     expect(db.listing.create).not.toHaveBeenCalled();
   });
 
+  it("returns 409 PROFILE_INCOMPLETE without a campus", async () => {
+    db.profile.findUnique.mockResolvedValue({ displayName: "Sara K.", campusId: null });
+
+    await expect(createListing(auth, skillInput)).rejects.toMatchObject({
+      statusCode: 409,
+      code: "PROFILE_INCOMPLETE",
+      details: { missing: ["campusId"] },
+    });
+    expect(db.listing.create).not.toHaveBeenCalled();
+  });
+
   it("returns 409 PROFILE_INCOMPLETE when the owner has no display name yet", async () => {
-    db.profile.findUnique.mockResolvedValue({ displayName: null });
+    db.profile.findUnique.mockResolvedValue({ displayName: null, campusId: "3e1f6a2b-7c4d-4e8f-9a0b-1c2d3e4f5a6b" });
 
     await expect(createListing(auth, skillInput)).rejects.toMatchObject({
       statusCode: 409,
