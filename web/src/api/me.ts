@@ -18,7 +18,8 @@ export interface MyProfile {
   role: string
   accountStatus: string
   // Which staff areas to show (the API checks again on every staff route).
-  viewerCan?: { moderate: boolean; administer: boolean }
+  viewerCan?: { moderate: boolean; administer: boolean; manageAdmins?: boolean }
+  isSuperAdmin?: boolean
   createdAt: string
   updatedAt: string
 }

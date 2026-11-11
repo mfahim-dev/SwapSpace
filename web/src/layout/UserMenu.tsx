@@ -17,10 +17,18 @@ interface UserMenuProps {
   email: string
   initials: string
   canModerate?: boolean // from GET /me viewerCan.moderate
+  canAdminister?: boolean // from GET /me viewerCan.administer
   onSignOut: () => void
 }
 
-export function UserMenu({ name, email, initials, canModerate = false, onSignOut }: UserMenuProps) {
+export function UserMenu({
+  name,
+  email,
+  initials,
+  canModerate = false,
+  canAdminister = false,
+  onSignOut,
+}: UserMenuProps) {
   const [open, setOpen] = useState(false)
   const [theme, setTheme] = useState<Theme>(currentTheme)
   const searchShortcut = useSearchShortcutEnabled()
@@ -120,6 +128,12 @@ export function UserMenu({ name, email, initials, canModerate = false, onSignOut
               <Link to="/moderation" role="menuitem" className="user-menu__item" onClick={() => close(false)}>
                 <Icon name="shield" size={18} />
                 Moderation
+              </Link>
+            )}
+            {canAdminister && (
+              <Link to="/admin/users" role="menuitem" className="user-menu__item" onClick={() => close(false)}>
+                <Icon name="lock" size={18} />
+                Admin
               </Link>
             )}
             <button type="button" role="menuitem" className="user-menu__item" onClick={switchTheme}>

@@ -2086,3 +2086,29 @@ time, .tabular { font-variant-numeric: tabular-nums; }
 .detail-layout__head .exchange-status-line { margin: var(--space-4) 0 0; }
 .moderation-actions__danger { color: var(--color-danger); }
 .report-dialog .dialog__body { margin: 0 0 var(--space-4); }
+
+/* --- Admin (ADM-01–03, audit log) --------------------------------------- */
+.admin-search { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
+.admin-search .input { flex: 1 1 16rem; min-width: 0; }
+.admin-filters { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-6); }
+/* Four filters don't fit in one row on a phone: let them wrap inside the control instead of
+   pushing the page sideways. */
+.admin-filters .segmented { flex-wrap: wrap; max-width: 100%; margin: 0; }
+.admin-toolbar { display: flex; justify-content: flex-end; margin-bottom: var(--space-4); }
+.admin-audit-filter { max-width: 22rem; margin-bottom: var(--space-6); }
+.admin-list { display: grid; gap: var(--space-3); margin: 0 0 var(--space-6); padding: 0; list-style: none; }
+.admin-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3) var(--space-6); }
+.admin-row--hidden { background: var(--color-surface-muted); }
+.admin-row__main { display: grid; gap: var(--space-1); flex: 999 1 18rem; min-width: 0; }
+.admin-row__main p { margin: 0; }
+.admin-row__title { margin: 0; font-size: 1.125rem; overflow-wrap: anywhere; }
+.admin-row__email { color: var(--color-text-muted); overflow-wrap: anywhere; }
+.admin-row__description { overflow-wrap: anywhere; }
+.admin-row__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-1); }
+.admin-row__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); flex: 1 1 auto; justify-content: flex-end; }
+.admin-row__why { max-width: 16rem; text-align: right; }
+@media (max-width: 40rem) { .admin-row__actions { justify-content: flex-start; } .admin-row__why { text-align: left; } }
+.audit-entry__what { overflow-wrap: anywhere; }
+.audit-entry__changes { margin: 0; padding-left: 1.1rem; }
+.form-dialog__fields { display: grid; gap: var(--space-4); }
+.form-dialog__fields .reason-picker { margin-top: 0; }

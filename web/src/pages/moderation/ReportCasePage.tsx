@@ -470,6 +470,7 @@ function reasonsFor(kind: DialogKind, kase: ReportCase, meta: Meta): { code: str
   return meta.report.targetTypes
     .flatMap((type) => meta.report.reasons[type])
     .filter((r) => !seen.has(r.code) && seen.add(r.code))
+    .sort((a, b) => Number(a.code === 'other') - Number(b.code === 'other')) // "Other" last
 }
 
 function ActionDialog({ kind, kase, meta, ownerName, onClose, onResolved, onRestored, onConflict }: ActionDialogProps) {
