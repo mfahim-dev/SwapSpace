@@ -92,6 +92,23 @@ All actions need a **reason code** and an internal **note** (10–500 characters
 
 **Staff and exchanges:** staff still get 404 on `/exchange-requests/:id` in general. A report's detail includes the linked exchange (status, listing, timeline, request note) **but never contact details**. The first view is logged as `view_exchange`.
 
+## 4a. Appeals ("I think this is a mistake")
+
+Two cases, because they need different doors:
+
+**A hidden post → in-app appeal** (tracked, fair, no email needed):
+- On the owner's page, under "Hidden by a moderator: <reason>", an **Ask for a review** button opens a short form (message 10–500 characters).
+- **One appeal per hide** (unique on the action id) → 409 `ALREADY_APPEALED`. Only within **14 days** of the hide *(default)*.
+- It appears in a new **Appeals** tab of `/moderation`. **A different staff member** than the one who hid it must decide (403 `OWN_DECISION`), unless only one staff member exists, then an **admin** decides *(default)*. Fairness rule: nobody reviews their own decision.
+- Outcomes: **Overturned** (the post is restored through `restore_listing` / `restore_need`) or **Upheld** (with a reason the owner sees). Both write a `moderation_actions` row. The owner sees the result on the same page.
+- Statuses: `pending → upheld | overturned`. An appeal can't be appealed.
+
+**A suspended account → email.** A suspended student gets 403 on every request, so they can't use an in-app form. The message they see becomes: "Your account is suspended. If you think this is a mistake, email <support email>." The address is **config, not code**: env `SUPPORT_EMAIL` in `api/.env`, served by the public `GET /auth/config` so the website can show it before sign-in works. Email is answered by hand by the admin, who reinstates with `reinstate_account` (audited). The app does not send emails (custom SMTP comes before M7).
+
+**Data:** table `appeals`: `id`, `action_id` → moderation_actions (**unique**), `appellant_id` → profiles, `message` varchar(500), `status` (`pending` | `upheld` | `overturned`), `decided_by_action_id` → moderation_actions, `created_at`, `decided_at`. CHECKs: decided ⇔ `decided_at` + `decided_by_action_id` set. RLS on.
+
+**API:** `POST /appeals { actionId, message }` (the hidden post's owner only, otherwise 404); the owner's listing/need view gets `moderation { hiddenReasonLabel, hiddenAt, appeal: { status, decidedReasonLabel } | null }` and `viewerCan.appeal`; `GET /admin/appeals?status=` and `POST /admin/appeals/:id/decide { outcome: upheld|overturned, reason, note }` (staff).
+
 ## 5. Data model
 
 **`reports`**
@@ -161,6 +178,7 @@ Both new tables: `ENABLE ROW LEVEL SECURITY` (no policies). Migration names must
 | M6d | Web: `/moderation` queue + case page, "Hidden by a moderator" notice | |
 | M6e | API: admin users / categories / spots / audit; scripts reuse the same functions | |
 | M6f | Web: `/admin/users`, `/admin/categories`, `/admin/spots` | |
+| M6g | API + web: appeals (§4a): `appeals` table, Ask for a review form, Appeals tab, `SUPPORT_EMAIL` on the suspended message | |
 
 Then: profile photo slice (its approval queue becomes the Photos tab of `/moderation`).
 
@@ -173,7 +191,7 @@ Confirmed by the user (2026-11-11):
 4. **Reporter identity hidden from everyone in the app**, moderators included (§2).
 
 Still open:
-5. **Appeals:** a hidden post shows only the reason. Should it also show an admin contact address for "I think this is a mistake"? Until decided: no contact shown.
+5. **Appeals** (2026-11-11, user asked for a proper process): in-app appeal for hidden posts, decided by a different staff member; email for suspended accounts (§4a). The user picks the support address (`SUPPORT_EMAIL`); until then the suspended message has no address.
 6. **Pilot moderators:** chosen by the user later and set with `npm run account:set` (no real names in the repo).
 
 ## 11. HCI notes

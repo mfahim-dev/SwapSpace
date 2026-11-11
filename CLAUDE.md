@@ -316,7 +316,7 @@ Out of scope: payments, AI matching, group barter, emergency support, AI-generat
 | M3 | Listings and needs, search/filter | CRUD works on chosen client(s) with validation | ✅ Done 2026-11-08 (PRs #11–#20) |
 | M4 ✅ | Exchange workflow (spec: `docs/exchange-flow.md`) | valid transitions work, invalid return 409; contacts only revealed mutually after acceptance | ✅ Done 2026-11-09 (API M4a/b/d/f/h, web M4c/e/g) |
 | M5 ✅ | Matching with reason strings (spec: `docs/matching.md`) | suggestions tested, explainable, paginated | ✅ Done 2026-11-10 (API M5a/b, web M5c) |
-| M6 | Reports and moderation (spec: `docs/moderation.md`, slices M6a–M6f) | normal users cannot do admin actions | In progress (spec 2026-11-11) |
+| M6 | Reports and moderation (spec: `docs/moderation.md`, slices M6a–M6g) | normal users cannot do admin actions | In progress (spec 2026-11-11) |
 | M7 | HCI refinement | issues prioritised, key flows retested | Planned |
 | M8 | Release (v1) | end-to-end demo succeeds | Planned |
 | v2 | Past papers (spec: `docs/past-papers.md`, slices PPa–PPh) | a student uploads a paper, a moderator approves it, another student finds and downloads it | Future |
