@@ -88,7 +88,16 @@ All actions need a **reason code** and an internal **note** (10–500 characters
 
 **What the owner sees after a hide:** on their own listing/need page, "Hidden by a moderator: *Spam or scam*", the reason **label only**, never the internal note (the note might hint at who reported). Others get 404, as for any archived listing.
 
-**Suspension and open exchanges** *(default, to confirm)*: the suspended person's **pending** requests (sent and received) are cancelled with a new cancel reason `account_suspended`, so nobody waits for an answer that can't come. **Accepted / in-progress** exchanges are left alone, and the other side can cancel them as usual (they see the cancel reason list).
+**Suspension and open exchanges** (confirmed by the user): the suspended person's **pending** requests (sent and received) are cancelled, so nobody waits for an answer that can't come. **Accepted / in-progress** exchanges are left alone, and the other side can cancel them as usual (they see the cancel reason list).
+- *Built in M6c as a timeline event, not a cancel reason (default):* the cancelled requests get the new event type `account_suspended` ("{name}'s account was suspended, so this request was cancelled"), and a moderator's hide gets `listing_hidden` ("A moderator hid this listing, …"), like the owner's `listing_archived`. A cancel *reason* would have let students choose "account suspended" themselves on the cancel endpoint, and the timeline would have said "Ali cancelled the exchange". The event's actor is the post's owner / the suspended person, never the staff member (staff identity stays in the audit log).
+
+**Built in M6c (defaults):**
+- **Reasons:** hide and suspend name the *rule broken* (a report reason; for a hide it must fit the target type, because the owner sees its label). Dismiss has its own list: No rule was broken · Not enough information to act · Already removed by its owner · Another reason. Restore: Hidden by mistake · New information came to light · Another reason. All in `moderationRules.ts`, sent by `/report-options` (`moderation`).
+- **Hiding a post its owner already archived** → 409 `TARGET_ALREADY_HIDDEN` ("dismiss as *Already removed by its owner*, or suspend"). Otherwise a later Restore would publish something the owner chose to take down.
+- **Order in the transaction:** audit row → close every open report on the case (none left → 409 `REPORT_CLOSED`, everything rolls back; this is also what stops two moderators acting at once) → the guarded change (`WHERE status = 'active'` etc.).
+- **Insert-only for real:** a trigger refuses UPDATE, DELETE and TRUNCATE on `moderation_actions`. Corrections are new rows (e.g. `restore_listing`). Consequence: never test against the real database outside a rolled-back transaction.
+- **Own cases** are left out of a staff member's queue, and opening one gives 403 `OWN_CASE` (the report details might point at the reporter).
+- **Owner's notice:** `GET /listings/:id` and `GET /needs/:id` carry `moderation { hiddenReasonLabel, hiddenAt }` for the owner and staff (null when not hidden). The label only, never the note.
 
 **Staff and exchanges:** staff still get 404 on `/exchange-requests/:id` in general. A report's detail includes the linked exchange (status, listing, timeline, request note) **but never contact details**. The first view is logged as `view_exchange`.
 
@@ -128,7 +137,7 @@ Two cases, because they need different doors:
 - `reason` (code, nullable for admin config actions), `note` varchar(500), `details` jsonb (before/after values, e.g. `{ "role": ["member", "moderator"] }`), `created_at`
 - Index `(target_type, target_id, created_at)` for "History on this target"
 
-**Changed:** `listings.hidden_by_action_id`, `needs.hidden_by_action_id` (nullable FK); `CANCEL_REASONS` gets `account_suspended`.
+**Changed:** `listings.hidden_by_action_id`, `needs.hidden_by_action_id` (nullable FK; CHECK only on archived / closed posts); `reports.closed_at` + `closed_by_action_id` (CHECK: open ⇔ both null); `ExchangeEventType` gets `listing_hidden` and `account_suspended` (instead of a cancel reason, see §4). Migration `20261111193153_add_moderation_actions` (M6c), CHECKs and trigger tried once against the real database in a rolled-back transaction.
 
 Both new tables: `ENABLE ROW LEVEL SECURITY` (no policies). Migration names must sort after `20261110170859_add_match_dismissals`.
 
@@ -176,7 +185,7 @@ Both new tables: `ENABLE ROW LEVEL SECURITY` (no policies). Migration names must
 |---|---|---|
 | M6a | API: `reports` table, `reportRules.ts`, `POST /reports`, `GET /report-options`, `viewerCan.report` | ✅ 2026-11-12 |
 | M6b | Web: Report dialog on listing / need / exchange pages, "How to report" on `/help` | ✅ 2026-11-12 |
-| M6c | API: `moderation_actions`, `hidden_by_action_id`, queue + case detail + resolve + restore, linked exchange view, `account_suspended` cancel reason | |
+| M6c | API: `moderation_actions`, `hidden_by_action_id`, queue + case detail + resolve + restore, linked exchange view, `account_suspended` / `listing_hidden` events | ✅ 2026-11-12 |
 | M6d | Web: `/moderation` queue + case page, "Hidden by a moderator" notice | |
 | M6e | API: admin users / categories / spots / audit; scripts reuse the same functions | |
 | M6f | Web: `/admin/users`, `/admin/categories`, `/admin/spots` | |

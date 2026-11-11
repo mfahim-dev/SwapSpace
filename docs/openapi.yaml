@@ -264,6 +264,9 @@ components:
             edit: { type: boolean, description: "True only for the owner while the listing is active." }
             archive: { type: boolean }
             report: { type: boolean, description: "True for anyone but the owner (show the Report button). POST /reports re-checks." }
+        moderation:
+          description: Only on GET /listings/{id}, for the owner and staff. Null unless a moderator hid it.
+          oneOf: [{ $ref: "#/components/schemas/HiddenNotice" }, { type: "null" }]
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
@@ -445,6 +448,9 @@ components:
           type: object
           required: [edit, close, report]
           properties: { edit: { type: boolean }, close: { type: boolean }, report: { type: boolean, description: "True for anyone but the owner." } }
+        moderation:
+          description: Only on GET /needs/{id}, for the owner and staff. Null unless a moderator hid it.
+          oneOf: [{ $ref: "#/components/schemas/HiddenNotice" }, { type: "null" }]
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
@@ -465,7 +471,8 @@ components:
 
     ExchangeEventType:
       type: string
-      enum: [requested, accepted, rejected, withdrawn, cancelled, started, confirmed, completed, listing_archived, meeting_proposed, meeting_confirmed, contact_shared, contact_removed]
+      enum: [requested, accepted, rejected, withdrawn, cancelled, started, confirmed, completed, listing_archived, meeting_proposed, meeting_confirmed, contact_shared, contact_removed, listing_hidden, account_suspended]
+      description: "`listing_hidden` / `account_suspended` (M6c): a staff action cancelled a pending request. The actor is the listing's owner / the suspended person, never the staff member."
 
     PersonSummary:
       type: object
@@ -747,9 +754,152 @@ components:
         details: { type: string, minLength: 10, maxLength: 500 }
         exchangeId: { type: string, format: uuid }
 
+    HiddenNotice:
+      type: object
+      description: '"Hidden by a moderator: <label>". The reason''s label only, never the internal note.'
+      required: [hiddenReasonLabel, hiddenAt]
+      properties:
+        hiddenReasonLabel: { type: [string, "null"], example: Spam or scam }
+        hiddenAt: { type: string, format: date-time }
+
+    TargetSummary:
+      type: object
+      required: [type, id, title, status, hiddenByModerator, owner]
+      properties:
+        type: { $ref: "#/components/schemas/ReportTargetType" }
+        id: { type: string, format: uuid }
+        title: { type: [string, "null"], description: The post's title; null for a person. }
+        status: { type: string, description: "listing active/archived, need open/closed, person active/suspended" }
+        hiddenByModerator: { type: boolean }
+        owner:
+          type: object
+          description: The post's owner, or the reported person themselves.
+          required: [id, displayName, accountStatus]
+          properties: { id: { type: string, format: uuid }, displayName: { type: [string, "null"] }, accountStatus: { type: string } }
+
+    ReportCaseRow:
+      type: object
+      description: One row per target (case). Never contains who reported.
+      required: [reportId, targetType, target, reportCount, reasons, firstReportedAt, lastReportedAt]
+      properties:
+        reportId: { type: string, format: uuid, description: "Open the case with GET /admin/reports/{reportId}." }
+        targetType: { $ref: "#/components/schemas/ReportTargetType" }
+        target: { $ref: "#/components/schemas/TargetSummary" }
+        reportCount: { type: integer }
+        reasons:
+          type: array
+          items: { type: object, required: [code, label, count], properties: { code: { type: string }, label: { type: string }, count: { type: integer } } }
+        firstReportedAt: { type: string, format: date-time }
+        lastReportedAt: { type: string, format: date-time }
+
+    ReportCase:
+      type: object
+      description: |
+        A case: the target, all its reports (oldest first, no reporter), the exchanges person
+        reports point to (no contact details or meeting plan; a staff member's first view of each
+        is logged as `view_exchange`), the staff history (newest first, incl. internal notes) and
+        what the caller may do now.
+      required: [reportId, targetType, target, status, openReportCount, reports, exchanges, history, viewerCan]
+      properties:
+        reportId: { type: string, format: uuid }
+        targetType: { $ref: "#/components/schemas/ReportTargetType" }
+        target:
+          allOf:
+            - { $ref: "#/components/schemas/TargetSummary" }
+            - type: object
+              properties:
+                description: { type: [string, "null"] }
+                category: { type: [string, "null"] }
+                listingType: { type: [string, "null"] }
+                createdAt: { type: string, format: date-time }
+        status: { type: string, enum: [open, closed] }
+        openReportCount: { type: integer }
+        reports:
+          type: array
+          items:
+            type: object
+            required: [id, reason, reasonLabel, details, status, statusLabel, exchangeId, createdAt, closedAt]
+            properties:
+              id: { type: string, format: uuid }
+              reason: { $ref: "#/components/schemas/ReportReasonCode" }
+              reasonLabel: { type: string }
+              details: { type: [string, "null"] }
+              status: { type: string, enum: [open, dismissed, resolved] }
+              statusLabel: { type: string }
+              exchangeId: { type: [string, "null"], format: uuid }
+              createdAt: { type: string, format: date-time }
+              closedAt: { type: [string, "null"], format: date-time }
+        exchanges:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              status: { $ref: "#/components/schemas/ExchangeStatus" }
+              statusLabel: { type: string }
+              mode: { $ref: "#/components/schemas/ExchangeMode" }
+              note: { type: string }
+              listing: { type: object, properties: { id: { type: string, format: uuid }, title: { type: string } } }
+              requester: { $ref: "#/components/schemas/PersonSummary" }
+              owner: { $ref: "#/components/schemas/PersonSummary" }
+              events:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string, format: uuid }
+                    type: { $ref: "#/components/schemas/ExchangeEventType" }
+                    actor: { $ref: "#/components/schemas/PersonSummary" }
+                    reason: { type: [string, "null"] }
+                    reasonLabel: { type: [string, "null"] }
+                    createdAt: { type: string, format: date-time }
+              createdAt: { type: string, format: date-time }
+        history: { type: array, items: { $ref: "#/components/schemas/ModerationHistoryItem" } }
+        viewerCan:
+          type: object
+          required: [dismiss, hide, suspend, restore]
+          properties:
+            dismiss: { type: boolean }
+            hide: { type: boolean, description: "Listing/need cases while other students can still see the post." }
+            suspend: { type: boolean, description: "Admins only, while the owner's account is active." }
+            restore: { type: boolean, description: "The post was hidden by a moderator (POST /admin/listings|needs/{id}/restore)." }
+
+    ModerationHistoryItem:
+      type: object
+      required: [id, action, actionLabel, reason, reasonLabel, note, details, actor, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        action: { type: string, enum: [dismiss_reports, hide_listing, hide_need, restore_listing, restore_need, suspend_account, view_exchange] }
+        actionLabel: { type: string }
+        reason: { type: [string, "null"] }
+        reasonLabel: { type: [string, "null"] }
+        note: { type: [string, "null"], description: "Internal; staff only." }
+        details: { description: "Before/after values, e.g. { status: [active, archived] }." }
+        actor: { $ref: "#/components/schemas/PersonSummary" }
+        createdAt: { type: string, format: date-time }
+
+    ResolveReport:
+      type: object
+      additionalProperties: false
+      required: [action, reason, note]
+      properties:
+        action: { type: string, enum: [dismiss_reports, hide_target, suspend_owner] }
+        reason:
+          type: string
+          description: "dismiss_reports: a code from `moderation.dismissReasons`. hide_target / suspend_owner: the rule broken, a report reason (for hide, one that fits the target type)."
+        note: { type: string, minLength: 10, maxLength: 500, description: "Internal note, staff only." }
+
+    RestorePost:
+      type: object
+      additionalProperties: false
+      required: [reason, note]
+      properties:
+        reason: { type: string, enum: [hidden_by_mistake, new_information, other] }
+        note: { type: string, minLength: 10, maxLength: 500 }
+
     ReportOptions:
       type: object
-      required: [targetTypes, reasons, statuses, limits]
+      required: [targetTypes, reasons, statuses, limits, moderation]
       properties:
         targetTypes: { type: array, items: { $ref: "#/components/schemas/ReportTargetType" } }
         reasons:
@@ -772,6 +922,15 @@ components:
             detailsMin: { type: integer, example: 10 }
             detailsMax: { type: integer, example: 500 }
             perUserPer24h: { type: integer, example: 10 }
+        moderation:
+          type: object
+          description: Labels and choices for the staff screens. Who may use an action on a case comes from that case's viewerCan.
+          properties:
+            resolveActions: { type: array, items: { type: object } }
+            actionLabels: { type: object, additionalProperties: { type: string } }
+            dismissReasons: { type: array, items: { $ref: "#/components/schemas/ReportReason" } }
+            restoreReasons: { type: array, items: { $ref: "#/components/schemas/ReportReason" } }
+            limits: { type: object, properties: { noteMin: { type: integer }, noteMax: { type: integer } } }
 
     ReportReason:
       type: object
@@ -1570,3 +1729,100 @@ paths:
         "404": { description: "`NOT_FOUND`: the listing, need or person doesn't exist or isn't visible to you.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "409": { description: "`CANNOT_REPORT_OWN` (your own post or account), `ALREADY_REPORTED` (you have an open report on it).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "429": { description: "`TOO_MANY_REPORTS` (10 per 24 hours) or `RATE_LIMITED` (burst).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  # --- Staff area (M6c). Members get 404 on every /admin route (as if it didn't exist); a
+  # suspended account gets 403 like everywhere else. ---------------------------------------
+
+  /api/v1/admin/reports:
+    get:
+      summary: The moderation queue, one row per case
+      description: Open cases oldest first; dismissed/resolved most recent first. Cases about the caller or their own posts are left out.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [open, dismissed, resolved], default: open } }
+        - { name: targetType, in: query, schema: { $ref: "#/components/schemas/ReportTargetType" } }
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: A page of cases.
+          content:
+            application/json:
+              schema:
+                type: object
+                description: The standard page shape (as ListingPage) with cases as items.
+                required: [items, page, limit, total, totalPages]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ReportCaseRow" } }
+                  page: { type: integer }
+                  limit: { type: integer }
+                  total: { type: integer }
+                  totalPages: { type: integer }
+        "400": { description: Unknown filter value., content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/EmailDomainNotAllowed" }
+        "404": { description: "Not staff (the route answers as if it didn't exist).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/admin/reports/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: The case this report belongs to
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: The case., content: { application/json: { schema: { $ref: "#/components/schemas/ReportCase" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "`OWN_CASE`: it's about you or your own post (another staff member handles it).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "Not staff, or no such report.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/admin/reports/{id}/resolve:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Act on a case (dismiss, hide the post, or suspend the owner)
+      description: |
+        One transaction: an audit row, ALL open reports on the target closed (dismissed or resolved),
+        and the change. Hide: listing archived (its pending requests cancelled, event `listing_hidden`)
+        or need closed. Suspend (admins only): account suspended, pending requests sent and received
+        cancelled (event `account_suspended`); accepted / in-progress exchanges stay.
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ResolveReport" } } } }
+      responses:
+        "200": { description: "The case after the action (with the new history entry).", content: { application/json: { schema: { $ref: "#/components/schemas/ReportCase" } } } }
+        "400": { description: "Invalid fields; hiding a person (`action`); a rule that doesn't fit the target (`reason`).", content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "`OWN_CASE`, or `FORBIDDEN` (a moderator suspending: admins only).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "Not staff, or no such report.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`REPORT_CLOSED` (no open reports left: someone else handled it), `TARGET_ALREADY_HIDDEN` (its owner removed it), `ALREADY_SUSPENDED`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "`RATE_LIMITED`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/admin/listings/{id}/restore:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Undo a moderator's hide (listing becomes active again)
+      description: Only for listings hidden by staff, never ones their owner archived. Audited as `restore_listing`.
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/RestorePost" } } } }
+      responses:
+        "200": { description: The listing., content: { application/json: { schema: { $ref: "#/components/schemas/Listing" } } } }
+        "400": { description: Invalid fields., content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "`OWN_CASE`: your own listing.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "Not staff, or no such listing.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`NOT_HIDDEN`: not hidden by a moderator (or already restored).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/admin/needs/{id}/restore:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Undo a moderator's hide (need becomes open again)
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/RestorePost" } } } }
+      responses:
+        "200": { description: The need., content: { application/json: { schema: { $ref: "#/components/schemas/Need" } } } }
+        "400": { description: Invalid fields., content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "`OWN_CASE`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "Not staff, or no such need.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`NOT_HIDDEN`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
