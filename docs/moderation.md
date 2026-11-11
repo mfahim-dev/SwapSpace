@@ -186,7 +186,7 @@ Both new tables: `ENABLE ROW LEVEL SECURITY` (no policies). Migration names must
 | M6a | API: `reports` table, `reportRules.ts`, `POST /reports`, `GET /report-options`, `viewerCan.report` | ✅ 2026-11-12 |
 | M6b | Web: Report dialog on listing / need / exchange pages, "How to report" on `/help` | ✅ 2026-11-12 |
 | M6c | API: `moderation_actions`, `hidden_by_action_id`, queue + case detail + resolve + restore, linked exchange view, `account_suspended` / `listing_hidden` events | ✅ 2026-11-12 |
-| M6d | Web: `/moderation` queue + case page, "Hidden by a moderator" notice | |
+| M6d | Web: `/moderation` queue + case page, "Hidden by a moderator" notice | ✅ 2026-11-12 |
 | M6e | API: admin users / categories / spots / audit; scripts reuse the same functions | |
 | M6f | Web: `/admin/users`, `/admin/categories`, `/admin/spots` | |
 | M6g | API + web: appeals (§4a): `appeals` table, Ask for a review form, Appeals tab, `SUPPORT_EMAIL` on the suspended message | |
