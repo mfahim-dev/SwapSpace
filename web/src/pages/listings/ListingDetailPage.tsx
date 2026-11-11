@@ -16,6 +16,7 @@ import { formatDate } from '../../lib/format'
 import { initials } from '../../lib/initials'
 import { useDocumentTitle } from '../../lib/useDocumentTitle'
 import { useLoader } from '../../lib/useLoader'
+import { backLinkFrom, type BackLink } from '../../lib/backLink'
 
 type Flash = 'created' | 'updated' | 'archived'
 
@@ -43,10 +44,10 @@ function ListingDetail({ meta }: { meta: ListingMeta }) {
   const { state, reload, setData } = useLoader(`listing:${id}`, () => getListing(id))
 
   // Passed by the page we came from: a one-time message ("Your listing is live"), and/or
-  // the browse URL to go "Back to results" to (with its search and filters).
+  // the page to go back to (browse results with their filters, suggestions, Home).
   const passed = location.state as { flash?: Flash; from?: string } | null
   const [flash, setFlash] = useState<Flash | null>(passed?.flash ?? null)
-  const [backTo] = useState<string | null>(passed?.from?.startsWith('/listings') ? passed.from : null)
+  const [backTo] = useState<BackLink | null>(backLinkFrom(passed?.from))
   useEffect(() => {
     // Forget it in the browser history, so a refresh doesn't show it again.
     if (location.state) navigate(location.pathname, { replace: true, state: null })
@@ -95,7 +96,7 @@ interface ListingViewProps {
   listing: Listing
   meta: ListingMeta
   flash: Flash | null
-  backTo: string | null
+  backTo: BackLink | null
   onArchived: (listing: Listing) => void
 }
 
@@ -125,9 +126,9 @@ function ListingView({ listing, meta, flash, backTo, onArchived }: ListingViewPr
 
   return (
     <div className="container page">
-      <Link to={backTo ?? (isMine ? '/me/listings' : '/listings')} className="back-link">
+      <Link to={backTo?.to ?? (isMine ? '/me/listings' : '/listings')} className="back-link">
         <Icon name="arrowLeft" size={16} />
-        {backTo ? 'Back to results' : isMine ? 'My listings' : 'Browse listings'}
+        {backTo?.label ?? (isMine ? 'My listings' : 'Browse listings')}
       </Link>
 
       {flash && (

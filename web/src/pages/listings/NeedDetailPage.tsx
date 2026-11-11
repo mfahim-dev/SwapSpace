@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { labelFor, type ListingMeta } from '../../api/listings'
 import { closeNeed, getNeed, type Need } from '../../api/needs'
 import { RequireSignedIn } from '../../auth/RequireSignedIn'
 import { AvailabilityView } from '../../components/listings/AvailabilityGrid'
 import { ListingMetaGate } from '../../components/listings/ListingMetaGate'
+import { SuggestionList } from '../../components/matches/SuggestionList'
+import { Pagination } from '../../components/ui/Pagination'
 import { statusBadge, typeIcon } from '../../components/listings/listingDisplay'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { Alert, LoadingScreen } from '../../components/ui/Feedback'
@@ -26,7 +28,9 @@ const FLASH_MESSAGES: Record<Flash, { title: string; text: string }> = {
 }
 
 export function NeedDetailPage() {
-  return <RequireSignedIn>{() => <ListingMetaGate>{(meta) => <NeedDetail meta={meta} />}</ListingMetaGate>}</RequireSignedIn>
+  return (
+    <RequireSignedIn>{() => <ListingMetaGate>{(meta) => <NeedDetail meta={meta} />}</ListingMetaGate>}</RequireSignedIn>
+  )
 }
 
 function NeedDetail({ meta }: { meta: ListingMeta }) {
@@ -39,7 +43,7 @@ function NeedDetail({ meta }: { meta: ListingMeta }) {
   const [flash, setFlash] = useState<Flash | null>(passed?.flash ?? null)
   const [backTo] = useState<string | null>(passed?.from?.startsWith('/needs') ? passed.from : null)
   useEffect(() => {
-    if (location.state) navigate(location.pathname, { replace: true, state: null })
+    if (location.state) navigate(location.pathname + location.search, { replace: true, state: null })
   }, [location, navigate])
 
   useDocumentTitle(state.status === 'ready' ? state.data.title : 'Need')
@@ -148,7 +152,8 @@ function NeedView({ need, meta, flash, backTo, onClosed }: NeedViewProps) {
             <h1 className="detail-header__title">{need.title}</h1>
             <p className="small muted">
               Posted {formatDate(need.createdAt)}
-              {need.updatedAt.slice(0, 10) !== need.createdAt.slice(0, 10) && ` · Updated ${formatDate(need.updatedAt)}`}
+              {need.updatedAt.slice(0, 10) !== need.createdAt.slice(0, 10) &&
+                ` · Updated ${formatDate(need.updatedAt)}`}
               {need.closedAt && ` · Closed ${formatDate(need.closedAt)}`}
             </p>
           </header>
@@ -208,6 +213,10 @@ function NeedView({ need, meta, flash, backTo, onClosed }: NeedViewProps) {
               </div>
             </dl>
           </section>
+
+          {/* Only the owner sees suggestions for a need (the API answers 403 for anyone else),
+              and only while it's open. */}
+          {need.viewerCan.edit && <NeedSuggestions need={need} meta={meta} />}
         </article>
 
         <aside className="detail-aside">
@@ -231,7 +240,11 @@ function NeedView({ need, meta, flash, backTo, onClosed }: NeedViewProps) {
                   </Link>
                 )}
                 {need.viewerCan.close && (
-                  <button type="button" className="button button--secondary button--block" onClick={() => setConfirming(true)}>
+                  <button
+                    type="button"
+                    className="button button--secondary button--block"
+                    onClick={() => setConfirming(true)}
+                  >
                     <Icon name="check" size={18} />
                     Close need
                   </button>
@@ -281,5 +294,41 @@ function NeedView({ need, meta, flash, backTo, onClosed }: NeedViewProps) {
         </p>
       </ConfirmDialog>
     </div>
+  )
+}
+
+const SUGGESTIONS_PER_PAGE = 6
+
+// SUG-01 on my own need's page: every suggestion for it, a page at a time (?page= in the URL,
+// so Back from a listing returns to the same page).
+function NeedSuggestions({ need, meta }: { need: Need; meta: ListingMeta }) {
+  const [params] = useSearchParams()
+  const page = Math.max(1, Number(params.get('page')) || 1)
+  const here = (n: number) => (n > 1 ? `/needs/${need.id}?page=${n}` : `/needs/${need.id}`)
+
+  return (
+    <section className="home-section" aria-labelledby="need-suggestions-heading">
+      <div className="section-head">
+        <h2 id="need-suggestions-heading" className="section-head__title">
+          Suggestions for this need
+        </h2>
+      </div>
+      <p className="muted small">Offers on campus that fit, with the reasons why. Nothing is ever sent for you.</p>
+      <SuggestionList
+        options={meta.options}
+        needId={need.id}
+        page={page}
+        limit={SUGGESTIONS_PER_PAGE}
+        from={here(page)}
+        empty={
+          <p className="muted">
+            No suggestions yet. We'll show offers here as students post things that fit. You can also{' '}
+            <Link to={`/listings?category=${encodeURIComponent(need.category.slug)}`}>browse {need.category.name}</Link>
+            .
+          </p>
+        }
+        footer={(result) => <Pagination page={result.page} totalPages={result.totalPages} hrefFor={here} />}
+      />
+    </section>
   )
 }

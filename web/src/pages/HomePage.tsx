@@ -9,6 +9,7 @@ import { ExchangeMetaGate } from '../components/exchanges/exchangeDisplay'
 import { type ExchangeMeta } from '../components/exchanges/exchangeText'
 import { ExchangeRow } from '../components/exchanges/ExchangeRow'
 import { ListingCard } from '../components/listings/ListingCard'
+import { SuggestionList } from '../components/matches/SuggestionList'
 import { LoadingScreen, Spinner } from '../components/ui/Feedback'
 import { Icon, type IconName } from '../components/ui/Icon'
 import { displayEmail, emailName } from '../lib/displayEmail'
@@ -220,8 +221,8 @@ function Landing() {
 /* Signed in: a calm dashboard that answers "what should I do now?" (DESIGN.md HOME-01).  */
 /* Posting lives in the header and searching on Browse, so Home never repeats them.        */
 /* HCI: visibility of status (the overview counts), recognition over recall (clear entry   */
-/* points), and no empty void — content (New on campus) is always there. Matching (M5)      */
-/* will add "Suggested for you".                                                            */
+/* points), and no empty void — content (New on campus) is always there. "Suggested for   */
+/* you" (M5) sits below the action rows and is labelled Optional (DESIGN.md §7.1).          */
 /* --------------------------------------------------------------------------------------- */
 
 const NEWEST: BrowseFilters = { type: [], mode: [], availability: [], sort: 'newest', page: 1 }
@@ -265,6 +266,7 @@ function Dashboard({ profile }: { profile: MyProfile }) {
         {(meta) => (
           <div className="home-sections">
             <Overview meta={meta} />
+            <SuggestedForYou meta={meta} />
             <NewOnCampus meta={meta} />
           </div>
         )}
@@ -393,6 +395,35 @@ function Overview({ meta }: { meta: ExchangeMeta }) {
         </section>
       )}
     </>
+  )
+}
+
+// The top 3 across all my open needs, quieter than "Needs your action" (it's optional).
+function SuggestedForYou({ meta }: { meta: ExchangeMeta }) {
+  return (
+    <section className="home-section" aria-labelledby="suggested-heading">
+      <div className="section-head">
+        <h2 id="suggested-heading" className="section-head__title">
+          Suggested for you
+          <span className="badge badge--neutral">Optional</span>
+        </h2>
+        <Link to="/suggestions" className="text-link">
+          All suggestions <Icon name="arrowRight" size={16} />
+        </Link>
+      </div>
+      <SuggestionList
+        options={meta.options}
+        limit={3}
+        showNeed
+        from="/"
+        empty={
+          <p className="muted">
+            Nothing to suggest right now. Suggestions appear when an offer fits one of your open needs.{' '}
+            <Link to="/needs/new">Post a need</Link>
+          </p>
+        }
+      />
+    </section>
   )
 }
 

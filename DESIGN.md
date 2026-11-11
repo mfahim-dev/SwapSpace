@@ -17,11 +17,11 @@ Use the token file (`web/src/styles/tokens.css`). Never hardcode hex in componen
 
 | Role | Light | Dark | Repo token |
 |---|---|---|---|
-| Page background | `#F7F5EF` | `#0F1512` | `--color-bg` |
-| Surface (cards, inputs) | `#FFFFFF` | `#161D19` | `--color-surface` |
-| Muted surface (pills, strips) | `#EFECE3` | `#1E2621` | `--color-surface-muted` |
-| Border | `#D9D3C3` | `#2A342E` | `--color-border` |
-| Border strong (inputs, chips, outline buttons) | `#7D857B` | `#6E7A72` | `--color-border-strong` |
+| Page background | `#F7F5EF` | `#0A0E0C` | `--color-bg` |
+| Surface (cards, inputs) | `#FFFFFF` | `#171F1B` | `--color-surface` |
+| Muted surface (pills, strips) | `#EFECE3` | `#212B26` | `--color-surface-muted` |
+| Border | `#D9D3C3` | `#313D36` | `--color-border` |
+| Border strong (inputs, chips, outline buttons) | `#7D857B` | `#727E76` | `--color-border-strong` |
 | Text | `#1D2420` | `#E9EEE9` | `--color-text` |
 | Text muted | `#566058` | `#A5B0A8` | `--color-text-muted` |
 | Primary (links, active text, focus ring) | `#1E3D31` | `#8FD0B0` | `--color-primary` / `--color-focus` |
@@ -29,8 +29,7 @@ Use the token file (`web/src/styles/tokens.css`). Never hardcode hex in componen
 | Brand hover fill | `#142A21` | `#377A5F` | `--color-brand-hover` |
 | Primary soft (selected card, owner strip) | `#EEF2EA` | `#1A2E25` | `--color-primary-soft` |
 | Text on brand | `#FFFFFF` | `#FFFFFF` | `--color-on-brand` |
-| Offer / bg | `#0B5E4D` / `#DDEFE9` | `#8EE0C3` / `#12302A` | `--color-offer`, `--color-offer-soft` |
-| Need / bg | `#A3361A` / `#FBE6DC` | `#F5A98F` / `#3A1F17` | `--color-need`, `--color-need-soft` |
+| Need accent (amber) / bg | `#875111` / `#FAECD0` | `#E6B25C` / `#2C2410` | `--color-need`, `--color-need-soft` |
 | Success text / bg | `#14532D` / `#DCFCE7` | `#86EFAC` / `#0F2A1D` | `--color-success-*` |
 | Warning text / bg | `#78350F` / `#FEF3C7` | `#FCD34D` / `#2D2209` | `--color-warning-*` |
 | Danger text / bg | `#991B1B` / `#FEE2E2` | `#FCA5A5` / `#341317` | `--color-danger-*` |
@@ -41,8 +40,8 @@ Use the token file (`web/src/styles/tokens.css`). Never hardcode hex in componen
 | Band icons (gold, landing band only) | `#E8B45A` | `#E8B45A` | `--color-band-icon` |
 
 Rules: text must meet WCAG AA (4.5:1; 3:1 for large text and UI borders) in **both** themes. Re-measure any new pair. Dark theme is a first-class theme on **every** screen, including the landing page (`[data-theme="dark"]`).
-**Measured 2026-11-09 (all pass):** text on bg 14.5 / 15.7; muted on bg 6.0 / 7.7 (on surface); white on brand 11.9 / 6.3; border-strong on surface 3.8 / 3.8; offer, need, info and warning pairs 5.6–9.7; band text 11.9 / 13.0; band body 7.9 / 8.7; gold band icons 6.3 / 8.1; white on brand hover 15.2 / 5.1.
-**Offer vs Need colours** (teal vs vermilion) are only for: the "Need" label on need cards, and the Your need ⇄ Offer pair in suggestions/exchange context. Never use them for status, buttons or decoration. Listing **types** are neutral (muted pill), not coloured.
+**Measured 2026-11-09 (all pass):** text on bg 14.5 / 15.7; muted on bg 6.0 / 7.7 (on surface); white on brand 11.9 / 6.3; border-strong on surface 3.8 / 3.9; need, info and warning pairs 5.2–9.7; band text 11.9 / 13.0; band body 7.9 / 8.7; gold band icons 6.3 / 8.1; white on brand hover 15.2 / 5.1.
+**Need accent** (amber; offers use the brand green, see §11) is only for: the "Need" label on need cards, and the Your need ⇄ Offer pair in suggestions/exchange context. Never use them for status, buttons or decoration. Listing **types** are neutral (muted pill), not coloured.
 
 ## 3. Typography
 Two families, self-hosted with `@fontsource` (no requests to Google at runtime):
@@ -242,6 +241,26 @@ Not yet designed: profile (incl. photo upload and crop), post-a-listing form (in
   - Listing/need cards dropped the empty grey "media strip"; the type pill moved inline above the title. The strip only comes back as a real item photo later.
   - The listing page shows a quieter "Meeting safely" note (not a tinted block competing with the main action) and the real **Request this** action (was "coming soon").
   - Read-only availability is now a short per-day list ("Tuesday · Morning, Evening"), not a 21-cell grid of mostly-empty boxes.
+- **2026-11-10, suggestions (M5c, Claude):** SUG-01 built from §1–§8 with existing tokens and components only.
+  - **One suggestion card** everywhere:
+    - Kind badge: **Mutual match** (success badge, swap icon) or **Relevant suggestion** (neutral badge, lightbulb icon). Words, icon and colour all differ.
+    - Type and category, then the title, which is **the** link. No separate "View" button, because it would duplicate the title link.
+    - Owner and modes.
+    - The API's reason in a need-amber box (the "your need ⇄ offer" pair).
+    - ✓ chips (primary-soft), then a **"Why this suggestion?"** disclosure with the API's sentences, the mutual proof and "Nothing is ever sent for you".
+    - Actions: **Request exchange** and **Not useful**. No score anywhere.
+  - The prototype's separate "For your need: …" line was dropped. The reason sentence already names the need, so mixed lists (Home) only add an "Open your need" link to it.
+  - **Not useful** hides the card at once and shows the §5 status line (success tint, `role="status"`) with **Undo**. Focus moves to Undo, and after Undo back to the card's title. The card returns in place, with no reload.
+  - Cards keep their own height (`align-items: start`), so opening "Why" on one card doesn't stretch its neighbours.
+  - **Where suggestions appear:**
+    - Home "Suggested for you · Optional" (top 3), after the activity and action rows.
+    - `/suggestions`: one section per open need, top 3 each, plus "See all N for this need".
+    - The owner's open need page: all suggestions for it, 6 per page, `?page=` in the URL.
+  - No new header item: Home and the need pages lead there, and the header stays at four links.
+  - **Profile:** "Campus (optional)" radio chips (campuses from the API, plus "Not saying"), with an honest hint about what other students can see.
+  - The listing page's Back link now also returns to suggestions or Home (`lib/backLink.ts`; only known in-app paths).
+  - Visual check: light and dark at 1366, light at 768, dark at 360 (iframe).
+
 - **Prototype rendering fixes to carry over** (not design changes):
   - White text on brand buttons.
   - The overlaps on the Landing heading, the Request heading, the Exchange title and the History rows.

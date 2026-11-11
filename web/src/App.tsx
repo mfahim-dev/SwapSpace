@@ -24,6 +24,7 @@ import { NotFoundPage } from './pages/NotFoundPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { SignUpPage } from './pages/SignUpPage'
 import { StatusPage } from './pages/StatusPage'
+import { SuggestionsPage } from './pages/SuggestionsPage'
 
 // All pages and their URLs in one place.
 export function AppRoutes() {
@@ -53,6 +54,7 @@ export function AppRoutes() {
           <Route path="needs/:id" element={<NeedDetailPage />} />
           <Route path="needs/:id/edit" element={<EditNeedPage />} />
           <Route path="me/needs" element={<MyNeedsPage />} />
+          <Route path="suggestions" element={<SuggestionsPage />} />
           <Route path="status" element={<StatusPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

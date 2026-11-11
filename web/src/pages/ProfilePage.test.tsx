@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client'
+import { getCampuses } from '../api/campuses'
 import { updateMe, type MyProfile } from '../api/me'
 import { renderWithAuth, SARA, SIGNED_IN } from '../test/renderWithAuth'
 import { ProfilePage } from './ProfilePage'
@@ -12,12 +13,18 @@ vi.mock('../api/me', async (importOriginal) => ({
   updateMe: vi.fn(),
 }))
 const updateMeMock = vi.mocked(updateMe)
+vi.mock('../api/campuses', () => ({ getCampuses: vi.fn() }))
+const DHAMTOUR = { id: '3e1f6a2b-7c4d-4e8f-9a0b-1c2d3e4f5a6b', slug: 'dhamtour', name: 'Dhamtour', description: null }
+const MAIN = { id: '3e1f6a2b-7c4d-4e8f-9a0b-1c2d3e4f5a6c', slug: 'main', name: 'Main campus', description: null }
 
 // Braces matter: if beforeEach RETURNS a function, Vitest runs it as cleanup after the
 // test. `() => updateMeMock.mockReset()` returns the mock, so Vitest would call updateMe()
 // once more after every test (that's how this bug was found).
 beforeEach(() => {
   updateMeMock.mockReset()
+  vi.mocked(getCampuses)
+    .mockReset()
+    .mockResolvedValue({ items: [DHAMTOUR, MAIN] })
 })
 
 function renderProfile(profile: MyProfile = SARA) {
@@ -137,5 +144,50 @@ describe('ProfilePage', () => {
   it('sends signed-out visitors to log in first', () => {
     renderWithAuth(<ProfilePage />, { path: '/profile' })
     expect(screen.getByTestId('location')).toHaveTextContent('/login?next=%2Fprofile')
+  })
+})
+
+describe('ProfilePage: campus', () => {
+  it('lists the campuses from the API plus "Not saying", with the current one chosen', async () => {
+    renderProfile({ ...SARA, displayName: 'Sara K.', campus: DHAMTOUR })
+
+    const group = await screen.findByRole('group', { name: 'Campus (optional)' })
+    expect(screen.getByRole('radio', { name: 'Dhamtour' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Main campus' })).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Not saying' })).not.toBeChecked()
+    expect(group).toHaveAccessibleDescription(/same campus/)
+  })
+
+  it('saves only the campus when only the campus changed', async () => {
+    const user = userEvent.setup()
+    updateMeMock.mockResolvedValue({ ...SARA, displayName: 'Sara K.', campus: MAIN })
+    renderProfile({ ...SARA, displayName: 'Sara K.', campus: DHAMTOUR })
+
+    await user.click(await screen.findByRole('radio', { name: 'Main campus' }))
+    await user.click(saveButton())
+
+    expect(updateMeMock).toHaveBeenCalledWith({ campusId: MAIN.id })
+    expect(await screen.findByText('Profile saved')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Main campus' })).toBeChecked()
+  })
+
+  it('"Not saying" sends null', async () => {
+    const user = userEvent.setup()
+    updateMeMock.mockResolvedValue({ ...SARA, displayName: 'Sara K.', campus: null })
+    renderProfile({ ...SARA, displayName: 'Sara K.', campus: DHAMTOUR })
+
+    await user.click(await screen.findByRole('radio', { name: 'Not saying' }))
+    await user.click(saveButton())
+
+    expect(updateMeMock).toHaveBeenCalledWith({ campusId: null })
+  })
+
+  it('still works when the campus list fails to load (the rest of the form stays usable)', async () => {
+    vi.mocked(getCampuses).mockRejectedValue(new ApiError(0, 'NETWORK_ERROR', "Can't reach the SwapSpace server."))
+    renderProfile({ ...SARA, displayName: 'Sara K.' })
+
+    expect(await screen.findByText(/couldn't load the campus list/)).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Campus (optional)' })).not.toBeInTheDocument()
+    expect(nameInput()).toBeEnabled()
   })
 })
