@@ -5,12 +5,14 @@ import {
   createCategorySchema,
   createSpotSchema,
   updateCategorySchema,
+  transferSuperAdminSchema,
   updateSpotSchema,
   updateUserSchema,
 } from "../schemas/admin.schema.js";
 import {
   createCategory,
   createSpot,
+  handOverSuperAdmin,
   listAllCategories,
   listAllSpotsForAdmin,
   listAudit,
@@ -33,6 +35,12 @@ export const getUsers: RequestHandler = async (req, res) => {
 export const patchUser: RequestHandler<IdParams> = async (req, res) => {
   const input = parseInput(updateUserSchema, req.body);
   res.status(200).json(await updateUser(currentUser(req), req.params.id, input));
+};
+
+// POST /api/v1/admin/super-admin/transfer
+export const postTransferSuperAdmin: RequestHandler = async (req, res) => {
+  const input = parseInput(transferSuperAdminSchema, req.body);
+  res.status(200).json(await handOverSuperAdmin(currentUser(req), input));
 };
 
 // GET /api/v1/admin/categories (hidden ones too)

@@ -8,6 +8,8 @@ import {
   RESTORE_REASONS,
   ROLE_LABELS,
   ROLE_REASONS,
+  SUPER_ADMIN_LABEL,
+  TRANSFER_REASONS,
 } from "../services/moderationRules.js";
 import {
   REPORT_LIMITS,
@@ -34,6 +36,8 @@ const reportOptions = {
     reinstateReasons: Object.entries(REINSTATE_REASONS).map(([code, label]) => ({ code, label })),
     roleReasons: Object.entries(ROLE_REASONS).map(([code, label]) => ({ code, label })),
     roles: Object.entries(ROLE_LABELS).map(([value, label]) => ({ value, label })),
+    superAdminLabel: SUPER_ADMIN_LABEL,
+    transferReasons: Object.entries(TRANSFER_REASONS).map(([code, label]) => ({ code, label })),
     // Hiding / suspending name the rule broken: the report reasons for that target type (above).
     limits: MODERATION_LIMITS,
   },

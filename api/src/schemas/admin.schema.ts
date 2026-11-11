@@ -1,7 +1,13 @@
 import { z } from "zod";
 import { AccountStatus, Role } from "../generated/prisma/enums.js";
 import { spotInputSchema } from "../services/campusSpot.service.js";
-import { MODERATION_LIMITS, MODERATION_ACTION_LABELS, REINSTATE_REASONS, ROLE_REASONS } from "../services/moderationRules.js";
+import {
+  MODERATION_ACTION_LABELS,
+  MODERATION_LIMITS,
+  REINSTATE_REASONS,
+  ROLE_REASONS,
+  TRANSFER_REASONS,
+} from "../services/moderationRules.js";
 import { REPORT_REASONS } from "../services/reportRules.js";
 import { paginationFields } from "./pagination.js";
 import { collapseWhitespace, CONTROL_CHARS, normaliseLineEndings } from "./text.js";
@@ -41,7 +47,12 @@ const oneLine = (label: string, min: number, max: number) =>
 
 // GET /api/v1/admin/users?q=fa23&role=moderator&status=suspended&page=1
 export const adminUsersQuerySchema = z.object({
-  q: z.string().trim().max(100, "Search can be at most 100 characters").optional().transform((v) => v || undefined),
+  q: z
+    .string()
+    .trim()
+    .max(100, "Search can be at most 100 characters")
+    .transform((v) => v || undefined)
+    .optional(),
   role: z.enum(Role, { error: "role must be member, moderator or admin" }).optional(),
   status: z.enum(AccountStatus, { error: "status must be active or suspended" }).optional(),
   ...paginationFields,
@@ -73,6 +84,19 @@ export const updateUserSchema = z
     if (!(input.reason in list)) ctx.addIssue({ code: "custom", path: ["reason"], message: "Choose one of the reasons" });
   });
 export type UpdateUserInput = z.output<typeof updateUserSchema>;
+
+const transferReasonCodes = Object.keys(TRANSFER_REASONS) as [keyof typeof TRANSFER_REASONS, ...(keyof typeof TRANSFER_REASONS)[]];
+
+// POST /api/v1/admin/super-admin/transfer: hand the super admin role to another active admin.
+export const transferSuperAdminSchema = z.strictObject(
+  {
+    userId: z.uuid({ error: "Choose an admin" }),
+    reason: z.enum(transferReasonCodes, { error: "Choose one of the reasons" }),
+    note,
+  },
+  { error: "Request body must be a JSON object" },
+);
+export type TransferSuperAdminInput = z.output<typeof transferSuperAdminSchema>;
 
 // ---------------------------------------------------------------------------------------
 // Categories (reference data: hidden, never deleted; the slug never changes)

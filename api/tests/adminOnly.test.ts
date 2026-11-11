@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createCategory,
   createSpot,
+  handOverSuperAdmin,
   listAllCategories,
   listAllSpotsForAdmin,
   listAudit,
@@ -25,9 +26,10 @@ vi.mock("../src/services/admin.service.js", () => ({
   listAllSpotsForAdmin: vi.fn(),
   createSpot: vi.fn(),
   updateSpot: vi.fn(),
+  handOverSuperAdmin: vi.fn(),
   listAudit: vi.fn(),
 }));
-const services = [listUsers, updateUser, listAllCategories, createCategory, updateCategory, listAllSpotsForAdmin, createSpot, updateSpot, listAudit].map((fn) =>
+const services = [listUsers, updateUser, listAllCategories, createCategory, updateCategory, listAllSpotsForAdmin, createSpot, updateSpot, listAudit, handOverSuperAdmin].map((fn) =>
   vi.mocked(fn),
 );
 
@@ -45,6 +47,7 @@ const note = "Agreed with the department for the pilot.";
 const ROUTES = [
   ["get", "/api/v1/admin/users", undefined, 200],
   ["patch", `/api/v1/admin/users/${ID}`, { role: "moderator", reason: "appointed", note }, 200],
+  ["post", "/api/v1/admin/super-admin/transfer", { userId: ID, reason: "leaving", note }, 200],
   ["get", "/api/v1/admin/categories", undefined, 200],
   ["post", "/api/v1/admin/categories", { slug: "data-structures", name: "Data structures" }, 201],
   ["patch", `/api/v1/admin/categories/${ID}`, { isActive: false }, 200],

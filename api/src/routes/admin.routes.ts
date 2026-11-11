@@ -16,6 +16,7 @@ import {
   patchUser,
   postCategory,
   postSpot,
+  postTransferSuperAdmin,
 } from "../controllers/admin.controller.js";
 import { exchangeWriteLimiter } from "../middleware/rateLimit.js";
 import { requireRole } from "../middleware/requireRole.js";
@@ -39,6 +40,8 @@ export function createAdminRouter(requireAuth: RequestHandler) {
   const adminOnly = requireRole("admin");
   router.get("/users", adminOnly, getUsers);
   router.patch("/users/:id", adminOnly, exchangeWriteLimiter, patchUser);
+  // Only the super admin succeeds (403 SUPER_ADMIN_ONLY for other admins, from the service).
+  router.post("/super-admin/transfer", adminOnly, exchangeWriteLimiter, postTransferSuperAdmin);
   router.get("/categories", adminOnly, getAdminCategories);
   router.post("/categories", adminOnly, exchangeWriteLimiter, postCategory);
   router.patch("/categories/:id", adminOnly, exchangeWriteLimiter, patchCategory);

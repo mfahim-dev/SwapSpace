@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SignedInUser } from "../src/lib/auth/types.js";
-import { changeAccountById } from "../src/services/account.service.js";
+import { changeAccountById, transferSuperAdmin } from "../src/services/account.service.js";
 import {
   createCategory,
   createSpot,
+  handOverSuperAdmin,
   listAudit,
   listUsers,
   updateCategory,
@@ -14,7 +15,7 @@ import { AppError } from "../src/utils/AppError.js";
 
 const { db } = vi.hoisted(() => ({
   db: {
-    profile: { findMany: vi.fn(), count: vi.fn(), findUniqueOrThrow: vi.fn() },
+    profile: { findMany: vi.fn(), count: vi.fn(), findUnique: vi.fn(), findUniqueOrThrow: vi.fn() },
     category: { findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), findMany: vi.fn() },
     campusSpot: { findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), findMany: vi.fn() },
     moderationAction: { create: vi.fn(), createMany: vi.fn(), findMany: vi.fn(), count: vi.fn() },
@@ -26,7 +27,7 @@ const { db } = vi.hoisted(() => ({
 }));
 vi.mock("../src/lib/prisma.js", () => ({ prisma: db }));
 // The account change itself (last admin, suspension effects) is tested in account.service.test.ts.
-vi.mock("../src/services/account.service.js", () => ({ changeAccountById: vi.fn() }));
+vi.mock("../src/services/account.service.js", () => ({ changeAccountById: vi.fn(), transferSuperAdmin: vi.fn() }));
 
 const ADMIN: SignedInUser = { userId: "aaaaaaaa-0000-4000-8000-000000000001", email: "admin@cuiatd.edu.pk", role: "admin" };
 const SARA = "bbbbbbbb-0000-4000-8000-000000000001";
@@ -37,6 +38,7 @@ const userRow = (id: string, over: object = {}) => ({
   email: "fa23-bcs-084@cuiatd.edu.pk",
   displayName: "Sara Khan",
   role: "member",
+  isSuperAdmin: false,
   accountStatus: "active",
   createdAt: new Date("2026-11-07T10:00:00Z"),
   campus: { name: "Dhamtour" },
@@ -63,6 +65,8 @@ beforeEach(() => {
     typeof arg === "function" ? (arg as (tx: unknown) => Promise<unknown>)(db) : Promise.all(arg as Promise<unknown>[]),
   );
   vi.mocked(changeAccountById).mockReset();
+  vi.mocked(transferSuperAdmin).mockReset();
+  db.profile.findUnique.mockResolvedValue({ isSuperAdmin: false }); // the viewer: an ordinary admin
 });
 
 describe("accounts", () => {
@@ -76,9 +80,44 @@ describe("accounts", () => {
       { email: { contains: "fa23\\_bcs", mode: "insensitive" } },
       { displayName: { contains: "fa23\\_bcs", mode: "insensitive" } },
     ]);
-    expect(page.items[0]).toMatchObject({ email: "fa23-bcs-084@cuiatd.edu.pk", campus: "Dhamtour", viewerCan: { changeRole: true, suspend: true, reinstate: false } });
+    expect(page.items[0]).toMatchObject({
+      email: "fa23-bcs-084@cuiatd.edu.pk",
+      campus: "Dhamtour",
+      viewerCan: { changeRole: true, makeAdmin: false, suspend: true, reinstate: false, makeSuperAdmin: false },
+    });
     // Your own row: nothing to do.
-    expect(page.items[1]!.viewerCan).toEqual({ changeRole: false, suspend: false, reinstate: false });
+    expect(Object.values(page.items[1]!.viewerCan).some(Boolean)).toBe(false);
+    expect(db.profile.findMany.mock.calls[0]![0].orderBy[0]).toEqual({ isSuperAdmin: "desc" }); // the super admin first
+  });
+
+  it("an ordinary admin can't touch other admins or the super admin; the super admin can", async () => {
+    const KAMAL = "aaaaaaaa-0000-4000-8000-000000000009";
+    const SUPER = "aaaaaaaa-0000-4000-8000-000000000008";
+    const rows = [userRow(SUPER, { role: "admin", isSuperAdmin: true }), userRow(KAMAL, { role: "admin" }), userRow(SARA)];
+    db.profile.findMany.mockResolvedValue(rows);
+    db.profile.count.mockResolvedValue(3);
+
+    const asAdmin = await listUsers(ADMIN, { page: 1, limit: 20 });
+    expect(asAdmin.items.map((r) => r.viewerCan)).toEqual([
+      { changeRole: false, makeAdmin: false, suspend: false, reinstate: false, makeSuperAdmin: false }, // the super admin
+      { changeRole: false, makeAdmin: false, suspend: false, reinstate: false, makeSuperAdmin: false }, // another admin
+      { changeRole: true, makeAdmin: false, suspend: true, reinstate: false, makeSuperAdmin: false }, // a member
+    ]);
+
+    db.profile.findUnique.mockResolvedValue({ isSuperAdmin: true }); // now the viewer is the super admin
+    const asSuper = await listUsers(ADMIN, { page: 1, limit: 20 });
+    expect(asSuper.items.map((r) => r.viewerCan)).toEqual([
+      { changeRole: false, makeAdmin: false, suspend: false, reinstate: false, makeSuperAdmin: false }, // still protected
+      { changeRole: true, makeAdmin: false, suspend: true, reinstate: false, makeSuperAdmin: true },
+      { changeRole: true, makeAdmin: true, suspend: true, reinstate: false, makeSuperAdmin: false },
+    ]);
+  });
+
+  it("hands the super admin role over through the shared function", async () => {
+    db.profile.findUniqueOrThrow.mockResolvedValue(userRow(SARA, { role: "admin", isSuperAdmin: true }));
+    const row = await handOverSuperAdmin(ADMIN, { userId: SARA, reason: "leaving", note: "Graduating in June." });
+    expect(transferSuperAdmin).toHaveBeenCalledWith(ADMIN.userId, SARA, { reason: "leaving", note: "Graduating in June." });
+    expect(row.isSuperAdmin).toBe(true);
   });
 
   it("changes an account through the shared function, with the audit details", async () => {
@@ -98,11 +137,11 @@ describe("accounts", () => {
     expect(changeAccountById).not.toHaveBeenCalled();
   });
 
-  it("404 for unknown accounts, LAST_ADMIN passed through", async () => {
+  it("404 for unknown accounts; the shared function's rules pass through", async () => {
     vi.mocked(changeAccountById).mockRejectedValueOnce(new AppError(404, "PROFILE_NOT_FOUND", "x"));
     await expect(updateUser(ADMIN, SARA, { role: "admin", reason: "appointed", note: "Second admin." })).rejects.toMatchObject({ statusCode: 404, code: "NOT_FOUND" });
-    vi.mocked(changeAccountById).mockRejectedValueOnce(new AppError(409, "LAST_ADMIN", "x"));
-    await expect(updateUser(ADMIN, SARA, { role: "member", reason: "stepped_down", note: "Leaving the pilot." })).rejects.toMatchObject({ code: "LAST_ADMIN" });
+    vi.mocked(changeAccountById).mockRejectedValueOnce(new AppError(403, "SUPER_ADMIN_ONLY", "x"));
+    await expect(updateUser(ADMIN, SARA, { role: "member", reason: "stepped_down", note: "Leaving the pilot." })).rejects.toMatchObject({ code: "SUPER_ADMIN_ONLY" });
   });
 });
 

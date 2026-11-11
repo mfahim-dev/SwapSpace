@@ -12,7 +12,7 @@ import type {
 } from "../schemas/admin.schema.js";
 import { toPage, type Page } from "../schemas/pagination.js";
 import { AppError } from "../utils/AppError.js";
-import { changeAccountById } from "./account.service.js";
+import { changeAccountById, transferSuperAdmin } from "./account.service.js";
 import { MODERATION_ACTION_LABELS, reasonLabelFor, type ModerationActionCode } from "./moderationRules.js";
 import { requireDatabase } from "./profile.service.js";
 import { escapeLike, isRecordNotFound, isUniqueViolation } from "./serviceHelpers.js";
@@ -31,11 +31,13 @@ export interface AdminUserRow {
   email: string; // admins need it: students write to the support address from it
   displayName: string | null;
   role: string;
+  isSuperAdmin: boolean;
   accountStatus: string;
   campus: string | null;
   createdAt: string;
-  // What the admin may do to this account right now (never to their own).
-  viewerCan: { changeRole: boolean; suspend: boolean; reinstate: boolean };
+  // What the viewer may do to this account right now. Never to their own account or to the
+  // super admin; only the super admin touches other admins (or makes new ones).
+  viewerCan: { changeRole: boolean; makeAdmin: boolean; suspend: boolean; reinstate: boolean; makeSuperAdmin: boolean };
 }
 
 const userSelect = {
@@ -43,6 +45,7 @@ const userSelect = {
   email: true,
   displayName: true,
   role: true,
+  isSuperAdmin: true,
   accountStatus: true,
   createdAt: true,
   campus: { select: { name: true } },
@@ -50,22 +53,33 @@ const userSelect = {
 
 type UserRow = Prisma.ProfileGetPayload<{ select: typeof userSelect }>;
 
-function toUserRow(row: UserRow, viewer: SignedInUser): AdminUserRow {
+// Mirrors the rules in account.service.ts (which enforces them); this only says what to show.
+function toUserRow(row: UserRow, viewer: SignedInUser, viewerIsSuperAdmin: boolean): AdminUserRow {
   const other = row.id !== viewer.userId;
+  const allowed = other && !row.isSuperAdmin && (viewerIsSuperAdmin || row.role !== "admin");
+  const activeAdmin = row.role === "admin" && row.accountStatus === "active";
   return {
     id: row.id,
     email: row.email,
     displayName: row.displayName,
     role: row.role,
+    isSuperAdmin: row.isSuperAdmin,
     accountStatus: row.accountStatus,
     campus: row.campus?.name ?? null,
     createdAt: row.createdAt.toISOString(),
     viewerCan: {
-      changeRole: other,
-      suspend: other && row.accountStatus === "active",
-      reinstate: other && row.accountStatus === "suspended",
+      changeRole: allowed,
+      makeAdmin: allowed && viewerIsSuperAdmin && row.role !== "admin",
+      suspend: allowed && row.accountStatus === "active",
+      reinstate: allowed && row.accountStatus === "suspended",
+      makeSuperAdmin: viewerIsSuperAdmin && other && activeAdmin && !row.isSuperAdmin,
     },
   };
+}
+
+async function isSuperAdmin(userId: string): Promise<boolean> {
+  const me = await requireDatabase().profile.findUnique({ where: { id: userId }, select: { isSuperAdmin: true } });
+  return me?.isSuperAdmin ?? false;
 }
 
 // GET /admin/users: search by email (incl. registration number) or display name.
@@ -84,19 +98,20 @@ export async function listUsers(viewer: SignedInUser, query: AdminUsersQuery): P
         }
       : {}),
   };
-  const [rows, total] = await db.$transaction([
+  const [rows, total, viewerIsSuperAdmin] = await Promise.all([
     db.profile.findMany({
       where,
-      // Staff first, then everyone by name: the people an admin looks for most.
-      orderBy: [{ role: "desc" }, { displayName: { sort: "asc", nulls: "last" } }, { email: "asc" }],
+      // The super admin, then staff, then everyone by name: the people an admin looks for most.
+      orderBy: [{ isSuperAdmin: "desc" }, { role: "desc" }, { displayName: { sort: "asc", nulls: "last" } }, { email: "asc" }],
       skip: (query.page - 1) * query.limit,
       take: query.limit,
       select: userSelect,
     }),
     db.profile.count({ where }),
+    isSuperAdmin(viewer.userId),
   ]);
   return toPage(
-    rows.map((row) => toUserRow(row, viewer)),
+    rows.map((row) => toUserRow(row, viewer, viewerIsSuperAdmin)),
     total,
     query.page,
     query.limit,
@@ -120,8 +135,22 @@ export async function updateUser(viewer: SignedInUser, id: string, input: Update
     if (err instanceof AppError && err.code === "PROFILE_NOT_FOUND") throw new AppError(404, "NOT_FOUND", "Account not found");
     throw err;
   }
-  const row = await requireDatabase().profile.findUniqueOrThrow({ where: { id }, select: userSelect });
-  return toUserRow(row, viewer);
+  const [row, viewerIsSuperAdmin] = await Promise.all([
+    requireDatabase().profile.findUniqueOrThrow({ where: { id }, select: userSelect }),
+    isSuperAdmin(viewer.userId),
+  ]);
+  return toUserRow(row, viewer, viewerIsSuperAdmin);
+}
+
+// POST /admin/super-admin/transfer: the super admin hands the role to another active admin.
+// Returns the new super admin's row (as the former super admin now sees it).
+export async function handOverSuperAdmin(
+  viewer: SignedInUser,
+  input: { userId: string; reason: string; note: string },
+): Promise<AdminUserRow> {
+  await transferSuperAdmin(viewer.userId, input.userId, { reason: input.reason, note: input.note });
+  const row = await requireDatabase().profile.findUniqueOrThrow({ where: { id: input.userId }, select: userSelect });
+  return toUserRow(row, viewer, false);
 }
 
 // ---------------------------------------------------------------------------------------
