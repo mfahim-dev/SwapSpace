@@ -90,6 +90,13 @@ Coursework project for **HCI** and **App Development**. **Solo developer** (M.Fa
     - Public `GET /api/v1/report-options`: reasons already filtered per target type, status labels, limits.
     - `viewerCan.report` on listings and needs (`!isOwn`).
     - Tests: API 495.
+  - M6b ✅ (branch `feat/web-report-dialog`, 2026-11-12, web):
+    - `components/reports/ReportAction.tsx`: a quiet "Report listing" / "Report need" link in the owner card (only when `viewerCan.report`), and "Report <name>" in the exchange page's person card (sends `exchangeId`). Native `<dialog>` form: reasons from `/report-options` (`api/reports.ts`, cached per visit, prefetched), details + counter, reassurance line before the buttons, Cancel · Send report. Focus starts on the first reason.
+    - API addition: each reason has **`detailsRequired`** (only `other`); the schema uses it too, so React never hard-codes "Other needs details".
+    - Success replaces the link with "Thanks for reporting. A moderator will review it." (focus moves there). 409 `ALREADY_REPORTED` = info line in the API's words. Other errors keep the dialog and the text; the API's 400 field messages show under the field.
+    - `/help` "How to report" section (no separate `/safety` page).
+    - Checked at 1366/390, light and dark. DESIGN.md §11 has the details.
+    - Tests: web 245, API 495.
 - **DECIDED (2026-11-09): `DESIGN.md` (repo root) is the single source of truth for UI.** The user designed "SwapSpace — Web Prototype v2" (Landing, Home, Browse, Listing, Request, Exchanges, Exchange) and wrote DESIGN.md; Claude may improve it (log in its §11). It **replaces** `docs/design-system.md` (old indigo/gradient look, kept as history). Look: paper + forest green, flat, 1px borders, no gradients/glows/glass/illustrations/emoji/ratings. Fonts: **Fraunces** (headings) + **Atkinson Hyperlegible Next** (body/UI), rem-based fluid scale. **Real photos only** (campus photo on the landing, owners' item photos; neutral fallbacks, never illustrations/stock/AI). **Profile photos kept** (approved real face, else initials). **Own date/time picker**, never native inputs. **Landing in light and dark.** **No ratings in v1.** **Phone layouts deferred** (site must still work from 360px). Status `rejected` is labelled **Declined**; labels and limits come from the API. Screen list/IDs stay in `docs/prototype-spec.md` (DESIGN.md wins on look and wording). **Reskin done (2026-11-09, branch `feat/web-reskin`):**
   - New `tokens.css` (DESIGN.md §2, flat `--color-brand`, band tokens) and a rewritten `index.css`, all class names kept.
   - Fonts swapped: Fraunces + Atkinson Hyperlegible Next.
