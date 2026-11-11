@@ -316,5 +316,11 @@ Not yet designed: profile (incl. photo upload and crop), post-a-listing form (in
     - Availability in forms and the Browse filter is a few chips: Weekdays / Weekends × Morning / Afternoon / Evening, plus "Flexible". This replaced the 21-box grid. The read-only view is unchanged.
     - The account menu switch reads "Search with /" and is a real switch, not On/Off text.
     - **Campus is required**, like the display name. The profile has no "Not saying". Post a listing, Post a need, Request and Home show one shared "Add … first" card or notice naming what's missing (`ProfileSetupCard`).
+    - **Suggestion cards match listing cards**:
+      - They use the listing grid (same column width), the same 132px media panel and title style, and a whole-card link.
+      - Cards in a row share one height, with the actions at the bottom.
+      - At most 3 "why" chips plus "+N more".
+      - "Why this suggestion?" opens a dialog (SUG-02), so a card never changes size.
+      - The owner's exchange modes are no longer repeated (the listing page shows them).
     - **The trust band is contained**: same width and 20px corners as the closing box, with the three promises in one row. It used to run edge to edge, wider than everything else on the page.
   - **Known drift, not fixed here:** the PUB-01 and HOME-01 rows in §9 still describe the pre-redesign Landing hero actions and Home; the 2026-11-09 log entries above are the current truth.

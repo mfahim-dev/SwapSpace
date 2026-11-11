@@ -1882,10 +1882,8 @@ time, .tabular { font-variant-numeric: tabular-nums; }
 /* Existing tokens only (no new colours).                                                 */
 /* ------------------------------------------------------------------------------------- */
 .suggestion-list { display: grid; gap: var(--space-4); }
-.suggestion-grid { display: grid; gap: var(--space-5); margin: 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); }
-/* Each card keeps its own height: opening "Why this suggestion?" on one card must not
-   stretch its neighbours into tall empty boxes. */
-.suggestion-grid { align-items: start; }
+/* Suggestions use the listing grid (.listing-grid): same column width as listing cards, and
+   cards in a row share one height (the "Why" text opens in a dialog, so nothing grows). */
 .suggestion-grid > li { min-width: 0; }
 .suggestion-grid.is-stale { opacity: 0.55; }
 .suggestion-groups { display: grid; gap: var(--space-10); }
@@ -1893,12 +1891,12 @@ time, .tabular { font-variant-numeric: tabular-nums; }
 .suggestion-group__title a { color: var(--color-text); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
 .suggestion-group__title a:hover { color: var(--color-primary); }
 
-.suggestion-card { display: flex; flex-direction: column; gap: var(--space-3); width: 100%; min-width: 0; }
-.suggestion-card__top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
-.suggestion-card__top .badge svg { flex: none; }
-/* Not a whole-card link (the card has its own buttons), so the title shows it's a link at rest. */
-.suggestion-card .listing-card__title a { color: var(--color-text); text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
-.suggestion-card .listing-card__title a:hover { color: var(--color-primary); text-decoration: underline; }
+.suggestion-card .badge svg { flex: none; }
+/* Whole-card link like listing cards; the buttons and links inside stay clickable above it. */
+.suggestion-card { position: relative; }
+.suggestion-card__reason a,
+.suggestion-card__why,
+.suggestion-card__actions { position: relative; z-index: 1; }
 .suggestion-card__owner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; font-weight: 600; }
 .suggestion-card__owner .muted { font-weight: 400; }
 .suggestion-card__reason { display: flex; gap: var(--space-2); align-items: flex-start; margin: 0; padding: var(--space-3); border-radius: var(--radius); background: var(--color-need-soft); color: var(--color-text); font-size: var(--text-secondary); overflow-wrap: anywhere; }
@@ -1907,23 +1905,13 @@ time, .tabular { font-variant-numeric: tabular-nums; }
 .tag--fit { border-color: var(--color-border); background: var(--color-primary-soft); color: var(--color-primary-soft-text); }
 .tag--fit svg { flex: none; }
 
-.suggestion-card__why { border-top: 1px solid var(--color-border); padding-top: var(--space-2); }
-.suggestion-card__why > summary {
-  display: flex;
-  align-items: center;
-  min-height: var(--touch-target);
-  color: var(--color-primary);
-  font-weight: 600;
-  font-size: var(--text-secondary);
-  cursor: pointer;
-}
-.suggestion-card__why > summary:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; border-radius: var(--radius-sm); }
-.suggestion-card__why > p { margin: var(--space-3) 0 0; }
 .check-list { display: grid; gap: var(--space-2); margin: var(--space-2) 0 0; padding: 0; list-style: none; font-size: var(--text-secondary); }
 .check-list li { display: flex; gap: var(--space-2); align-items: flex-start; }
 .check-list svg { flex: none; margin-top: 0.15rem; color: var(--color-primary); }
 
-.suggestion-card__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); padding-top: var(--space-2); }
+.suggestion-card__why { justify-self: start; align-self: flex-start; min-height: var(--touch-target); font-weight: 600; font-size: var(--text-secondary); }
+/* Actions sit at the bottom, so they line up across a row of equal-height cards. */
+.suggestion-card__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: auto; padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
 
 /* Inline status line with Undo (DESIGN.md §5 "Toast/status line"). Empty = takes no space. */
 .status-line:empty { display: none; }

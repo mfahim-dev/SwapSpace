@@ -39,9 +39,7 @@ export function ListingCard({
           grid keeps one rhythm. The owner's own photo goes here once listing photos exist;
           until then the fallback: a soft surface with the type icon. Decorative only (the
           type pill below names the type), so hidden from screen readers. */}
-      <div className={`listing-card__media listing-card__media--${mediaSurface(listing.type)}`} aria-hidden="true">
-        <Icon name={typeIcon(listing.type)} size={44} strokeWidth={1.5} />
-      </div>
+      <ListingMedia type={listing.type} />
       <div className="listing-card__body">
         <div className="listing-card__meta">
           <span className={`type-pill type-pill--${listing.type}`}>
@@ -92,5 +90,14 @@ export function ListingCard({
         </div>
       </div>
     </article>
+  )
+}
+
+// The card media panel on its own, shared with the suggestion card so both look the same.
+export function ListingMedia({ type }: { type: string }) {
+  return (
+    <div className={`listing-card__media listing-card__media--${mediaSurface(type)}`} aria-hidden="true">
+      <Icon name={typeIcon(type)} size={44} strokeWidth={1.5} />
+    </div>
   )
 }
