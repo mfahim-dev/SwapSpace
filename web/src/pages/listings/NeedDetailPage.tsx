@@ -159,10 +159,19 @@ function NeedView({ need, meta, flash, backTo, onClosed }: NeedViewProps) {
             </p>
           </header>
 
-          {closed && (
-            <Alert tone="info" title="This need is closed">
-              <p>Only you can see it. Closed needs can't be edited.</p>
+          {need.moderation ? (
+            <Alert
+              tone="warning"
+              title={`Hidden by a moderator${need.moderation.hiddenReasonLabel ? `: ${need.moderation.hiddenReasonLabel}` : ''}`}
+            >
+              <p>Other students can't see it any more. It stays here for your records.</p>
             </Alert>
+          ) : (
+            closed && (
+              <Alert tone="info" title="This need is closed">
+                <p>Only you can see it. Closed needs can't be edited.</p>
+              </Alert>
+            )
           )}
 
           <section className="card" aria-labelledby="need-details-heading">

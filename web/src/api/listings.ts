@@ -55,6 +55,8 @@ export interface Listing {
   owner: { id: string; displayName: string | null; activeListings?: number } // the count: detail only
   // Decided by the API: show Edit/Archive only when it says so.
   viewerCan: { edit: boolean; archive: boolean; report: boolean } // report: anyone but the owner
+  // Only on GET /:id, for the owner and staff: why a moderator hid it (null if not hidden).
+  moderation?: { hiddenReasonLabel: string | null; hiddenAt: string } | null
   createdAt: string
   updatedAt: string
 }

@@ -16,10 +16,11 @@ interface UserMenuProps {
   name: string
   email: string
   initials: string
+  canModerate?: boolean // from GET /me viewerCan.moderate
   onSignOut: () => void
 }
 
-export function UserMenu({ name, email, initials, onSignOut }: UserMenuProps) {
+export function UserMenu({ name, email, initials, canModerate = false, onSignOut }: UserMenuProps) {
   const [open, setOpen] = useState(false)
   const [theme, setTheme] = useState<Theme>(currentTheme)
   const searchShortcut = useSearchShortcutEnabled()
@@ -28,7 +29,8 @@ export function UserMenu({ name, email, initials, onSignOut }: UserMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null)
   const nextTheme: Theme = theme === 'dark' ? 'light' : 'dark'
 
-  const items = () => Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"]') ?? [])
+  const items = () =>
+    Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"]') ?? [])
 
   // Focus the first item when the menu opens.
   useEffect(() => {
@@ -114,6 +116,12 @@ export function UserMenu({ name, email, initials, onSignOut }: UserMenuProps) {
               <Icon name="user" size={18} />
               Your profile
             </Link>
+            {canModerate && (
+              <Link to="/moderation" role="menuitem" className="user-menu__item" onClick={() => close(false)}>
+                <Icon name="shield" size={18} />
+                Moderation
+              </Link>
+            )}
             <button type="button" role="menuitem" className="user-menu__item" onClick={switchTheme}>
               <Icon name={nextTheme === 'dark' ? 'moon' : 'sun'} size={18} />
               Switch to {nextTheme} mode

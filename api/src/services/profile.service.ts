@@ -21,6 +21,8 @@ export interface MyProfile {
   campus: PublicCampus | null;
   role: Profile["role"];
   accountStatus: Profile["accountStatus"];
+  // Which staff areas the website shows (account menu links). The routes check again.
+  viewerCan: { moderate: boolean; administer: boolean };
   createdAt: string;
   updatedAt: string;
 }
@@ -42,6 +44,10 @@ function toMyProfile(profile: ProfileRow): MyProfile {
     campus: profile.campus ? toPublicCampus(profile.campus) : null,
     role: profile.role,
     accountStatus: profile.accountStatus,
+    viewerCan: {
+      moderate: profile.role === "moderator" || profile.role === "admin", // /moderation
+      administer: profile.role === "admin", // /admin/* (M6f)
+    },
     createdAt: profile.createdAt.toISOString(),
     updatedAt: profile.updatedAt.toISOString(),
   };

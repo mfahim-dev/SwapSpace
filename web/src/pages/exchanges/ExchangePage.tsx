@@ -178,7 +178,11 @@ function ExchangeView({ exchange, meta, profile, flash, onUpdated, onStale }: Ex
   const endEvent = ended
     ? [...(exchange.events ?? [])]
         .reverse()
-        .find((e) => ['rejected', 'cancelled', 'withdrawn', 'listing_archived'].includes(e.type))
+        .find((e) =>
+          ['rejected', 'cancelled', 'withdrawn', 'listing_archived', 'listing_hidden', 'account_suspended'].includes(
+            e.type,
+          ),
+        )
     : undefined
 
   return (

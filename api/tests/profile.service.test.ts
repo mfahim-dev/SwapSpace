@@ -49,7 +49,12 @@ describe("getOrCreateMyProfile", () => {
       update: {},
       include: { campus: true },
     });
-    expect(profile).toMatchObject({ id: auth.userId, role: "member", accountStatus: "active" });
+    expect(profile).toMatchObject({
+      id: auth.userId,
+      role: "member",
+      accountStatus: "active",
+      viewerCan: { moderate: false, administer: false },
+    });
     expect(profile.createdAt).toBe("2026-11-07T10:00:00.000Z");
   });
 

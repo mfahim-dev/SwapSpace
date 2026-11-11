@@ -15,6 +15,8 @@ export interface Need {
   closedAt: string | null
   owner: { id: string; displayName: string | null }
   viewerCan: { edit: boolean; close: boolean; report: boolean }
+  // Only on GET /:id, for the owner and staff: why a moderator hid it (null if not hidden).
+  moderation?: { hiddenReasonLabel: string | null; hiddenAt: string } | null
   createdAt: string
   updatedAt: string
 }

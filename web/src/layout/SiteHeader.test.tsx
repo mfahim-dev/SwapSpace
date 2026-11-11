@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import { MEMBER, MODERATOR } from '../test/moderationFixtures'
 import { renderWithAuth, SARA, SIGNED_IN } from '../test/renderWithAuth'
 import { SiteHeader } from './SiteHeader'
 
@@ -45,6 +46,21 @@ describe('SiteHeader', () => {
 
     expect(toggle).toHaveAttribute('aria-checked', 'false')
     expect(localStorage.getItem('swapspace-search-shortcut')).toBe('off')
+  })
+
+  it('shows the Moderation link in the account menu only when the API says so', async () => {
+    const user = userEvent.setup()
+    const { unmount } = renderWithAuth(<SiteHeader />, {
+      session: SIGNED_IN,
+      account: { status: 'ready', profile: MODERATOR },
+    })
+    await user.click(screen.getByRole('button', { name: 'Your account' }))
+    expect(screen.getByRole('menuitem', { name: 'Moderation' })).toHaveAttribute('href', '/moderation')
+    unmount()
+
+    renderWithAuth(<SiteHeader />, { session: SIGNED_IN, account: { status: 'ready', profile: MEMBER } })
+    await user.click(screen.getByRole('button', { name: 'Your account' }))
+    expect(screen.queryByRole('menuitem', { name: 'Moderation' })).not.toBeInTheDocument()
   })
 
   it('shows only log in / sign up to signed-out visitors', () => {

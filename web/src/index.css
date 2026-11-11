@@ -2050,3 +2050,39 @@ time, .tabular { font-variant-numeric: tabular-nums; }
 }
 .report-dialog__assurance svg { flex: none; margin-top: 0.15rem; color: var(--color-brand); }
 .report-dialog .alert { margin-top: var(--space-4); }
+
+/* --- Moderation (MOD-01 queue, MOD-02 case) --------------------------- */
+.moderation-filters { margin-bottom: var(--space-6); }
+.case-list { display: grid; gap: var(--space-3); margin: 0 0 var(--space-6); padding: 0; list-style: none; }
+.case-row { position: relative; display: grid; gap: var(--space-2); }
+.case-row:hover { border-color: var(--color-border-strong); }
+.case-row__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.case-row__title { margin: 0; font-size: 1.25rem; overflow-wrap: anywhere; }
+.case-row__link { color: var(--color-text); text-decoration: none; }
+/* The title link covers the whole card, so the row is one big target (one link per row). */
+.case-row__link::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.case-row__link:focus-visible { outline: none; }
+.case-row:has(.case-row__link:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.case-row p { margin: 0; }
+.case-row__reasons { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.case-row__count { font-weight: 700; }
+.case-reports { display: grid; gap: var(--space-4); margin: var(--space-4) 0 0; padding: 0; list-style: none; }
+.case-reports__item { padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
+.case-reports__item:first-child { padding-top: 0; border-top: 0; }
+.case-reports__head { margin: 0 0 var(--space-2); }
+.moderation-quote {
+  margin: var(--space-2) 0;
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--color-border-strong);
+  background: var(--color-surface-muted);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.moderation-note { margin: var(--space-1) 0 0; color: var(--color-text); overflow-wrap: anywhere; }
+.moderation-actions .editor-aside__label { margin-bottom: var(--space-4); }
+.moderation-actions .owner-card__actions { margin-bottom: var(--space-3); }
+.detail-layout__head .exchange-header { margin-bottom: 0; }
+.detail-layout__head .exchange-status-line { margin: var(--space-4) 0 0; }
+.moderation-actions__danger { color: var(--color-danger); }
+.report-dialog .dialog__body { margin: 0 0 var(--space-4); }
