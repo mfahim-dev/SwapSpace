@@ -83,7 +83,7 @@ Report real results only.
 ```
 Signed out
 ├── PUB-01  Landing (/)
-├── AUTH-01 Sign up (/signup) ──► AUTH-02 Check your email ──► AUTH-03 Email confirmed / link failed
+├── AUTH-01 Sign up (/signup) ──► AUTH-02 Enter your code ──► Profile set-up
 ├── AUTH-04 Log in (/login)
 └── AUTH-05 Forgot / reset password (optional)
 
@@ -226,17 +226,19 @@ Programming & Software · Databases · Networks & Computer Systems · AI & Data 
 - **Validation (as built):** only `@cuiatd.edu.pk` emails ("Use your university email."); password hint "At least 8 characters. Don't reuse a password from another site."; weak password: "That password is too weak. Use at least 8 characters with a mix of letters and numbers."; "The passwords don't match." Errors appear under each field, and a top alert reads "Couldn't create your account".
 - **States:** default · typing · field errors · submitting ("Creating account…") · server error.
 
-#### AUTH-02 Check your email (built)
-- **Content:** "Check your email" · "We sent you a confirmation link. Open it to activate your account." · tips: check spam or junk; make sure you typed your university email correctly; if you already have an account, no new email is sent · "Sign up again".
+#### AUTH-02 Enter your code (built 2026-11-13, replaced "Check your email")
+- **Content:** "Enter your code" · "We sent a 6-digit code to <email>. Enter it here to activate your account." · field **6-digit code** (large spaced digits, numeric keyboard, phones offer the code from the email; spaces/dashes from a paste are dropped) · **Confirm email** · "Didn't get it?" tips (spam folder, typo, existing account → Log in) · **Send a new code** (60 s cooldown) · "Wrong email? Sign up again".
+- **States:** code incomplete ("Enter all 6 digits from the email.") · wrong or expired code ("That code is wrong or has expired. Check the digits, or send a new code.") · after a reload the page also asks for the email · correct code → signed in → `/profile`.
+- Reached from sign-up and from log-in ("Please confirm your email first…" + **Enter your code**).
 
-#### AUTH-03 Email confirmed / link failed (built)
-- **Two variants (as built):** "Email confirmed": "Your account is active. Log in to get started." + **Log in** · "That link didn't work" (expired or used) + **Go to log in**.
+#### AUTH-03 Email confirmed / link failed (built, legacy)
+- Only for confirmation links sent before the switch to codes. "Email confirmed" + **Log in** · "That link didn't work" + **Go to log in**.
 
 #### AUTH-04 Log in (built)
 - **Content:** "Welcome back" · "Log in to continue swapping on campus." · University email, Password · **Log in** · "Create an account". Error alert: "Couldn't log you in" (e.g. "That email and password don't match. Check them and try again.").
 
 #### AUTH-05 Forgot / reset password (optional, not planned for v1)
-- Email field → "Check your email" → new password + confirm → "Password changed". Design it only if you want the prototype complete. (Planned later: a 6-digit email code instead of a link, before user testing.)
+- Email field → "Check your email" → new password + confirm → "Password changed". Design it only if you want the prototype complete. (If built, use a 6-digit code like AUTH-02, not a link.)
 
 #### SYS-01 Account blocked (built)
 - **Variants:** **Suspended**, "You can't use SwapSpace right now" + message + **Log out**. **Wrong email domain**, "Campus email required" + "You're signed in as X. Log out and sign up again with your university email." + **Log out**.

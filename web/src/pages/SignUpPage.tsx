@@ -89,7 +89,7 @@ export function SignUpPage() {
       setFormError(result.message)
       return
     }
-    navigate('/signup/check-email', { state: { email: email.trim() } })
+    navigate('/signup/verify', { state: { email: email.trim(), justSent: true } })
   }
 
   return (
@@ -148,7 +148,8 @@ export function SignUpPage() {
           )}
         </button>
         <p className="small muted" style={{ margin: 0 }}>
-          We'll email you a link to confirm it's really you. Your email stays private: other students never see it.
+          We'll email you a 6-digit code to confirm it's really you. Your email stays private: other students never see
+          it.
         </p>
       </form>
 

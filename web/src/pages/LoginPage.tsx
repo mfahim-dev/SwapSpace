@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
-import { logIn, resendConfirmation } from '../auth/authActions'
+import { logIn } from '../auth/authActions'
 import { useAuth } from '../auth/AuthContext'
 import { safeNextPath } from '../auth/redirect'
 import { Alert, Spinner } from '../components/ui/Feedback'
@@ -26,7 +26,6 @@ export function LoginPage() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [formError, setFormError] = useState<{ code: string; message: string } | null>(null)
   const [submitting, setSubmitting] = useState(false)
-  const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent' | string>('idle')
   const emailRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
 
@@ -36,7 +35,6 @@ export function LoginPage() {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     setFormError(null)
-    setResendState('idle')
 
     const errors: FieldErrors = {}
     const trimmed = email.trim()
@@ -54,12 +52,6 @@ export function LoginPage() {
     // On success the session listener updates `session`, and the redirect above runs.
   }
 
-  async function handleResend() {
-    setResendState('sending')
-    const result = await resendConfirmation(email.trim())
-    setResendState(result.ok ? 'sent' : result.message)
-  }
-
   return (
     <AuthLayout>
       <div className="auth-card__header">
@@ -72,21 +64,12 @@ export function LoginPage() {
           <p>{formError.message}</p>
           {formError.code === 'email_not_confirmed' && (
             <p>
-              {resendState === 'sent' ? (
-                'A new confirmation link is on its way. Check your inbox (and spam folder).'
-              ) : (
-                <button
-                  type="button"
-                  className="link-button"
-                  onClick={() => void handleResend()}
-                  disabled={resendState === 'sending'}
-                >
-                  {resendState === 'sending' ? 'Sending…' : 'Send the confirmation link again'}
-                </button>
-              )}
+              {/* The code page can also send a new code if the first one is lost or expired. */}
+              <Link to="/signup/verify" state={{ email: email.trim() }}>
+                Enter your code
+              </Link>
             </p>
           )}
-          {resendState !== 'idle' && resendState !== 'sending' && resendState !== 'sent' && <p>{resendState}</p>}
         </Alert>
       )}
 
