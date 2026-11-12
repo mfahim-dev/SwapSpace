@@ -18,7 +18,7 @@ import { createReportsRouter } from "./reports.routes.js";
 interface ApiV1Deps {
   requireAuth: RequestHandler;
   allowedEmailDomains: readonly string[];
-  supportEmail?: string | undefined;
+  supportEmail?: string | null;
 }
 
 // All versioned endpoints live under /api/v1.

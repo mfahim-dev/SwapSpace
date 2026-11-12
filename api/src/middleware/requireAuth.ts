@@ -6,7 +6,7 @@ import { AppError } from "../utils/AppError.js";
 
 
 // The message a suspended student sees. With a support address (SUPPORT_EMAIL) it says where to write.
-export function suspendedMessage(supportEmail?: string): string {
+export function suspendedMessage(supportEmail?: string | null): string {
   return supportEmail
     ? `Your account is suspended. If you think this is a mistake, email ${supportEmail}.`
     : "Your account is suspended. Contact a SwapSpace admin if you think this is a mistake.";
@@ -16,7 +16,7 @@ interface RequireAuthOptions {
   verifier: TokenVerifier | null;
   allowedEmailDomains: readonly string[];
   lookupAccount: AccountLookup;
-  supportEmail?: string | undefined; // shown to suspended students (SUPPORT_EMAIL)
+  supportEmail?: string | null; // shown to suspended students (SUPPORT_EMAIL)
 }
 
 // Builds the middleware every signed-in route goes through. In order:

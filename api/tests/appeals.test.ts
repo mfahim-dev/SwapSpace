@@ -57,7 +57,7 @@ describe("POST /api/v1/appeals", () => {
 });
 
 describe("support email for suspended accounts (docs/moderation.md §4a)", () => {
-  async function appWith(supportEmail?: string) {
+  async function appWith(supportEmail: string | null) {
     const t = await createTestAuth();
     const app = createApp({
       tokenVerifier: t.verifier,
@@ -77,15 +77,15 @@ describe("support email for suspended accounts (docs/moderation.md §4a)", () =>
   });
 
   it("without it, the message has no address", async () => {
-    const { app, bearer } = await appWith(undefined);
+    const { app, bearer } = await appWith(null);
     const res = await request(app).get("/api/v1/me").set("Authorization", bearer);
     expect(res.body.error.message).not.toContain("@");
   });
 
   it("GET /auth/config serves it before sign-in (null when unset)", async () => {
-    const make = (supportEmail?: string) =>
+    const make = (supportEmail: string | null) =>
       createApp({ tokenVerifier: null, allowedEmailDomains: ["cuiatd.edu.pk"], lookupAccount: async () => ({ role: "member", accountStatus: "active" }), supportEmail });
     expect((await request(make("help@example.test")).get("/api/v1/auth/config")).body.supportEmail).toBe("help@example.test");
-    expect((await request(make()).get("/api/v1/auth/config")).body.supportEmail).toBeNull();
+    expect((await request(make(null)).get("/api/v1/auth/config")).body.supportEmail).toBeNull();
   });
 });

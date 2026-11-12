@@ -35,6 +35,7 @@ export async function createTestAuth() {
   const app = createApp({
     tokenVerifier: verifier,
     allowedEmailDomains: ["cuiatd.edu.pk"],
+    supportEmail: null, // never the developer's own .env value
     lookupAccount: async ({ userId }) =>
       accounts.get(userId) ?? { role: "member", accountStatus: "active" },
   });
