@@ -12,6 +12,7 @@ import { createListingsRouter } from "./listings.routes.js";
 import { createMatchesRouter } from "./matches.routes.js";
 import { createMeRouter } from "./me.routes.js";
 import { createNeedsRouter } from "./needs.routes.js";
+import { createProfileOptionsRouter, createProfilesRouter, createProgrammesRouter } from "./profiles.routes.js";
 import { createReportOptionsRouter } from "./reportOptions.routes.js";
 import { createReportsRouter } from "./reports.routes.js";
 
@@ -31,6 +32,8 @@ export function createApiV1Router({ requireAuth, allowedEmailDomains, supportEma
   router.use("/listing-options", createListingOptionsRouter()); // public
   router.use("/exchange-options", createExchangeOptionsRouter()); // public
   router.use("/report-options", createReportOptionsRouter()); // public
+  router.use("/profile-options", createProfileOptionsRouter()); // public
+  router.use("/programmes", createProgrammesRouter()); // public
   router.use("/listings", createListingsRouter(requireAuth)); // signed in
   router.use("/needs", createNeedsRouter(requireAuth)); // signed in
   router.use("/matches", createMatchesRouter(requireAuth)); // signed in, own needs only
@@ -38,6 +41,7 @@ export function createApiV1Router({ requireAuth, allowedEmailDomains, supportEma
   router.use("/campus-spots", createCampusSpotsRouter(requireAuth)); // signed in
   router.use("/reports", createReportsRouter(requireAuth)); // signed in
   router.use("/appeals", createAppealsRouter(requireAuth)); // signed in, own hidden posts
+  router.use("/profiles", createProfilesRouter(requireAuth)); // signed in
   router.use("/admin", createAdminRouter(requireAuth)); // staff only (members get 404)
   router.use("/me", createMeRouter(requireAuth));
   return router;

@@ -7,7 +7,9 @@ import {
   handOverSuperAdmin,
   listAudit,
   listUsers,
+  createProgramme,
   updateCategory,
+  updateProgramme,
   updateSpot,
   updateUser,
 } from "../src/services/admin.service.js";
@@ -18,6 +20,7 @@ const { db } = vi.hoisted(() => ({
     profile: { findMany: vi.fn(), count: vi.fn(), findUnique: vi.fn(), findUniqueOrThrow: vi.fn() },
     category: { findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), findMany: vi.fn() },
     campusSpot: { findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), findMany: vi.fn() },
+    programme: { findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), findMany: vi.fn() },
     moderationAction: { create: vi.fn(), createMany: vi.fn(), findMany: vi.fn(), count: vi.fn() },
     listing: { findMany: vi.fn() },
     need: { findMany: vi.fn() },
@@ -226,6 +229,7 @@ describe("listAudit", () => {
     db.exchangeRequest.findMany.mockResolvedValue([]);
     db.category.findMany.mockResolvedValue([{ id: CAT, name: "Databases" }]);
     db.campusSpot.findMany.mockResolvedValue([]);
+    db.programme.findMany.mockResolvedValue([]);
 
     const page = await listAudit({ page: 1, limit: 20 });
 
@@ -234,5 +238,53 @@ describe("listAudit", () => {
       ["Hid a category", null, "Databases"],
       ["Suspended the account", "Harassment or misuse of contact details", "Sara Khan"],
     ]);
+  });
+});
+
+describe("programmes (admin-managed, never seeded)", () => {
+  const PROG = "eeeeeeee-0000-4000-8000-000000000001";
+  const programme = (over: object = {}) => ({
+    id: PROG,
+    code: "BCS",
+    name: "BS Computer Science",
+    isActive: true,
+    sortOrder: 0,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    _count: { profiles: 3 },
+    ...over,
+  });
+
+  it("adds a programme and writes a programme_add audit row in the same transaction", async () => {
+    db.programme.findFirst.mockResolvedValue(null);
+    db.programme.create.mockResolvedValue(programme({ _count: { profiles: 0 } }));
+
+    const result = await createProgramme(ADMIN, { code: "BCS", name: "BS Computer Science", sortOrder: 0 });
+
+    expect(result).toEqual({ id: PROG, code: "BCS", name: "BS Computer Science", isActive: true, sortOrder: 0, profileCount: 0 });
+    expect(db.moderationAction.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ action: "programme_add", targetType: "programme", targetId: PROG }),
+    });
+  });
+
+  it("refuses a code or name that already exists (409 PROGRAMME_EXISTS)", async () => {
+    db.programme.findFirst.mockResolvedValue({ id: PROG });
+
+    await expect(createProgramme(ADMIN, { code: "BCS", name: "bs computer science", sortOrder: 0 })).rejects.toMatchObject({
+      statusCode: 409,
+      code: "PROGRAMME_EXISTS",
+    });
+    expect(db.programme.create).not.toHaveBeenCalled();
+  });
+
+  it("hiding writes programme_hide with before/after", async () => {
+    db.programme.findUnique.mockResolvedValue(programme());
+    db.programme.update.mockResolvedValue(programme({ isActive: false }));
+
+    await updateProgramme(ADMIN, PROG, { isActive: false });
+
+    expect(db.moderationAction.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ action: "programme_hide", details: { isActive: [true, false] } })],
+    });
   });
 });

@@ -7,6 +7,24 @@ import { AppError } from "../utils/AppError.js";
 import { fieldError } from "../utils/validation.js";
 import { toPublicCampus, type PublicCampus } from "./campus.service.js";
 import { instagramContact, whatsappContact, type InstagramContact, type WhatsappContact } from "./contactRules.js";
+import {
+  suggestFromEmail,
+  type DetailField,
+  type GenderCode,
+  type LanguageCode,
+  type SemesterCode,
+  type VisibilityCode,
+} from "./profileRules.js";
+
+export interface PublicProgramme {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export function toPublicProgramme(p: { id: string; code: string; name: string }): PublicProgramme {
+  return { id: p.id, code: p.code, name: p.name };
+}
 
 // What GET /me returns. Fields are listed explicitly so a column added to the
 // table later is never leaked by accident.
@@ -19,6 +37,16 @@ export interface MyProfile {
   savedContacts: { whatsapp: WhatsappContact | null; instagram: InstagramContact | null };
   // Optional. Gives "You're both at Dhamtour" in suggestions.
   campus: PublicCampus | null;
+  // Optional details (docs/profile-photo.md §2): codes here; labels come from /profile-options.
+  headline: string | null;
+  programme: PublicProgramme | null;
+  semester: SemesterCode | null;
+  languages: LanguageCode[];
+  gender: GenderCode | null;
+  visibility: Record<DetailField, VisibilityCode>;
+  // Read from a registration-number email (sp24-bcs-084@...): the student confirms them.
+  // Only filled while the field is still empty; programme only if an admin added that code.
+  suggested: { programme: PublicProgramme | null; semester: SemesterCode | null };
   role: Profile["role"];
   accountStatus: Profile["accountStatus"];
   // Which staff areas the website shows (account menu links). The routes check again.
@@ -29,10 +57,10 @@ export interface MyProfile {
 }
 
 // Every profile read loads its campus with it.
-const profileInclude = { campus: true } satisfies Prisma.ProfileInclude;
+const profileInclude = { campus: true, programme: true } satisfies Prisma.ProfileInclude;
 type ProfileRow = Prisma.ProfileGetPayload<{ include: typeof profileInclude }>;
 
-function toMyProfile(profile: ProfileRow): MyProfile {
+function toMyProfile(profile: ProfileRow, suggested: MyProfile["suggested"]): MyProfile {
   return {
     id: profile.id,
     email: profile.email,
@@ -43,6 +71,18 @@ function toMyProfile(profile: ProfileRow): MyProfile {
       instagram: profile.instagramHandle ? instagramContact(profile.instagramHandle) : null,
     },
     campus: profile.campus ? toPublicCampus(profile.campus) : null,
+    headline: profile.headline,
+    programme: profile.programme ? toPublicProgramme(profile.programme) : null,
+    semester: profile.semester as SemesterCode | null,
+    languages: (profile.languages ?? []) as LanguageCode[],
+    gender: profile.gender as GenderCode | null,
+    visibility: {
+      programme: profile.programmeVisibility,
+      semester: profile.semesterVisibility,
+      languages: profile.languagesVisibility,
+      gender: profile.genderVisibility,
+    },
+    suggested,
     role: profile.role,
     accountStatus: profile.accountStatus,
     viewerCan: {
@@ -118,9 +158,26 @@ export async function getAccountForAuth(auth: AuthUser): Promise<AccountInfo> {
   return { role, accountStatus };
 }
 
+// What the registration number suggests for the fields that are still empty.
+async function suggestionsFor(profile: ProfileRow, today = new Date()): Promise<MyProfile["suggested"]> {
+  const { programmeCode, semester } = suggestFromEmail(profile.email, today);
+  const programme =
+    !profile.programmeId && programmeCode
+      ? await requireDatabase().programme.findFirst({ where: { code: programmeCode, isActive: true } })
+      : null;
+  return {
+    programme: programme ? toPublicProgramme(programme) : null,
+    semester: profile.semester ? null : semester,
+  };
+}
+
+async function toMyProfileWithSuggestions(profile: ProfileRow): Promise<MyProfile> {
+  return toMyProfile(profile, await suggestionsFor(profile));
+}
+
 // GET /me
 export async function getOrCreateMyProfile(auth: AuthUser): Promise<MyProfile> {
-  return toMyProfile(await findOrCreateProfileRow(auth));
+  return toMyProfileWithSuggestions(await findOrCreateProfileRow(auth));
 }
 
 // PATCH /me: changes only the fields the user sent, and only on their OWN row.
@@ -137,6 +194,15 @@ export async function updateMyProfile(
     const campus = await db.campus.findFirst({ where: { id: input.campusId, isActive: true }, select: { id: true } });
     if (!campus) throw fieldError("campusId", "Choose one of the campuses");
   }
+  // Same for programmes. Someone whose programme was hidden later keeps it until they change it.
+  if (input.programmeId) {
+    const programme = await db.programme.findFirst({
+      where: { id: input.programmeId, isActive: true },
+      select: { id: true },
+    });
+    if (!programme) throw fieldError("programmeId", "Choose one of the programmes");
+  }
+  const visibility = input.visibility ?? {};
 
   const profile = await db.profile.update({
     where: { id: auth.userId },
@@ -149,8 +215,17 @@ export async function updateMyProfile(
       whatsappE164: input.whatsapp,
       instagramHandle: input.instagram,
       campusId: input.campusId,
+      headline: input.headline,
+      programmeId: input.programmeId,
+      semester: input.semester,
+      languages: input.languages,
+      gender: input.gender,
+      programmeVisibility: visibility.programme,
+      semesterVisibility: visibility.semester,
+      languagesVisibility: visibility.languages,
+      genderVisibility: visibility.gender,
     },
     include: profileInclude,
   });
-  return toMyProfile(profile);
+  return toMyProfileWithSuggestions(profile);
 }
