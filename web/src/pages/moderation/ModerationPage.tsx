@@ -1,6 +1,8 @@
+import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { listReportCases, type ReportCaseRow } from '../../api/moderation'
 import { loadReportOptions, type ReportOptions } from '../../api/reports'
+import { ModerationHeader } from '../../components/moderation/ModerationHeader'
 import { RequireStaff } from '../../components/moderation/RequireStaff'
 import { TARGET_WORDS, targetName, targetStateBadge } from '../../components/moderation/moderationDisplay'
 import { Spinner } from '../../components/ui/Feedback'
@@ -27,10 +29,15 @@ const TYPES = [
 
 export function ModerationPage() {
   useDocumentTitle('Moderation')
-  return <RequireStaff>{() => <OptionsGate />}</RequireStaff>
+  return (
+    <RequireStaff>
+      {() => <ModerationOptionsGate>{(options) => <Queue options={options} />}</ModerationOptionsGate>}
+    </RequireStaff>
+  )
 }
 
-function OptionsGate() {
+// Labels and reason lists (GET /report-options), loaded once per visit. Shared with the appeals page.
+export function ModerationOptionsGate({ children }: { children: (options: ReportOptions) => ReactNode }) {
   const { state, reload } = useLoader('report-options', loadReportOptions)
   if (state.status === 'loading') {
     return (
@@ -48,7 +55,7 @@ function OptionsGate() {
       </div>
     )
   }
-  return <Queue options={state.data} />
+  return <>{children(state.data)}</>
 }
 
 function hrefFor(status: CaseStatus, type: string, page: number) {
@@ -73,23 +80,13 @@ function Queue({ options }: { options: ReportOptions }) {
 
   return (
     <div className="container page">
-      <div className="page-header">
-        <h1>Moderation</h1>
-        <p className="muted">
-          Reports from students, one row per post or person. Reporters are never shown, and every action you take is
-          recorded with your name.
-        </p>
-      </div>
-
-      <nav className="tabs" aria-label="Report status">
-        {STATUSES.map((s) => (
-          <Link key={s} to={hrefFor(s, type, 1)} className="tabs__tab" aria-current={s === status ? 'page' : undefined}>
-            {statusLabel(s)}
-          </Link>
-        ))}
-      </nav>
+      <ModerationHeader intro="Reports from students, one row per post or person. Reporters are never shown, and every action you take is recorded with your name." />
 
       <div className="moderation-filters">
+        <Segmented
+          label="Report status"
+          items={STATUSES.map((s) => ({ label: statusLabel(s), to: hrefFor(s, type, 1), current: s === status }))}
+        />
         <Segmented
           label="What was reported"
           items={TYPES.map((t) => ({ label: t.label, to: hrefFor(status, t.value, 1), current: t.value === type }))}

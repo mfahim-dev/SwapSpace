@@ -1,3 +1,4 @@
+import type { HiddenNotice } from './appeals'
 import { apiFetch } from './client'
 
 // Shapes from docs/openapi.yaml. Enum values are plain strings on purpose: their meaning
@@ -54,9 +55,10 @@ export interface Listing {
   archivedAt: string | null
   owner: { id: string; displayName: string | null; activeListings?: number } // the count: detail only
   // Decided by the API: show Edit/Archive only when it says so.
-  viewerCan: { edit: boolean; archive: boolean; report: boolean } // report: anyone but the owner
+  // report: anyone but the owner. appeal: the owner of a hidden listing, once, in time (GET /:id only).
+  viewerCan: { edit: boolean; archive: boolean; report: boolean; appeal?: boolean }
   // Only on GET /:id, for the owner and staff: why a moderator hid it (null if not hidden).
-  moderation?: { hiddenReasonLabel: string | null; hiddenAt: string } | null
+  moderation?: HiddenNotice | null
   createdAt: string
   updatedAt: string
 }

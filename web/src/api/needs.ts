@@ -1,3 +1,4 @@
+import type { HiddenNotice } from './appeals'
 import { apiFetch } from './client'
 import { browseQuery, type BrowseFilters, type Page } from './listings'
 
@@ -14,9 +15,9 @@ export interface Need {
   status: string // open | closed
   closedAt: string | null
   owner: { id: string; displayName: string | null }
-  viewerCan: { edit: boolean; close: boolean; report: boolean }
+  viewerCan: { edit: boolean; close: boolean; report: boolean; appeal?: boolean }
   // Only on GET /:id, for the owner and staff: why a moderator hid it (null if not hidden).
-  moderation?: { hiddenReasonLabel: string | null; hiddenAt: string } | null
+  moderation?: HiddenNotice | null
   createdAt: string
   updatedAt: string
 }

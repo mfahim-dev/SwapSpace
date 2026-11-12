@@ -1,3 +1,4 @@
+import type { AppealRow } from '../api/appeals'
 import type { ReportCase, ReportCaseRow } from '../api/moderation'
 import type { ReportOptions } from '../api/reports'
 import { SARA } from './renderWithAuth'
@@ -76,6 +77,22 @@ export const MODERATION_OPTIONS: ReportOptions = {
       { code: 'leaving', label: 'Leaving the university' },
       { code: 'planned_handover', label: 'Planned handover' },
     ],
+    appeals: {
+      limits: { messageMin: 10, messageMax: 500, windowDays: 14 },
+      statuses: [
+        { value: 'pending', label: 'Waiting for a review' },
+        { value: 'upheld', label: 'Hide upheld' },
+        { value: 'overturned', label: 'Overturned' },
+      ],
+      overturnReasons: [
+        { code: 'hidden_by_mistake', label: 'Hidden by mistake' },
+        { code: 'new_information', label: 'New information came to light' },
+      ],
+      upholdReasons: [
+        { code: 'rule_broken', label: 'The rule was broken' },
+        { code: 'nothing_new', label: 'Nothing new in your message' },
+      ],
+    },
     limits: { noteMin: 10, noteMax: 500 },
   },
 }
@@ -147,6 +164,34 @@ export function makeCase(over: Partial<ReportCase> = {}): ReportCase {
     exchanges: [],
     history: [],
     viewerCan: { dismiss: true, hide: true, suspend: false, restore: false },
+    ...over,
+  }
+}
+
+// One appeal as staff see it (fictional people).
+export function makeAppeal(over: Partial<AppealRow> = {}): AppealRow {
+  return {
+    id: 'appeal-1',
+    status: 'pending',
+    statusLabel: 'Waiting for a review',
+    message: 'These are my own handwritten notes, not a scan of the book.',
+    createdAt: '2026-11-11T10:00:00.000Z',
+    decidedAt: null,
+    decidedReasonLabel: null,
+    decidedBy: null,
+    target: { type: 'listing', id: 'listing-1', title: 'SQL notes' },
+    owner: { id: 'ali-1', displayName: 'Ali Raza' },
+    hide: {
+      actionId: 'hide-1',
+      reasonLabel: 'Pirated or copyrighted material',
+      note: 'Looked like a scanned textbook.',
+      hiddenAt: '2026-11-10T10:00:00.000Z',
+      by: { id: 'mod-2', displayName: 'Mona Mod' },
+    },
+    reportId: 'report-1',
+    appealableUntil: '2026-11-24T10:00:00.000Z',
+    viewerCan: { decide: true },
+    decideBlockedReason: null,
     ...over,
   }
 }

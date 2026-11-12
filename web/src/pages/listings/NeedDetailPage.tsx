@@ -9,6 +9,7 @@ import { ListingMetaGate } from '../../components/listings/ListingMetaGate'
 import { SuggestionList } from '../../components/matches/SuggestionList'
 import { Pagination } from '../../components/ui/Pagination'
 import { statusBadge, typeIcon } from '../../components/listings/listingDisplay'
+import { HiddenPostNotice } from '../../components/moderation/HiddenPostNotice'
 import { ReportAction } from '../../components/reports/ReportAction'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { Alert, LoadingScreen } from '../../components/ui/Feedback'
@@ -82,6 +83,7 @@ function NeedDetail({ meta }: { meta: ListingMeta }) {
         setData(updated)
         setFlash('closed')
       }}
+      onRefresh={async () => setData(await getNeed(id))}
     />
   )
 }
@@ -92,9 +94,10 @@ interface NeedViewProps {
   flash: Flash | null
   backTo: string | null
   onClosed: (need: Need) => void
+  onRefresh: () => Promise<void> // fetch it again in place (no loading screen)
 }
 
-function NeedView({ need, meta, flash, backTo, onClosed }: NeedViewProps) {
+function NeedView({ need, meta, flash, backTo, onClosed, onRefresh }: NeedViewProps) {
   const { options } = meta
   const [confirming, setConfirming] = useState(false)
   const [closing, setClosing] = useState(false)
@@ -160,12 +163,15 @@ function NeedView({ need, meta, flash, backTo, onClosed }: NeedViewProps) {
           </header>
 
           {need.moderation ? (
-            <Alert
-              tone="warning"
-              title={`Hidden by a moderator${need.moderation.hiddenReasonLabel ? `: ${need.moderation.hiddenReasonLabel}` : ''}`}
+            <HiddenPostNotice
+              kind="need"
+              notice={need.moderation}
+              isOwner={!need.viewerCan.report}
+              canAppeal={need.viewerCan.appeal === true}
+              onAppealed={onRefresh}
             >
               <p>Other students can't see it any more. It stays here for your records.</p>
-            </Alert>
+            </HiddenPostNotice>
           ) : (
             closed && (
               <Alert tone="info" title="This need is closed">

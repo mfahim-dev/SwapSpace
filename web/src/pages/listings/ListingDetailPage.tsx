@@ -6,6 +6,7 @@ import { archiveListing, getListing, labelFor, type Listing, type ListingMeta } 
 import { RequireSignedIn } from '../../auth/RequireSignedIn'
 import { AvailabilityView } from '../../components/listings/AvailabilityGrid'
 import { ListingMetaGate } from '../../components/listings/ListingMetaGate'
+import { HiddenPostNotice } from '../../components/moderation/HiddenPostNotice'
 import { ReportAction } from '../../components/reports/ReportAction'
 import { statusBadge, typeIcon } from '../../components/listings/listingDisplay'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
@@ -89,6 +90,7 @@ function ListingDetail({ meta }: { meta: ListingMeta }) {
         setData(updated)
         setFlash('archived')
       }}
+      onRefresh={async () => setData(await getListing(id))}
     />
   )
 }
@@ -99,9 +101,10 @@ interface ListingViewProps {
   flash: Flash | null
   backTo: BackLink | null
   onArchived: (listing: Listing) => void
+  onRefresh: () => Promise<void> // fetch it again in place (no loading screen)
 }
 
-function ListingView({ listing, meta, flash, backTo, onArchived }: ListingViewProps) {
+function ListingView({ listing, meta, flash, backTo, onArchived, onRefresh }: ListingViewProps) {
   const { options } = meta
   const [confirming, setConfirming] = useState(false)
   const [archiving, setArchiving] = useState(false)
@@ -240,15 +243,18 @@ function ListingView({ listing, meta, flash, backTo, onArchived }: ListingViewPr
         <article className="detail-main">
           {listing.moderation ? (
             // The owner (and staff) see why: the reason's label from the API, never the internal note.
-            <Alert
-              tone="warning"
-              title={`Hidden by a moderator${listing.moderation.hiddenReasonLabel ? `: ${listing.moderation.hiddenReasonLabel}` : ''}`}
+            <HiddenPostNotice
+              kind="listing"
+              notice={listing.moderation}
+              isOwner={!listing.viewerCan.report}
+              canAppeal={listing.viewerCan.appeal === true}
+              onAppealed={onRefresh}
             >
               <p>
                 Other students can't see it any more, and pending requests for it were cancelled. It stays here for your
                 records.
               </p>
-            </Alert>
+            </HiddenPostNotice>
           ) : (
             archived && (
               <Alert tone="info" title="This listing is archived">
