@@ -14,7 +14,8 @@
     "postinstall": "prisma generate",
     "spots": "tsx scripts/campus-spots.ts",
     "contacts:purge": "tsx scripts/purge-contacts.ts",
-    "testdata": "tsx scripts/test-data.ts"
+    "testdata": "tsx scripts/test-data.ts",
+    "storage:setup": "tsx scripts/storage-setup.ts"
   },
   "keywords": [],
   "author": "",
@@ -29,6 +30,7 @@
     "express-rate-limit": "^8.2.1",
     "helmet": "^8.3.0",
     "jose": "^6.2.15",
+    "sharp": "^0.34.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {

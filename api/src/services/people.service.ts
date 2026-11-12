@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { SignedInUser } from "../lib/auth/types.js";
 import { AppError } from "../utils/AppError.js";
 import { toPublicCampus, type PublicCampus } from "./campus.service.js";
+import { photoUrlsFor } from "./photo.service.js";
 import { requireDatabase, toPublicProgramme, type PublicProgramme } from "./profile.service.js";
 import {
   canSee,
@@ -65,6 +66,7 @@ export interface PublicProfile {
   headline: string | null;
   bio: string | null;
   campus: PublicCampus | null;
+  photoUrl: string | null; // the approved photo, if its owner lets this viewer see it
   // A detail the viewer may not see is null, exactly like one that was never filled in,
   // so nobody can tell "hidden from you" from "not given".
   details: {
@@ -97,10 +99,11 @@ export async function getPublicProfile(viewer: SignedInUser, id: string): Promis
     throw notFound();
   }
 
-  const [relation, activeListings, openNeeds] = await Promise.all([
+  const [relation, activeListings, openNeeds, photos] = await Promise.all([
     relationTo(viewer, row.id),
     db.listing.count({ where: { ownerId: row.id, status: "active" } }),
     db.need.count({ where: { ownerId: row.id, status: "open" } }),
+    photoUrlsFor(viewer, [row.id]),
   ]);
   const show = (visibility: VisibilityCode) => canSee(visibility, relation);
   const semester = row.semester as SemesterCode | null;
@@ -113,6 +116,7 @@ export async function getPublicProfile(viewer: SignedInUser, id: string): Promis
     headline: row.headline,
     bio: row.bio,
     campus: row.campus ? toPublicCampus(row.campus) : null,
+    photoUrl: photos.get(row.id) ?? null,
     details: {
       programme: row.programme && show(row.programmeVisibility) ? toPublicProgramme(row.programme) : null,
       semester: semester && show(row.semesterVisibility) ? { value: semester, label: SEMESTERS[semester] } : null,

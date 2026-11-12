@@ -14,6 +14,7 @@ import { fieldError } from "../utils/validation.js";
 import { cancelPendingRequestsForListing, EXCHANGE_TRANSACTION_OPTIONS } from "./exchange.service.js";
 import { canAppeal, hiddenNoticeFor, type HiddenNotice } from "./hiddenNotice.js";
 import { listingRuleIssues } from "./listingRules.js";
+import { attachPhotos } from "./photo.service.js";
 import { requireCompleteProfile, requireDatabase } from "./profile.service.js";
 import { browseOrder, isRecordNotFound, isStaff, searchWordConditions } from "./serviceHelpers.js";
 
@@ -42,7 +43,8 @@ export interface ListingView {
   rightsDeclared: boolean; // shown as "Owner confirmed these are their own notes"
   status: ListingRow["status"];
   archivedAt: string | null;
-  owner: { id: string; displayName: string | null; activeListings?: number }; // count only on GET /listings/:id
+  // photoUrl: their approved photo when this viewer may see it (null = show initials).
+  owner: { id: string; displayName: string | null; photoUrl?: string | null; activeListings?: number }; // count only on GET /listings/:id
   // What the person asking may do with it, decided HERE so clients never re-implement
   // the rule (the website just shows or hides the Edit/Archive/Report buttons).
   viewerCan: { edit: boolean; archive: boolean; report: boolean; appeal: boolean };
@@ -169,7 +171,9 @@ export async function getListing(viewer: SignedInUser, id: string): Promise<List
   const view = toListingView(row, viewer);
   // Only the owner can ask for a review of a hide (set here: it needs the hide's facts).
   const appeal = row.ownerId === viewer.userId && canAppeal(moderation);
-  return { ...view, owner: { ...view.owner, activeListings }, moderation, viewerCan: { ...view.viewerCan, appeal } };
+  const owner = { ...view.owner, activeListings };
+  await attachPhotos(viewer, [owner]);
+  return { ...view, owner, moderation, viewerCan: { ...view.viewerCan, appeal } };
 }
 
 // PATCH /listings/:id
@@ -325,8 +329,13 @@ export async function browseListings(viewer: SignedInUser, query: BrowseListings
     db.listing.count({ where }),
   ]);
 
+  const views = rows.map((row) => toListingView(row, viewer));
+  await attachPhotos(
+    viewer,
+    views.map((v) => v.owner),
+  );
   return toPage(
-    rows.map((row) => toListingView(row, viewer)),
+    views,
     total,
     query.page,
     query.limit,

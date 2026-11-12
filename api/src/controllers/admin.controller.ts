@@ -26,6 +26,8 @@ import {
   updateSpot,
   updateUser,
 } from "../services/admin.service.js";
+import { adminPhotosQuerySchema, approvePhotoSchema, rejectPhotoSchema, removePhotoSchema } from "../schemas/photo.schema.js";
+import { decidePhoto, listPhotosForReview, type PhotoDecision } from "../services/photo.service.js";
 import { currentUser } from "../utils/currentUser.js";
 import { parseInput } from "../utils/validation.js";
 
@@ -103,3 +105,19 @@ export const patchProgramme: RequestHandler<IdParams> = async (req, res) => {
   const input = parseInput(updateProgrammeSchema, req.body);
   res.status(200).json(await updateProgramme(currentUser(req), req.params.id, input));
 };
+
+// GET /api/v1/admin/photos?status=pending|approved&userId=&page= (moderators and admins)
+export const getPhotos: RequestHandler = async (req, res) => {
+  const query = parseInput(adminPhotosQuerySchema, req.query);
+  res.status(200).json(await listPhotosForReview(currentUser(req), query));
+};
+
+const DECISION_SCHEMAS = { approve: approvePhotoSchema, reject: rejectPhotoSchema, remove: removePhotoSchema } as const;
+
+// POST /api/v1/admin/photos/:id/approve | reject | remove
+export function postPhotoDecision(decision: PhotoDecision): RequestHandler<IdParams> {
+  return async (req, res) => {
+    const input = parseInput(DECISION_SCHEMAS[decision], req.body ?? {});
+    res.status(200).json(await decidePhoto(currentUser(req), req.params.id, decision, input));
+  };
+}

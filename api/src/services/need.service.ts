@@ -9,6 +9,7 @@ import { AppError } from "../utils/AppError.js";
 import { fieldError } from "../utils/validation.js";
 import { canAppeal, hiddenNoticeFor, type HiddenNotice } from "./hiddenNotice.js";
 import { needRuleIssues } from "./listingRules.js";
+import { attachPhotos } from "./photo.service.js";
 import { requireCompleteProfile, requireDatabase } from "./profile.service.js";
 import { browseOrder, isRecordNotFound, isStaff, searchWordConditions } from "./serviceHelpers.js";
 
@@ -32,7 +33,7 @@ export interface NeedView {
   availability: NeedRow["availability"];
   status: NeedRow["status"];
   closedAt: string | null;
-  owner: { id: string; displayName: string | null };
+  owner: { id: string; displayName: string | null; photoUrl?: string | null }; // photo: when the viewer may see it
   viewerCan: { edit: boolean; close: boolean; report: boolean; appeal: boolean };
   // Only on GET /needs/:id, for the owner and staff: why a moderator hid it (null if not hidden).
   moderation?: HiddenNotice | null;
@@ -124,6 +125,7 @@ export async function getNeed(viewer: SignedInUser, id: string): Promise<NeedVie
   const moderation = mayKnow ? await hiddenNoticeFor(row.hiddenByActionId) : null;
   const view = toNeedView(row, viewer);
   const appeal = row.ownerId === viewer.userId && canAppeal(moderation);
+  await attachPhotos(viewer, [view.owner]);
   return { ...view, moderation, viewerCan: { ...view.viewerCan, appeal } };
 }
 
@@ -192,12 +194,12 @@ async function pageOfNeeds(
     db.need.findMany({ where, orderBy, skip: (page - 1) * limit, take: limit, include: needInclude }),
     db.need.count({ where }),
   ]);
-  return toPage(
-    rows.map((row) => toNeedView(row, viewer)),
-    total,
-    page,
-    limit,
+  const views = rows.map((row) => toNeedView(row, viewer));
+  await attachPhotos(
+    viewer,
+    views.map((v) => v.owner),
   );
+  return toPage(views, total, page, limit);
 }
 
 // GET /me/needs

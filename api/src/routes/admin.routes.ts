@@ -13,12 +13,14 @@ import {
   getAdminProgrammes,
   getAdminSpots,
   getAudit,
+  getPhotos,
   getUsers,
   patchCategory,
   patchProgramme,
   patchSpot,
   patchUser,
   postCategory,
+  postPhotoDecision,
   postProgramme,
   postSpot,
   postTransferSuperAdmin,
@@ -43,6 +45,11 @@ export function createAdminRouter(requireAuth: RequestHandler) {
   // Appeals of hidden posts (M6g): decided by a different staff member (checked by the service).
   router.get("/appeals", getAppeals);
   router.post("/appeals/:id/decide", exchangeWriteLimiter, postDecideAppeal);
+  // Profile photos (docs/profile-photo.md): nobody sees a new photo until staff approve it.
+  router.get("/photos", getPhotos);
+  router.post("/photos/:id/approve", exchangeWriteLimiter, postPhotoDecision("approve"));
+  router.post("/photos/:id/reject", exchangeWriteLimiter, postPhotoDecision("reject"));
+  router.post("/photos/:id/remove", exchangeWriteLimiter, postPhotoDecision("remove"));
 
   // Admins only (M6e). Moderators know the area exists, so they get 403 here, not 404.
   const adminOnly = requireRole("admin");
