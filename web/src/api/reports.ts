@@ -21,6 +21,12 @@ export interface ReportOptions {
     actionLabels: Record<string, string>
     dismissReasons: { code: string; label: string }[]
     restoreReasons: { code: string; label: string }[]
+    // Admin account screens (M6e).
+    reinstateReasons?: { code: string; label: string }[]
+    roleReasons?: { code: string; label: string }[]
+    roles?: { value: string; label: string }[]
+    superAdminLabel?: string
+    transferReasons?: { code: string; label: string }[]
     limits: { noteMin: number; noteMax: number }
   }
 }

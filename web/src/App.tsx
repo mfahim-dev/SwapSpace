@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { useAuth } from './auth/AuthContext'
 import { AuthProvider } from './auth/AuthProvider'
 import { SetupNotice } from './components/SetupNotice'
@@ -18,6 +18,10 @@ import { CreateListingPage } from './pages/listings/CreateListingPage'
 import { EditListingPage } from './pages/listings/EditListingPage'
 import { ListingDetailPage } from './pages/listings/ListingDetailPage'
 import { MyListingsPage } from './pages/listings/MyListingsPage'
+import { AdminAuditPage } from './pages/admin/AdminAuditPage'
+import { AdminCategoriesPage } from './pages/admin/AdminCategoriesPage'
+import { AdminSpotsPage } from './pages/admin/AdminSpotsPage'
+import { AdminUsersPage } from './pages/admin/AdminUsersPage'
 import { ModerationPage } from './pages/moderation/ModerationPage'
 import { ReportCasePage } from './pages/moderation/ReportCasePage'
 import { HelpPage } from './pages/HelpPage'
@@ -60,6 +64,11 @@ export function AppRoutes() {
           <Route path="suggestions" element={<SuggestionsPage />} />
           <Route path="moderation" element={<ModerationPage />} />
           <Route path="moderation/reports/:id" element={<ReportCasePage />} />
+          <Route path="admin" element={<Navigate to="/admin/users" replace />} />
+          <Route path="admin/users" element={<AdminUsersPage />} />
+          <Route path="admin/categories" element={<AdminCategoriesPage />} />
+          <Route path="admin/spots" element={<AdminSpotsPage />} />
+          <Route path="admin/audit" element={<AdminAuditPage />} />
           <Route path="help" element={<HelpPage />} />
           <Route path="status" element={<StatusPage />} />
           <Route path="*" element={<NotFoundPage />} />

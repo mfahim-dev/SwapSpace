@@ -10,6 +10,13 @@ export const MODERATOR = {
   role: 'moderator',
   viewerCan: { moderate: true, administer: false },
 }
+export const ADMIN = {
+  ...SARA,
+  displayName: 'Muhammad Fahim',
+  role: 'admin',
+  viewerCan: { moderate: true, administer: true, manageAdmins: true },
+  isSuperAdmin: true,
+}
 export const MEMBER = { ...SARA, displayName: 'Sara Khan', viewerCan: { moderate: false, administer: false } }
 
 const listingReasons = [
@@ -51,6 +58,24 @@ export const MODERATION_OPTIONS: ReportOptions = {
       { code: 'not_enough_info', label: 'Not enough information to act' },
     ],
     restoreReasons: [{ code: 'hidden_by_mistake', label: 'Hidden by mistake' }],
+    reinstateReasons: [
+      { code: 'suspended_by_mistake', label: 'Suspended by mistake' },
+      { code: 'appeal_accepted', label: 'Appeal accepted' },
+    ],
+    roleReasons: [
+      { code: 'appointed', label: 'Appointed for the pilot' },
+      { code: 'stepped_down', label: 'Stepped down' },
+    ],
+    roles: [
+      { value: 'member', label: 'Member' },
+      { value: 'moderator', label: 'Moderator' },
+      { value: 'admin', label: 'Admin' },
+    ],
+    superAdminLabel: 'Super admin',
+    transferReasons: [
+      { code: 'leaving', label: 'Leaving the university' },
+      { code: 'planned_handover', label: 'Planned handover' },
+    ],
     limits: { noteMin: 10, noteMax: 500 },
   },
 }
