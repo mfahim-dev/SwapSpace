@@ -227,7 +227,7 @@ Confirmed by the user (2026-11-11):
 4. **Reporter identity hidden from everyone in the app**, moderators included (§2).
 
 Still open:
-5. **Appeals** (2026-11-11, user asked for a proper process): in-app appeal for hidden posts, decided by a different staff member; email for suspended accounts (§4a). The user picks the support address (`SUPPORT_EMAIL`); until then the suspended message has no address.
+5. **Appeals** (2026-11-11, user asked for a proper process): in-app appeal for hidden posts, decided by a different staff member; email for suspended accounts (§4a). The user picks the support address (`SUPPORT_EMAIL`). **Until it exists, the placeholder `support@example.com` is used (decided 2026-11-13); replace it before real users (M7).**
 6. **Pilot moderators:** chosen by the user later and set with `npm run account:set` (no real names in the repo).
 
 ## 11. HCI notes
