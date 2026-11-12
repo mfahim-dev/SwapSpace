@@ -1,5 +1,6 @@
 import type { Campus } from './campuses'
 import { apiFetch } from './client'
+import type { DetailField, Programme, Visibility } from './profiles'
 
 // Same shape as MyProfile in docs/openapi.yaml. Role and status values come from the API;
 // the website only displays them.
@@ -15,6 +16,15 @@ export interface MyProfile {
   }
   // Optional. Gives "You're both at Dhamtour" on suggestions.
   campus?: Campus | null
+  // Optional details (codes; labels come from /profile-options).
+  headline?: string | null
+  programme?: Programme | null
+  semester?: string | null
+  languages?: string[]
+  gender?: string | null
+  visibility?: Record<DetailField, Visibility>
+  // Read from a registration-number email for fields that are still empty.
+  suggested?: { programme: Programme | null; semester: string | null }
   role: string
   accountStatus: string
   // Which staff areas to show (the API checks again on every staff route).
@@ -33,6 +43,12 @@ export interface UpdateMyProfileInput {
   displayName?: string
   bio?: string | null
   campusId?: string // required for a complete profile; can be changed, not cleared
+  headline?: string | null
+  programmeId?: string | null
+  semester?: string | null
+  languages?: string[]
+  gender?: string | null
+  visibility?: Partial<Record<DetailField, Visibility>>
 }
 
 // One problem from a 400 VALIDATION_ERROR: { field: "displayName", message: "..." }

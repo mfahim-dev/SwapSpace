@@ -244,7 +244,11 @@ function NeedView({ need, meta, flash, backTo, onClosed, onRefresh }: NeedViewPr
               <span className="avatar avatar--lg" aria-hidden="true">
                 {initials(need.owner.displayName, 'S')}
               </span>
-              <p className="owner-card__name">{need.owner.displayName ?? 'SwapSpace member'}</p>
+              <p className="owner-card__name">
+                <Link to={`/people/${need.owner.id}`} className="owner-card__link">
+                  {need.owner.displayName ?? 'SwapSpace member'}
+                </Link>
+              </p>
             </div>
 
             {(need.viewerCan.edit || need.viewerCan.close) && (

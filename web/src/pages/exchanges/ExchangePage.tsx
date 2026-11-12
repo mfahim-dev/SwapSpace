@@ -333,7 +333,11 @@ function ExchangeView({ exchange, meta, profile, flash, onUpdated, onStale }: Ex
               <span className="avatar avatar--lg" aria-hidden="true">
                 {initials(other.displayName, 'S')}
               </span>
-              <p className="owner-card__name">{otherName}</p>
+              <p className="owner-card__name">
+                <Link to={`/people/${other.id}`} className="owner-card__link">
+                  {otherName}
+                </Link>
+              </p>
             </div>
             <Link to={`/listings/${exchange.listing.id}`} className="listing-link">
               <span className="listing-link__icon" aria-hidden="true">
