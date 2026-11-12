@@ -189,6 +189,7 @@ Both new tables: `ENABLE ROW LEVEL SECURITY` (no policies). Migration names must
 
 - **SAFE-01 Report dialog** (native `<dialog>`, like archive): on the listing page, need page and exchange page ("Report Sara"). Radio reasons from `/report-options`, details box (required note appears for Other), the line "Moderators review every report. The person won't know who reported them.", **Send report** · Cancel. Success: status line "Thanks for reporting. A moderator will review it." 409 → "You already reported this."
 - **Safety:** add a "How to report" section to the existing `/help` page (instead of a new `/safety` page) *(default)*.
+- **MOD-03 `/moderation/appeals`** (M6g): Reports · Appeals tabs; appeal cards with the hide, the owner's message, Restore / Keep it hidden (DESIGN.md §11).
 - **MOD-01 `/moderation`:** staff-only link in the account menu. Reports list (Open / Dismissed / Resolved tabs, type filter, pagination in the URL). Empty: "No open reports." (Photos tab comes with the photo slice.)
 - **MOD-02 `/moderation/reports/:id`:** target preview card, "Report 1, 2, 3", linked exchange, history, actions with reason + note + confirm, then "Action recorded" with the audit line.
 - **ADM-01–03 `/admin/users`, `/admin/categories`, `/admin/spots`:** tables with search, add/edit forms, hide/show and suspend with confirm.
@@ -213,7 +214,7 @@ Both new tables: `ENABLE ROW LEVEL SECURITY` (no policies). Migration names must
 | M6d | Web: `/moderation` queue + case page, "Hidden by a moderator" notice | ✅ 2026-11-12 |
 | M6e | API: admin users / categories / spots / audit; scripts reuse the same functions | ✅ 2026-11-12 |
 | M6f | Web: `/admin/users`, `/admin/categories`, `/admin/spots` (+ `/admin/audit`) | ✅ 2026-11-12 |
-| M6g | API + web: appeals (§4a): `appeals` table, Ask for a review form, Appeals tab, `SUPPORT_EMAIL` on the suspended message | API ✅ 2026-11-12 (branch `feat/appeals-api`), web next |
+| M6g | API + web: appeals (§4a): `appeals` table, Ask for a review form, Appeals tab, `SUPPORT_EMAIL` on the suspended message | API ✅ 2026-11-12 (branch `feat/appeals-api`), web ✅ 2026-11-12 (branch `feat/web-appeals`) |
 
 Then: profile photo slice (its approval queue becomes the Photos tab of `/moderation`).
 
@@ -226,7 +227,7 @@ Confirmed by the user (2026-11-11):
 4. **Reporter identity hidden from everyone in the app**, moderators included (§2).
 
 Still open:
-5. **Appeals** (2026-11-11, user asked for a proper process): in-app appeal for hidden posts, decided by a different staff member; email for suspended accounts (§4a). The user picks the support address (`SUPPORT_EMAIL`); until then the suspended message has no address.
+5. **Appeals** (2026-11-11, user asked for a proper process): in-app appeal for hidden posts, decided by a different staff member; email for suspended accounts (§4a). The user picks the support address (`SUPPORT_EMAIL`). **Until it exists, the placeholder `support@example.com` is used (decided 2026-11-13); replace it before real users (M7).**
 6. **Pilot moderators:** chosen by the user later and set with `npm run account:set` (no real names in the repo).
 
 ## 11. HCI notes

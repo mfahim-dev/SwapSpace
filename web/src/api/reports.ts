@@ -27,6 +27,13 @@ export interface ReportOptions {
     roles?: { value: string; label: string }[]
     superAdminLabel?: string
     transferReasons?: { code: string; label: string }[]
+    // Appeals of hidden posts (M6g): a reason list per outcome.
+    appeals?: {
+      limits: { messageMin: number; messageMax: number; windowDays: number }
+      statuses: { value: string; label: string }[]
+      overturnReasons: { code: string; label: string }[]
+      upholdReasons: { code: string; label: string }[]
+    }
     limits: { noteMin: number; noteMax: number }
   }
 }

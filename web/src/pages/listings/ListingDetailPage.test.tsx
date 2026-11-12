@@ -163,4 +163,22 @@ describe('ListingDetailPage', () => {
     expect(await screen.findByText('Hidden by a moderator: Asking for money')).toBeInTheDocument()
     expect(screen.queryByText('This listing is archived')).not.toBeInTheDocument()
   })
+
+  it('lets the owner ask for a review when the API allows it', async () => {
+    renderDetail(
+      makeListing({
+        status: 'archived',
+        archivedAt: '2026-11-09T09:00:00.000Z',
+        viewerCan: { edit: false, archive: false, report: false, appeal: true },
+        moderation: {
+          actionId: 'hide-1',
+          hiddenReasonLabel: 'Asking for money',
+          hiddenAt: '2026-11-09T09:00:00.000Z',
+          appealableUntil: '2026-11-23T09:00:00.000Z',
+          appeal: null,
+        },
+      }),
+    )
+    expect(await screen.findByRole('button', { name: 'Ask for a review' })).toBeInTheDocument()
+  })
 })

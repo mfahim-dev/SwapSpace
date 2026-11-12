@@ -2033,6 +2033,7 @@ time, .tabular { font-variant-numeric: tabular-nums; }
 .report-link:hover { color: var(--color-text); }
 .report-link svg { flex: none; }
 .status-line--info { background: var(--color-info-bg); color: var(--color-info-text); }
+/* .report-outcome: a one-sentence status line (icon stays beside the text). Also used by appeals. */
 .report-outcome { margin: 0; flex-wrap: nowrap; align-items: flex-start; }
 .report-outcome svg { flex: none; margin-top: 0.1rem; }
 .report-outcome:focus-visible { outline: 2px solid var(--color-focus, var(--color-brand)); outline-offset: 2px; }
@@ -2052,7 +2053,7 @@ time, .tabular { font-variant-numeric: tabular-nums; }
 .report-dialog .alert { margin-top: var(--space-4); }
 
 /* --- Moderation (MOD-01 queue, MOD-02 case) --------------------------- */
-.moderation-filters { margin-bottom: var(--space-6); }
+.moderation-filters { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); margin-bottom: var(--space-6); }
 .case-list { display: grid; gap: var(--space-3); margin: 0 0 var(--space-6); padding: 0; list-style: none; }
 .case-row { position: relative; display: grid; gap: var(--space-2); }
 .case-row:hover { border-color: var(--color-border-strong); }
@@ -2079,6 +2080,16 @@ time, .tabular { font-variant-numeric: tabular-nums; }
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+.appeal-card { display: grid; gap: var(--space-3); }
+.appeal-card p { margin: 0; }
+.appeal-card__facts { display: grid; gap: var(--space-2); margin: 0; }
+.appeal-card__facts dt { font-size: var(--text-sm); font-weight: 700; color: var(--color-text-muted); }
+.appeal-card__facts dd { margin: 0; overflow-wrap: anywhere; }
+.appeal-card__actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.hidden-notice { display: grid; gap: var(--space-3); }
+.hidden-notice > .alert { margin-bottom: 0; }
+.hidden-notice__appeal { display: grid; gap: var(--space-3); justify-items: start; margin: 0; }
+.hidden-notice__appeal p { margin: 0; }
 .moderation-note { margin: var(--space-1) 0 0; color: var(--color-text); overflow-wrap: anywhere; }
 .moderation-actions .editor-aside__label { margin-bottom: var(--space-4); }
 .moderation-actions .owner-card__actions { margin-bottom: var(--space-3); }

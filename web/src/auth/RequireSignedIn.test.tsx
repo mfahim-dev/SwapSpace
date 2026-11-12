@@ -1,8 +1,13 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { getAuthConfig } from '../api/authConfig'
 import { renderWithAuth, SARA, SIGNED_IN } from '../test/renderWithAuth'
 import { RequireSignedIn } from './RequireSignedIn'
+
+vi.mock('../api/authConfig', () => ({
+  getAuthConfig: vi.fn(() => Promise.resolve({ allowedEmailDomains: ['cuiatd.edu.pk'], supportEmail: null })),
+}))
 
 const page = <RequireSignedIn>{(profile) => <p>Private page for {profile.email}</p>}</RequireSignedIn>
 
@@ -35,10 +40,27 @@ describe('RequireSignedIn', () => {
     expect(auth.signOut).toHaveBeenCalled()
   })
 
+  it('offers to email the support address when the API has one (to ask for a review)', async () => {
+    vi.mocked(getAuthConfig).mockResolvedValueOnce({
+      allowedEmailDomains: ['cuiatd.edu.pk'],
+      supportEmail: 'help@example.test',
+    })
+    renderWithAuth(page, {
+      session: SIGNED_IN,
+      account: { status: 'blocked', code: 'ACCOUNT_SUSPENDED', message: 'Your account is suspended.' },
+    })
+    const link = await screen.findByRole('link', { name: /Email help@example.test/ })
+    expect(link.getAttribute('href')).toMatch(/^mailto:help@example\.test\?subject=/)
+  })
+
   it('explains the campus-email rule to outsiders', () => {
     renderWithAuth(page, {
       session: { status: 'signedIn', userId: 'x', email: 'someone@gmail.com' },
-      account: { status: 'blocked', code: 'EMAIL_DOMAIN_NOT_ALLOWED', message: 'SwapSpace is only open to university email addresses' },
+      account: {
+        status: 'blocked',
+        code: 'EMAIL_DOMAIN_NOT_ALLOWED',
+        message: 'SwapSpace is only open to university email addresses',
+      },
     })
     expect(screen.getByRole('heading', { name: 'Campus email required' })).toBeInTheDocument()
     expect(screen.getByText('someone@gmail.com')).toBeInTheDocument()

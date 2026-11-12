@@ -22,6 +22,7 @@ import { AdminAuditPage } from './pages/admin/AdminAuditPage'
 import { AdminCategoriesPage } from './pages/admin/AdminCategoriesPage'
 import { AdminSpotsPage } from './pages/admin/AdminSpotsPage'
 import { AdminUsersPage } from './pages/admin/AdminUsersPage'
+import { AppealsPage } from './pages/moderation/AppealsPage'
 import { ModerationPage } from './pages/moderation/ModerationPage'
 import { ReportCasePage } from './pages/moderation/ReportCasePage'
 import { HelpPage } from './pages/HelpPage'
@@ -64,6 +65,7 @@ export function AppRoutes() {
           <Route path="suggestions" element={<SuggestionsPage />} />
           <Route path="moderation" element={<ModerationPage />} />
           <Route path="moderation/reports/:id" element={<ReportCasePage />} />
+          <Route path="moderation/appeals" element={<AppealsPage />} />
           <Route path="admin" element={<Navigate to="/admin/users" replace />} />
           <Route path="admin/users" element={<AdminUsersPage />} />
           <Route path="admin/categories" element={<AdminCategoriesPage />} />
