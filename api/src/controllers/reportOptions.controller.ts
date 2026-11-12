@@ -1,4 +1,5 @@
 import type { RequestHandler } from "express";
+import { APPEAL_LIMITS, APPEAL_STATUS_LABELS, OVERTURN_REASONS, UPHOLD_REASONS } from "../services/appealRules.js";
 import {
   DISMISS_REASONS,
   MODERATION_ACTION_LABELS,
@@ -38,6 +39,13 @@ const reportOptions = {
     roles: Object.entries(ROLE_LABELS).map(([value, label]) => ({ value, label })),
     superAdminLabel: SUPER_ADMIN_LABEL,
     transferReasons: Object.entries(TRANSFER_REASONS).map(([code, label]) => ({ code, label })),
+    // Appeals of hidden posts (docs/moderation.md §4a): limits, statuses, and a reason list per outcome.
+    appeals: {
+      limits: APPEAL_LIMITS,
+      statuses: Object.entries(APPEAL_STATUS_LABELS).map(([value, label]) => ({ value, label })),
+      overturnReasons: Object.entries(OVERTURN_REASONS).map(([code, label]) => ({ code, label })),
+      upholdReasons: Object.entries(UPHOLD_REASONS).map(([code, label]) => ({ code, label })),
+    },
     // Hiding / suspending name the rule broken: the report reasons for that target type (above).
     limits: MODERATION_LIMITS,
   },

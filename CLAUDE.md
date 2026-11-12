@@ -129,6 +129,12 @@ Coursework project for **HCI** and **App Development**. **Solo developer** (M.Fa
     - New shared pieces: `components/ui/FormDialog.tsx` (native-dialog form), `lib/fieldErrors.ts` (`fieldErrorsOf`: the API's 400 messages per field).
     - Checked at 1366/390, light and dark, with the real app on a temporary page. DESIGN.md §11 has the details.
     - Tests: web 275.
+  - M6g **API ✅** (branch `feat/appeals-api`, 2026-11-12; web part next, spec `docs/moderation.md` §4a "Built in M6g"):
+    - `appeals` table (one per hide, unique on the hiding action; decided ⇔ decided_at + decided_by_action_id; RLS; new audit action `uphold_appeal`). `POST /appeals { actionId, message }` (owner of the hidden post; 404 / 409 `ALREADY_APPEALED` / `NOT_HIDDEN` / `APPEAL_WINDOW_CLOSED`, 14 days).
+    - Owner's listing/need view: `moderation { actionId, appealableUntil, appeal }` + `viewerCan.appeal`.
+    - Staff: `GET /admin/appeals?status=pending|decided`, `POST /admin/appeals/:id/decide { outcome: upheld|overturned, reason, note }`. Overturned restores the post (`restore_*` audit row); upheld writes `uphold_appeal`. Fairness: 403 `OWN_DECISION` (you hid it) / `OWN_CASE`, except the only staff member, an admin. A restore from the case page closes a pending appeal too.
+    - **`SUPPORT_EMAIL`** (api/.env, optional): `GET /auth/config` returns `supportEmail`; the suspended 403 message names it. **The user still has to pick the address** (open item 5).
+    - Tests: API 668.
 - **DECIDED (2026-11-09): `DESIGN.md` (repo root) is the single source of truth for UI.** The user designed "SwapSpace — Web Prototype v2" (Landing, Home, Browse, Listing, Request, Exchanges, Exchange) and wrote DESIGN.md; Claude may improve it (log in its §11). It **replaces** `docs/design-system.md` (old indigo/gradient look, kept as history). Look: paper + forest green, flat, 1px borders, no gradients/glows/glass/illustrations/emoji/ratings. Fonts: **Fraunces** (headings) + **Atkinson Hyperlegible Next** (body/UI), rem-based fluid scale. **Real photos only** (campus photo on the landing, owners' item photos; neutral fallbacks, never illustrations/stock/AI). **Profile photos kept** (approved real face, else initials). **Own date/time picker**, never native inputs. **Landing in light and dark.** **No ratings in v1.** **Phone layouts deferred** (site must still work from 360px). Status `rejected` is labelled **Declined**; labels and limits come from the API. Screen list/IDs stay in `docs/prototype-spec.md` (DESIGN.md wins on look and wording). **Reskin done (2026-11-09, branch `feat/web-reskin`):**
   - New `tokens.css` (DESIGN.md §2, flat `--color-brand`, band tokens) and a rewritten `index.css`, all class names kept.
   - Fonts swapped: Fraunces + Atkinson Hyperlegible Next.
@@ -322,6 +328,7 @@ Status codes: 200 read/update, 201 created, 204 no body, 400 malformed, 401 unau
 | `GET /api/v1/campus-spots` | meeting places | signed in |
 | `GET /api/v1/report-options` | reasons per target type, labels, limits | public |
 | `POST /api/v1/reports` | report a listing, need or person (reporter never returned) | signed in |
+| `POST /api/v1/appeals` | ask for a review of a post a moderator hid (one per hide, 14 days) | owner of the hidden post |
 | `/api/v1/admin/...` | moderation queue, actions, users, categories, spots, audit, appeals (`docs/moderation.md` §6) | moderator/admin |
 
 v2 past-paper routes (`/courses`, `/past-papers`, `/admin/past-papers`...) are specified in `docs/past-papers.md` §5.
@@ -363,7 +370,7 @@ Out of scope: payments, AI matching, group barter, emergency support, AI-generat
 | M3 | Listings and needs, search/filter | CRUD works on chosen client(s) with validation | ✅ Done 2026-11-08 (PRs #11–#20) |
 | M4 ✅ | Exchange workflow (spec: `docs/exchange-flow.md`) | valid transitions work, invalid return 409; contacts only revealed mutually after acceptance | ✅ Done 2026-11-09 (API M4a/b/d/f/h, web M4c/e/g) |
 | M5 ✅ | Matching with reason strings (spec: `docs/matching.md`) | suggestions tested, explainable, paginated | ✅ Done 2026-11-10 (API M5a/b, web M5c) |
-| M6 | Reports and moderation (spec: `docs/moderation.md`, slices M6a–M6g) | normal users cannot do admin actions | In progress (spec 2026-11-11) |
+| M6 | Reports and moderation (spec: `docs/moderation.md`, slices M6a–M6g) | normal users cannot do admin actions | In progress (M6a–M6f done, M6g API done, web next) |
 | M7 | HCI refinement | issues prioritised, key flows retested | Planned |
 | M8 | Release (v1) | end-to-end demo succeeds | Planned |
 | v2 | Past papers (spec: `docs/past-papers.md`, slices PPa–PPh) | a student uploads a paper, a moderator approves it, another student finds and downloads it | Future |

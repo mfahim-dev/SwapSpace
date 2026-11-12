@@ -7,6 +7,7 @@ import {
   restoreListing,
   restoreNeed,
 } from "../src/services/moderation.service.js";
+import { decideAppeal, listAppeals } from "../src/services/appeal.service.js";
 import { createTestAuth, SARA_ID } from "./helpers/testAuth.js";
 
 // The staff area's permission matrix (docs/moderation.md §8): every /admin route for an
@@ -19,7 +20,10 @@ vi.mock("../src/services/moderation.service.js", () => ({
   restoreListing: vi.fn(),
   restoreNeed: vi.fn(),
 }));
-const services = [listReportCases, getReportCase, resolveReportCase, restoreListing, restoreNeed].map((fn) => vi.mocked(fn));
+vi.mock("../src/services/appeal.service.js", () => ({ listAppeals: vi.fn(), decideAppeal: vi.fn() }));
+const services = [listReportCases, getReportCase, resolveReportCase, restoreListing, restoreNeed, listAppeals, decideAppeal].map((fn) =>
+  vi.mocked(fn),
+);
 
 let auth: Awaited<ReturnType<typeof createTestAuth>>;
 beforeAll(async () => {
@@ -38,6 +42,8 @@ const ROUTES = [
   ["post", `/api/v1/admin/reports/${ID}/resolve`, { action: "dismiss_reports", reason: "no_rule_broken", note }],
   ["post", `/api/v1/admin/listings/${ID}/restore`, { reason: "hidden_by_mistake", note }],
   ["post", `/api/v1/admin/needs/${ID}/restore`, { reason: "hidden_by_mistake", note }],
+  ["get", "/api/v1/admin/appeals", undefined],
+  ["post", `/api/v1/admin/appeals/${ID}/decide`, { outcome: "overturned", reason: "hidden_by_mistake", note }],
 ] as const;
 
 async function call(method: "get" | "post", path: string, body: object | undefined, signedIn = true) {
@@ -102,5 +108,24 @@ describe("staff routes pass validated input to the service", () => {
     });
     expect(actor.status).toBe(400);
     expect(resolveReportCase).not.toHaveBeenCalled();
+  });
+
+  it("appeal queue filters, and the decision's outcome + reason + note", async () => {
+    await call("get", "/api/v1/admin/appeals?status=decided&page=2", undefined);
+    expect(listAppeals).toHaveBeenCalledWith(
+      { userId: SARA_ID, email: "sara.test@cuiatd.edu.pk", role: "moderator" },
+      { status: "decided", page: 2, limit: 20 },
+    );
+    const ok = await call("post", `/api/v1/admin/appeals/${ID}/decide`, { outcome: "upheld", reason: "rule_broken", note });
+    expect(ok.status).toBe(200);
+    expect(decideAppeal).toHaveBeenCalledWith(expect.objectContaining({ userId: SARA_ID }), ID, { outcome: "upheld", reason: "rule_broken", note });
+  });
+
+  it("400 before the service: a reason from the other outcome's list, or no note", async () => {
+    const wrongList = await call("post", `/api/v1/admin/appeals/${ID}/decide`, { outcome: "upheld", reason: "hidden_by_mistake", note });
+    expect(wrongList.status).toBe(400);
+    const noNote = await call("post", `/api/v1/admin/appeals/${ID}/decide`, { outcome: "upheld", reason: "rule_broken" });
+    expect(noNote.status).toBe(400);
+    expect(decideAppeal).not.toHaveBeenCalled();
   });
 });

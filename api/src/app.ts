@@ -19,6 +19,8 @@ interface AppOptions {
   allowedEmailDomains?: readonly string[];
   // Reads role/status for a signed-in user. Defaults to the database; tests pass a fake.
   lookupAccount?: AccountLookup;
+  // Where suspended students are told to write. Defaults to SUPPORT_EMAIL from .env.
+  supportEmail?: string | undefined;
 }
 
 // Builds the Express app without starting a server, so tests can use it directly.
@@ -26,6 +28,7 @@ export function createApp({
   tokenVerifier = supabaseTokenVerifier,
   allowedEmailDomains = env.ALLOWED_EMAIL_DOMAINS,
   lookupAccount = getAccountForAuth,
+  supportEmail = env.SUPPORT_EMAIL,
 }: AppOptions = {}) {
   const app = express();
 
@@ -42,9 +45,10 @@ export function createApp({
     verifier: tokenVerifier,
     allowedEmailDomains,
     lookupAccount,
+    supportEmail,
   });
   // Global per-IP flood brake on everything under /api/v1 (health stays unlimited).
-  app.use("/api/v1", globalLimiter, createApiV1Router({ requireAuth, allowedEmailDomains }));
+  app.use("/api/v1", globalLimiter, createApiV1Router({ requireAuth, allowedEmailDomains, supportEmail }));
 
   app.use(notFound);
   app.use(errorHandler);

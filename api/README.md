@@ -34,6 +34,7 @@ The API checks the token's signature (ES256, keys from `<SUPABASE_URL>/auth/v1/.
 
 **Campus only:** the token's email domain must match exactly one of `ALLOWED_EMAIL_DOMAINS` (default `cuiatd.edu.pk`), otherwise `403 EMAIL_DOMAIN_NOT_ALLOWED`. Supabase's **Confirm email** setting must stay on, so nobody can sign up with a campus address they don't own.
 
+**Suspended accounts:** every request gets `403 ACCOUNT_SUSPENDED`. Set `SUPPORT_EMAIL` in `api/.env` so the message (and the public `GET /auth/config`) tells the student where to write; the app sends no emails, the admin answers by hand and reinstates.
 **Roles and suspension:** on every signed-in request the API reads the user's `role` and `account_status` from `profiles` (never from the token). Suspended users get `403 ACCOUNT_SUSPENDED` everywhere. Routes for staff use `requireRole("moderator", "admin")`, others get `403 FORBIDDEN`. Changes take effect on the next request.
 
 **First admin:** sign in to SwapSpace once (so your profile exists), then run `npm run account:set -- --email <you>@cuiatd.edu.pk --role admin`. Only someone with the database credentials in `.env` can do this.

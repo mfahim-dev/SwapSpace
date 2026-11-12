@@ -13,6 +13,6 @@ describe("GET /api/v1/auth/config", () => {
     const res = await request(app).get("/api/v1/auth/config");
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ allowedEmailDomains: ["cuiatd.edu.pk"] });
+    expect(res.body).toEqual({ allowedEmailDomains: ["cuiatd.edu.pk"], supportEmail: null });
   });
 });

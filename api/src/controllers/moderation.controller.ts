@@ -1,4 +1,6 @@
 import type { RequestHandler } from "express";
+import { adminAppealsQuerySchema, decideAppealSchema } from "../schemas/appeal.schema.js";
+import { decideAppeal, listAppeals } from "../services/appeal.service.js";
 import { adminReportsQuerySchema, resolveReportSchema, restorePostSchema } from "../schemas/moderation.schema.js";
 import {
   getReportCase,
@@ -39,4 +41,16 @@ export const postRestoreListing: RequestHandler<IdParams> = async (req, res) => 
 export const postRestoreNeed: RequestHandler<IdParams> = async (req, res) => {
   const input = parseInput(restorePostSchema, req.body);
   res.status(200).json(await restoreNeed(currentUser(req), req.params.id, input));
+};
+
+// GET /api/v1/admin/appeals?status=pending|decided&page=1
+export const getAppeals: RequestHandler = async (req, res) => {
+  const query = parseInput(adminAppealsQuerySchema, req.query);
+  res.status(200).json(await listAppeals(currentUser(req), query));
+};
+
+// POST /api/v1/admin/appeals/:id/decide
+export const postDecideAppeal: RequestHandler<IdParams> = async (req, res) => {
+  const input = parseInput(decideAppealSchema, req.body);
+  res.status(200).json(await decideAppeal(currentUser(req), req.params.id, input));
 };

@@ -4,10 +4,19 @@ import type { TokenVerifier } from "../lib/auth/tokenVerifier.js";
 import type { AccountLookup } from "../lib/auth/types.js";
 import { AppError } from "../utils/AppError.js";
 
+
+// The message a suspended student sees. With a support address (SUPPORT_EMAIL) it says where to write.
+export function suspendedMessage(supportEmail?: string): string {
+  return supportEmail
+    ? `Your account is suspended. If you think this is a mistake, email ${supportEmail}.`
+    : "Your account is suspended. Contact a SwapSpace admin if you think this is a mistake.";
+}
+
 interface RequireAuthOptions {
   verifier: TokenVerifier | null;
   allowedEmailDomains: readonly string[];
   lookupAccount: AccountLookup;
+  supportEmail?: string | undefined; // shown to suspended students (SUPPORT_EMAIL)
 }
 
 // Builds the middleware every signed-in route goes through. In order:
@@ -21,6 +30,7 @@ export function createRequireAuth({
   verifier,
   allowedEmailDomains,
   lookupAccount,
+  supportEmail,
 }: RequireAuthOptions): RequestHandler {
   return async (req, _res, next) => {
     if (!verifier) {
@@ -53,7 +63,7 @@ export function createRequireAuth({
       throw new AppError(
         403,
         "ACCOUNT_SUSPENDED",
-        "Your account is suspended. Contact a SwapSpace admin if you think this is a mistake.",
+        suspendedMessage(supportEmail),
       );
     }
 

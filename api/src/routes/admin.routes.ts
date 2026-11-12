@@ -1,7 +1,9 @@
 import { Router, type RequestHandler } from "express";
 import {
+  getAppeals,
   getReportCaseById,
   getReportCases,
+  postDecideAppeal,
   postResolveReport,
   postRestoreListing,
   postRestoreNeed,
@@ -35,6 +37,9 @@ export function createAdminRouter(requireAuth: RequestHandler) {
   router.post("/reports/:id/resolve", exchangeWriteLimiter, postResolveReport);
   router.post("/listings/:id/restore", exchangeWriteLimiter, postRestoreListing);
   router.post("/needs/:id/restore", exchangeWriteLimiter, postRestoreNeed);
+  // Appeals of hidden posts (M6g): decided by a different staff member (checked by the service).
+  router.get("/appeals", getAppeals);
+  router.post("/appeals/:id/decide", exchangeWriteLimiter, postDecideAppeal);
 
   // Admins only (M6e). Moderators know the area exists, so they get 403 here, not 404.
   const adminOnly = requireRole("admin");

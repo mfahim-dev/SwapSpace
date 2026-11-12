@@ -22,6 +22,7 @@ const { db } = vi.hoisted(() => ({
     exchangeRequest: { findMany: vi.fn(), updateManyAndReturn: vi.fn() },
     exchangeEvent: { createMany: vi.fn() },
     moderationAction: { create: vi.fn(), createMany: vi.fn(), findMany: vi.fn() },
+    appeal: { updateMany: vi.fn() },
     $transaction: vi.fn((fn: (tx: unknown) => Promise<unknown>) => fn(db)),
   },
 }));
@@ -386,6 +387,16 @@ describe("restoreListing / restoreNeed", () => {
       data: { status: "active", archivedAt: null, hiddenByActionId: null },
     });
     expect(getListing).toHaveBeenCalledWith(MOD, LISTING);
+  });
+
+  it("a restore also answers a pending appeal of that hide (overturned, the restore is its decision)", async () => {
+    db.listing.findUnique.mockResolvedValue({ id: LISTING, ownerId: ALI, hiddenByActionId: ACTION });
+    vi.mocked(getListing).mockResolvedValue({ id: LISTING } as Awaited<ReturnType<typeof getListing>>);
+    await restoreListing(MOD, LISTING, input);
+    const call = db.appeal.updateMany.mock.calls[0]![0];
+    expect(call.where).toEqual({ actionId: ACTION, status: "pending" });
+    expect(call.data).toMatchObject({ status: "overturned" });
+    expect(call.data.decidedByActionId).toBeTruthy();
   });
 
   it("409 NOT_HIDDEN for a post its owner archived (staff can't publish it)", async () => {
