@@ -7,6 +7,7 @@ describe("GET /api/v1/auth/config", () => {
     const app = createApp({
       tokenVerifier: null,
       allowedEmailDomains: ["cuiatd.edu.pk"],
+      supportEmail: null,
       lookupAccount: async () => ({ role: "member", accountStatus: "active" }),
     });
 

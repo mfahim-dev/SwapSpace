@@ -19,8 +19,9 @@ interface AppOptions {
   allowedEmailDomains?: readonly string[];
   // Reads role/status for a signed-in user. Defaults to the database; tests pass a fake.
   lookupAccount?: AccountLookup;
-  // Where suspended students are told to write. Defaults to SUPPORT_EMAIL from .env.
-  supportEmail?: string | undefined;
+  // Where suspended students are told to write. Defaults to SUPPORT_EMAIL from .env; null = none
+  // (tests pass null so a developer's own .env can't change their results).
+  supportEmail?: string | null;
 }
 
 // Builds the Express app without starting a server, so tests can use it directly.
