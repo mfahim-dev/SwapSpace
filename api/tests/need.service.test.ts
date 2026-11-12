@@ -83,7 +83,7 @@ describe("createNeed", () => {
 
 describe("getNeed (who can see what)", () => {
   it("shows an open need to anyone signed in, without edit rights", async () => {
-    expect((await getNeed(bilal, NEED_ID)).viewerCan).toEqual({ edit: false, close: false, report: true });
+    expect((await getNeed(bilal, NEED_ID)).viewerCan).toEqual({ edit: false, close: false, report: true, appeal: false });
   });
 
   it("hides a closed need from others (404) but not from its owner or moderators", async () => {

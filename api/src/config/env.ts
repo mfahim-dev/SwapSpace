@@ -16,6 +16,14 @@ const envSchema = z.object({
   // Public project URL, e.g. https://abcd.supabase.co. Used to fetch the public keys
   // that check login tokens. Optional so tests and CI run without Supabase.
   SUPABASE_URL: z.string().url().optional(),
+  // Where a suspended student can write to ask for a review (docs/moderation.md §4a). The app
+  // sends no emails; the admin answers by hand. Unset = the suspended message has no address.
+  SUPPORT_EMAIL: z
+    .string()
+    .trim()
+    .transform((value) => (value === "" ? undefined : value))
+    .pipe(z.email().optional())
+    .optional(),
   // Only emails from these domains may use SwapSpace (comma-separated, exact match).
   // Defaults to our campus so forgetting the variable never opens the doors to everyone.
   ALLOWED_EMAIL_DOMAINS: z

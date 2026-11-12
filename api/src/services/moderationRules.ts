@@ -12,6 +12,7 @@ export const MODERATION_ACTION_LABELS = {
   hide_need: "Hid the need",
   restore_listing: "Restored the listing",
   restore_need: "Restored the need",
+  uphold_appeal: "Upheld the hide after an appeal",
   suspend_account: "Suspended the account",
   view_exchange: "Opened the linked exchange",
   // M6e: admins
@@ -64,6 +65,13 @@ export const RESTORE_REASONS = {
   other: "Another reason",
 } as const;
 
+// Why a hide stood after the owner's appeal (the owner sees the label).
+export const UPHOLD_REASONS = {
+  rule_broken: "The rule was broken",
+  nothing_new: "Nothing new in your message",
+  other: "Another reason",
+} as const;
+
 // Why an admin reinstated a suspended account (e.g. after an emailed appeal, §4a).
 export const REINSTATE_REASONS = {
   suspended_by_mistake: "Suspended by mistake",
@@ -103,6 +111,7 @@ export function reasonLabelFor(action: string, reason: string | null): string | 
   if (!reason) return null;
   if (action === "dismiss_reports") return DISMISS_REASONS[reason as DismissReason] ?? null;
   if (action === "restore_listing" || action === "restore_need") return RESTORE_REASONS[reason as RestoreReason] ?? null;
+  if (action === "uphold_appeal") return UPHOLD_REASONS[reason as keyof typeof UPHOLD_REASONS] ?? null;
   if (action === "reinstate_account") return REINSTATE_REASONS[reason as keyof typeof REINSTATE_REASONS] ?? null;
   if (action === "change_role") return ROLE_REASONS[reason as keyof typeof ROLE_REASONS] ?? null;
   if (action === "transfer_super_admin") return TRANSFER_REASONS[reason as keyof typeof TRANSFER_REASONS] ?? null;

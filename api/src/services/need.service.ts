@@ -7,7 +7,7 @@ import type { CreateNeedInput, MyNeedsQuery, UpdateNeedInput } from "../schemas/
 import { toPage, type Page } from "../schemas/pagination.js";
 import { AppError } from "../utils/AppError.js";
 import { fieldError } from "../utils/validation.js";
-import { hiddenNoticeFor, type HiddenNotice } from "./hiddenNotice.js";
+import { canAppeal, hiddenNoticeFor, type HiddenNotice } from "./hiddenNotice.js";
 import { needRuleIssues } from "./listingRules.js";
 import { requireCompleteProfile, requireDatabase } from "./profile.service.js";
 import { browseOrder, isRecordNotFound, isStaff, searchWordConditions } from "./serviceHelpers.js";
@@ -33,7 +33,7 @@ export interface NeedView {
   status: NeedRow["status"];
   closedAt: string | null;
   owner: { id: string; displayName: string | null };
-  viewerCan: { edit: boolean; close: boolean; report: boolean };
+  viewerCan: { edit: boolean; close: boolean; report: boolean; appeal: boolean };
   // Only on GET /needs/:id, for the owner and staff: why a moderator hid it (null if not hidden).
   moderation?: HiddenNotice | null;
   createdAt: string;
@@ -55,7 +55,7 @@ function toNeedView(row: NeedRow, viewer: AuthUser): NeedView {
     closedAt: row.closedAt?.toISOString() ?? null,
     owner: row.owner,
     // You can report anyone's need but your own (the server re-checks on submit).
-    viewerCan: { edit: ownerOpen, close: ownerOpen, report: !isOwn },
+    viewerCan: { edit: ownerOpen, close: ownerOpen, report: !isOwn, appeal: false },
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -122,7 +122,9 @@ export async function getNeed(viewer: SignedInUser, id: string): Promise<NeedVie
   const row = await findVisibleNeed(id, viewer);
   const mayKnow = row.ownerId === viewer.userId || isStaff(viewer);
   const moderation = mayKnow ? await hiddenNoticeFor(row.hiddenByActionId) : null;
-  return { ...toNeedView(row, viewer), moderation };
+  const view = toNeedView(row, viewer);
+  const appeal = row.ownerId === viewer.userId && canAppeal(moderation);
+  return { ...view, moderation, viewerCan: { ...view.viewerCan, appeal } };
 }
 
 // PATCH /needs/:id

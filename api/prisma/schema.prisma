@@ -57,6 +57,7 @@ model Profile {
   reportsMade      Report[]           @relation("Reporter")
   reportsAbout     Report[]           @relation("ReportedUser")
   moderationActs   ModerationAction[] @relation("ModerationActor")
+  appeals          Appeal[]
 
   @@index([campusId]) // foreign keys get an index (Postgres does not add one by itself)
   @@map("profiles")
@@ -470,8 +471,38 @@ model ModerationAction {
   closedReports  Report[]
   hiddenListings Listing[] @relation("HiddenListing")
   hiddenNeeds    Need[]    @relation("HiddenNeed")
+  appealAgainst  Appeal?   @relation("AppealedAction")
+  appealDecided  Appeal?   @relation("AppealDecision")
 
   @@index([targetType, targetId, createdAt]) // "history on this target"
   @@index([actorId, createdAt]) // "what did this staff member do" (and "already viewed this exchange")
   @@map("moderation_actions")
+}
+
+enum AppealStatus {
+  pending
+  upheld // the hide stands (the owner sees the reason)
+  overturned // the post was restored
+}
+
+// "I think this was a mistake" on a post a moderator hid (docs/moderation.md §4a). One appeal
+// per hide (unique on the hiding action). Decided by a different staff member than the one who
+// hid it. The decision is itself an audit row (restore_* when overturned, uphold_appeal when
+// upheld). The CHECKs in the migration: decided <=> decided_at + decided_by_action_id are set.
+model Appeal {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actionId          String            @unique @map("action_id") @db.Uuid
+  action            ModerationAction  @relation("AppealedAction", fields: [actionId], references: [id], onDelete: Restrict)
+  appellantId       String            @map("appellant_id") @db.Uuid
+  appellant         Profile           @relation(fields: [appellantId], references: [id], onDelete: Restrict)
+  message           String            @db.VarChar(500)
+  status            AppealStatus      @default(pending)
+  decidedByActionId String?           @unique @map("decided_by_action_id") @db.Uuid
+  decidedBy         ModerationAction? @relation("AppealDecision", fields: [decidedByActionId], references: [id], onDelete: Restrict)
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  decidedAt         DateTime?         @map("decided_at") @db.Timestamptz
+
+  @@index([status, createdAt]) // the staff queue
+  @@index([appellantId])
+  @@map("appeals")
 }

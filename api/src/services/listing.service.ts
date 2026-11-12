@@ -12,7 +12,7 @@ import { toPage, type Page } from "../schemas/pagination.js";
 import { AppError } from "../utils/AppError.js";
 import { fieldError } from "../utils/validation.js";
 import { cancelPendingRequestsForListing, EXCHANGE_TRANSACTION_OPTIONS } from "./exchange.service.js";
-import { hiddenNoticeFor, type HiddenNotice } from "./hiddenNotice.js";
+import { canAppeal, hiddenNoticeFor, type HiddenNotice } from "./hiddenNotice.js";
 import { listingRuleIssues } from "./listingRules.js";
 import { requireCompleteProfile, requireDatabase } from "./profile.service.js";
 import { browseOrder, isRecordNotFound, isStaff, searchWordConditions } from "./serviceHelpers.js";
@@ -45,7 +45,7 @@ export interface ListingView {
   owner: { id: string; displayName: string | null; activeListings?: number }; // count only on GET /listings/:id
   // What the person asking may do with it, decided HERE so clients never re-implement
   // the rule (the website just shows or hides the Edit/Archive/Report buttons).
-  viewerCan: { edit: boolean; archive: boolean; report: boolean };
+  viewerCan: { edit: boolean; archive: boolean; report: boolean; appeal: boolean };
   // Only on GET /listings/:id, for the owner and staff: why a moderator hid it (null if not hidden).
   moderation?: HiddenNotice | null;
   createdAt: string;
@@ -69,7 +69,7 @@ export function toListingView(row: ListingRow, viewer: AuthUser): ListingView {
     archivedAt: row.archivedAt?.toISOString() ?? null,
     owner: row.owner,
     // You can report anyone's listing but your own (the server re-checks on submit).
-    viewerCan: { edit: ownerActive, archive: ownerActive, report: !isOwn },
+    viewerCan: { edit: ownerActive, archive: ownerActive, report: !isOwn, appeal: false },
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -167,7 +167,9 @@ export async function getListing(viewer: SignedInUser, id: string): Promise<List
     mayKnow ? hiddenNoticeFor(row.hiddenByActionId) : Promise.resolve(null),
   ]);
   const view = toListingView(row, viewer);
-  return { ...view, owner: { ...view.owner, activeListings }, moderation };
+  // Only the owner can ask for a review of a hide (set here: it needs the hide's facts).
+  const appeal = row.ownerId === viewer.userId && canAppeal(moderation);
+  return { ...view, owner: { ...view.owner, activeListings }, moderation, viewerCan: { ...view.viewerCan, appeal } };
 }
 
 // PATCH /listings/:id

@@ -1,5 +1,6 @@
 import { Router, type RequestHandler } from "express";
 import { createAdminRouter } from "./admin.routes.js";
+import { createAppealsRouter } from "./appeals.routes.js";
 import { createAuthRouter } from "./auth.routes.js";
 import { createCampusesRouter } from "./campuses.routes.js";
 import { createCampusSpotsRouter } from "./campusSpots.routes.js";
@@ -17,13 +18,14 @@ import { createReportsRouter } from "./reports.routes.js";
 interface ApiV1Deps {
   requireAuth: RequestHandler;
   allowedEmailDomains: readonly string[];
+  supportEmail?: string | undefined;
 }
 
 // All versioned endpoints live under /api/v1.
 // Feature routers (listings, needs, ...) get mounted here in later milestones.
-export function createApiV1Router({ requireAuth, allowedEmailDomains }: ApiV1Deps) {
+export function createApiV1Router({ requireAuth, allowedEmailDomains, supportEmail }: ApiV1Deps) {
   const router = Router();
-  router.use("/auth", createAuthRouter(allowedEmailDomains)); // public
+  router.use("/auth", createAuthRouter(allowedEmailDomains, supportEmail)); // public
   router.use("/categories", createCategoriesRouter()); // public
   router.use("/campuses", createCampusesRouter()); // public
   router.use("/listing-options", createListingOptionsRouter()); // public
@@ -35,6 +37,7 @@ export function createApiV1Router({ requireAuth, allowedEmailDomains }: ApiV1Dep
   router.use("/exchange-requests", createExchangeRequestsRouter(requireAuth)); // participants only
   router.use("/campus-spots", createCampusSpotsRouter(requireAuth)); // signed in
   router.use("/reports", createReportsRouter(requireAuth)); // signed in
+  router.use("/appeals", createAppealsRouter(requireAuth)); // signed in, own hidden posts
   router.use("/admin", createAdminRouter(requireAuth)); // staff only (members get 404)
   router.use("/me", createMeRouter(requireAuth));
   return router;

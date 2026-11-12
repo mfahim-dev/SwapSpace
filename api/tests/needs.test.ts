@@ -45,7 +45,7 @@ const view: NeedView = {
   status: "open",
   closedAt: null,
   owner: { id: SARA_ID, displayName: "Sara K." },
-  viewerCan: { edit: true, close: true, report: false },
+  viewerCan: { edit: true, close: true, report: false, appeal: false },
   createdAt: "2026-11-08T10:00:00.000Z",
   updatedAt: "2026-11-08T10:00:00.000Z",
 };

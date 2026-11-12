@@ -268,11 +268,12 @@ components:
         viewerCan:
           type: object
           description: What the caller may do with this listing, decided by the API. Show or hide buttons from this; never re-implement the rule.
-          required: [edit, archive, report]
+          required: [edit, archive, report, appeal]
           properties:
             edit: { type: boolean, description: "True only for the owner while the listing is active." }
             archive: { type: boolean }
             report: { type: boolean, description: "True for anyone but the owner (show the Report button). POST /reports re-checks." }
+            appeal: { type: boolean, description: "True only on GET /listings/{id}, for the owner of a listing a moderator hid, once, within 14 days (Ask for a review). POST /appeals re-checks." }
         moderation:
           description: Only on GET /listings/{id}, for the owner and staff. Null unless a moderator hid it.
           oneOf: [{ $ref: "#/components/schemas/HiddenNotice" }, { type: "null" }]
@@ -455,8 +456,12 @@ components:
           properties: { id: { type: string, format: uuid }, displayName: { type: [string, "null"] } }
         viewerCan:
           type: object
-          required: [edit, close, report]
-          properties: { edit: { type: boolean }, close: { type: boolean }, report: { type: boolean, description: "True for anyone but the owner." } }
+          required: [edit, close, report, appeal]
+          properties:
+            edit: { type: boolean }
+            close: { type: boolean }
+            report: { type: boolean, description: "True for anyone but the owner." }
+            appeal: { type: boolean, description: "True only on GET /needs/{id}, for the owner of a need a moderator hid, once, within 14 days. POST /appeals re-checks." }
         moderation:
           description: Only on GET /needs/{id}, for the owner and staff. Null unless a moderator hid it.
           oneOf: [{ $ref: "#/components/schemas/HiddenNotice" }, { type: "null" }]
@@ -766,10 +771,73 @@ components:
     HiddenNotice:
       type: object
       description: '"Hidden by a moderator: <label>". The reason''s label only, never the internal note.'
-      required: [hiddenReasonLabel, hiddenAt]
+      required: [actionId, hiddenReasonLabel, hiddenAt, appealableUntil, appeal]
       properties:
+        actionId: { type: string, format: uuid, description: "What POST /appeals refers to." }
         hiddenReasonLabel: { type: [string, "null"], example: Spam or scam }
         hiddenAt: { type: string, format: date-time }
+        appealableUntil: { type: string, format: date-time, description: "14 days after the hide. One appeal per hide." }
+        appeal:
+          description: The owner's appeal of this hide, if any. Reason label only, never the staff note.
+          oneOf: [{ $ref: "#/components/schemas/AppealNotice" }, { type: "null" }]
+
+    AppealNotice:
+      type: object
+      required: [status, statusLabel, message, createdAt, decidedAt, decidedReasonLabel]
+      properties:
+        status: { type: string, enum: [pending, upheld, overturned] }
+        statusLabel: { type: string, example: Waiting for a review }
+        message: { type: string }
+        createdAt: { type: string, format: date-time }
+        decidedAt: { type: [string, "null"], format: date-time }
+        decidedReasonLabel: { type: [string, "null"], example: The rule was broken }
+
+    CreateAppeal:
+      type: object
+      additionalProperties: false
+      required: [actionId, message]
+      properties:
+        actionId: { type: string, format: uuid, description: "`moderation.actionId` of the hidden post." }
+        message: { type: string, minLength: 10, maxLength: 500 }
+
+    DecideAppeal:
+      type: object
+      additionalProperties: false
+      required: [outcome, reason, note]
+      properties:
+        outcome: { type: string, enum: [upheld, overturned] }
+        reason: { type: string, description: "From `/report-options` moderation.appeals: upholdReasons for upheld, overturnReasons for overturned." }
+        note: { type: string, minLength: 10, maxLength: 500, description: "Internal. The owner never sees it." }
+
+    AppealRow:
+      type: object
+      description: One appeal as staff see it (with the hide's internal note).
+      required: [id, status, statusLabel, message, createdAt, target, owner, hide, appealableUntil, viewerCan]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [pending, upheld, overturned] }
+        statusLabel: { type: string }
+        message: { type: string }
+        createdAt: { type: string, format: date-time }
+        decidedAt: { type: [string, "null"], format: date-time }
+        decidedReasonLabel: { type: [string, "null"] }
+        decidedBy: { type: [object, "null"], properties: { id: { type: string }, displayName: { type: [string, "null"] } } }
+        target:
+          type: object
+          properties: { type: { type: string, enum: [listing, need] }, id: { type: string, format: uuid }, title: { type: string } }
+        owner: { type: object, properties: { id: { type: string }, displayName: { type: [string, "null"] } } }
+        hide:
+          type: object
+          properties:
+            actionId: { type: string, format: uuid }
+            reasonLabel: { type: [string, "null"] }
+            note: { type: [string, "null"], description: "Internal, staff only." }
+            hiddenAt: { type: string, format: date-time }
+            by: { type: object, properties: { id: { type: string }, displayName: { type: [string, "null"] } } }
+        reportId: { type: [string, "null"], format: uuid, description: "A report the hide closed: open its case with GET /admin/reports/{id}." }
+        appealableUntil: { type: string, format: date-time }
+        viewerCan: { type: object, properties: { decide: { type: boolean } } }
+        decideBlockedReason: { type: [string, "null"], enum: [own_post, own_decision, null], description: Why `decide` is false while pending. }
 
     TargetSummary:
       type: object
@@ -1008,6 +1076,14 @@ components:
             actionLabels: { type: object, additionalProperties: { type: string } }
             dismissReasons: { type: array, items: { $ref: "#/components/schemas/ReportReason" } }
             restoreReasons: { type: array, items: { $ref: "#/components/schemas/ReportReason" } }
+            appeals:
+              type: object
+              description: Appeals of hidden posts. Reason lists per outcome.
+              properties:
+                limits: { type: object, properties: { messageMin: { type: integer }, messageMax: { type: integer }, windowDays: { type: integer } } }
+                statuses: { type: array, items: { type: object } }
+                overturnReasons: { type: array, items: { $ref: "#/components/schemas/ReportReason" } }
+                upholdReasons: { type: array, items: { $ref: "#/components/schemas/ReportReason" } }
             reinstateReasons: { type: array, items: { $ref: "#/components/schemas/ReportReason" } }
             roleReasons: { type: array, items: { $ref: "#/components/schemas/ReportReason" } }
             roles: { type: array, items: { type: object, properties: { value: { type: string }, label: { type: string } } } }
@@ -1118,12 +1194,15 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [allowedEmailDomains]
+                required: [allowedEmailDomains, supportEmail]
                 properties:
                   allowedEmailDomains:
                     type: array
                     items: { type: string }
                     example: [cuiatd.edu.pk]
+                  supportEmail:
+                    type: [string, "null"]
+                    description: Where a suspended student writes to ask for a review (env SUPPORT_EMAIL). Null until set. The same address is in the 403 `ACCOUNT_SUSPENDED` message.
 
   /api/v1/categories:
     get:
@@ -1909,6 +1988,62 @@ paths:
         "403": { description: "`OWN_CASE`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "404": { description: "Not staff, or no such need.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "409": { description: "`NOT_HIDDEN`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/appeals:
+    post:
+      summary: Ask for a review of a post a moderator hid
+      description: One appeal per hide, within 14 days. The appellant is the token's user.
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CreateAppeal" } } } }
+      responses:
+        "201": { description: Created., content: { application/json: { schema: { type: object, required: [id], properties: { id: { type: string, format: uuid } } } } } }
+        "400": { description: Invalid fields., content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: Suspended account. }
+        "404": { description: "Not a hide of one of your posts.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`ALREADY_APPEALED`, `NOT_HIDDEN` (restored meanwhile) or `APPEAL_WINDOW_CLOSED`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/admin/appeals:
+    get:
+      summary: The appeals queue (staff)
+      description: Your own appeals are left out. Pending ones waiting longest first; decided ones newest decision first.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [pending, decided], default: pending } }
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: A page of appeals.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, limit, total, totalPages]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AppealRow" } }
+                  page: { type: integer }
+                  limit: { type: integer }
+                  total: { type: integer }
+                  totalPages: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: Not staff., content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/admin/appeals/{id}/decide:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Decide an appeal (uphold the hide or overturn it)
+      description: Overturning restores the post (audit row `restore_listing` / `restore_need`); upholding writes `uphold_appeal`. Both need a reason and an internal note.
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/DecideAppeal" } } } }
+      responses:
+        "200": { description: The appeal as now stored., content: { application/json: { schema: { $ref: "#/components/schemas/AppealRow" } } } }
+        "400": { description: Invalid fields., content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "`OWN_DECISION` (you made the hide; unless you're the only staff member and an admin) or `OWN_CASE` (your own post).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "Not staff, or no such appeal.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`APPEAL_DECIDED` or `NOT_HIDDEN`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
 
   # --- Admin only (M6e): members 404, moderators 403. Every change writes an audit row. ---
 

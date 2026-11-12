@@ -131,6 +131,17 @@ Two cases, because they need different doors:
 
 **API:** `POST /appeals { actionId, message }` (the hidden post's owner only, otherwise 404); the owner's listing/need view gets `moderation { hiddenReasonLabel, hiddenAt, appeal: { status, decidedReasonLabel } | null }` and `viewerCan.appeal`; `GET /admin/appeals?status=` and `POST /admin/appeals/:id/decide { outcome: upheld|overturned, reason, note }` (staff).
 
+**Built in M6g, API (defaults):**
+- **Table `appeals`** (migration `20261112181334_add_appeals`): as above plus `decided_by_action_id` unique; CHECKs: pending ⇔ `decided_at` and `decided_by_action_id` both null, message at least 10 non-blank characters; RLS on. The new audit action `uphold_appeal` joins the action CHECK. Everything tried on the real database in a rolled-back transaction.
+- **`POST /appeals { actionId, message }`** → 201 `{ id }`. `actionId` is the hide's audit id, sent to the owner as `moderation.actionId`. 404 unless the action is a `hide_listing` / `hide_need` of one of YOUR posts; 409 `ALREADY_APPEALED` (also the race, via the unique index), 409 `NOT_HIDDEN` (restored meanwhile), 409 `APPEAL_WINDOW_CLOSED` (14 days, `appealRules.ts`).
+- **Owner's view:** `moderation { actionId, hiddenReasonLabel, hiddenAt, appealableUntil, appeal: { status, statusLabel, message, createdAt, decidedAt, decidedReasonLabel } | null }` and `viewerCan.appeal` (owner only, no appeal yet, inside the window; only on `GET /listings/:id` and `/needs/:id`). Reason label only, never the staff note.
+- **`GET /admin/appeals?status=pending|decided&page=`** (staff): your own appeals are left out; pending waiting longest first, decided newest first. Each row has the hide's reason label, **internal note** and who hid it, a `reportId` to open the case, `viewerCan.decide` and `decideBlockedReason` (`own_post` / `own_decision`) for the screen's sentence.
+- **`POST /admin/appeals/:id/decide { outcome, reason, note }`**: one transaction: audit row → appeal (guarded `WHERE status = 'pending'`, two staff at once: one gets 409 `APPEAL_DECIDED`) → for *overturned*, the post comes back (guarded on `hidden_by_action_id`, else 409 `NOT_HIDDEN`). **Overturned** writes `restore_listing` / `restore_need` (reasons: the restore list); **upheld** writes `uphold_appeal` (reasons: The rule was broken · Nothing new in your message · Another reason, `UPHOLD_REASONS`). 403 `OWN_DECISION` for the staff member who hid it, 403 `OWN_CASE` for the post's owner; **exception:** the only active staff member, if an admin, may decide their own hide.
+- **A restore from the case page** also closes a pending appeal of that hide (overturned, the restore row is its decision), so no appeal is left hanging.
+- **`/report-options` `moderation.appeals`:** limits, status labels, `overturnReasons`, `upholdReasons`.
+- **Suspended accounts:** env `SUPPORT_EMAIL` (optional, empty = unset). `GET /auth/config` returns `supportEmail` (null when unset) and the 403 `ACCOUNT_SUSPENDED` message says "…email <address>." when it is set.
+- Tests: API 668 (service, rules, routes, permission matrix).
+
 ## 5. Data model
 
 **`reports`**
@@ -202,7 +213,7 @@ Both new tables: `ENABLE ROW LEVEL SECURITY` (no policies). Migration names must
 | M6d | Web: `/moderation` queue + case page, "Hidden by a moderator" notice | ✅ 2026-11-12 |
 | M6e | API: admin users / categories / spots / audit; scripts reuse the same functions | ✅ 2026-11-12 |
 | M6f | Web: `/admin/users`, `/admin/categories`, `/admin/spots` (+ `/admin/audit`) | ✅ 2026-11-12 |
-| M6g | API + web: appeals (§4a): `appeals` table, Ask for a review form, Appeals tab, `SUPPORT_EMAIL` on the suspended message | |
+| M6g | API + web: appeals (§4a): `appeals` table, Ask for a review form, Appeals tab, `SUPPORT_EMAIL` on the suspended message | API ✅ 2026-11-12 (branch `feat/appeals-api`), web next |
 
 Then: profile photo slice (its approval queue becomes the Photos tab of `/moderation`).
 

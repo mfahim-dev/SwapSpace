@@ -66,5 +66,5 @@ export async function createTestAuth() {
     return `Bearer ${await makeToken(overrides)}`;
   }
 
-  return { app, makeToken, bearer, otherPrivateKey, setAccount, resetAccounts: () => accounts.clear() };
+  return { app, verifier, makeToken, bearer, otherPrivateKey, setAccount, resetAccounts: () => accounts.clear() };
 }

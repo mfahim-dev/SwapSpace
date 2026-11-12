@@ -563,6 +563,15 @@ function notHidden(kind: "listing" | "need"): AppError {
   return new AppError(409, "NOT_HIDDEN", `Only a ${kind} hidden by a moderator can be restored`);
 }
 
+// A restore from the case page also answers a pending appeal of that hide (it would be moot),
+// with the restore as its decision.
+async function closeAppealOnRestore(tx: Prisma.TransactionClient, hideActionId: string, restoreActionId: string) {
+  await tx.appeal.updateMany({
+    where: { actionId: hideActionId, status: "pending" },
+    data: { status: "overturned", decidedAt: new Date(), decidedByActionId: restoreActionId },
+  });
+}
+
 export async function restoreListing(viewer: SignedInUser, id: string, input: RestorePostInput): Promise<ListingView> {
   const db = requireDatabase();
   if (!z.uuid().safeParse(id).success) throw new AppError(404, "NOT_FOUND", "Listing not found");
@@ -573,7 +582,7 @@ export async function restoreListing(viewer: SignedInUser, id: string, input: Re
   if (!hiddenBy) throw notHidden("listing");
 
   await db.$transaction(async (tx) => {
-    await tx.moderationAction.create({
+    const audit = await tx.moderationAction.create({
       data: {
         actorId: viewer.userId,
         action: "restore_listing",
@@ -583,7 +592,9 @@ export async function restoreListing(viewer: SignedInUser, id: string, input: Re
         note: input.note,
         details: { status: ["archived", "active"], undoes: hiddenBy },
       },
+      select: { id: true },
     });
+    await closeAppealOnRestore(tx, hiddenBy, audit.id);
     try {
       // Only if it's still hidden by THAT action (two restores at once: one wins, one gets 409).
       await tx.listing.update({
@@ -608,7 +619,7 @@ export async function restoreNeed(viewer: SignedInUser, id: string, input: Resto
   if (!hiddenBy) throw notHidden("need");
 
   await db.$transaction(async (tx) => {
-    await tx.moderationAction.create({
+    const audit = await tx.moderationAction.create({
       data: {
         actorId: viewer.userId,
         action: "restore_need",
@@ -618,7 +629,9 @@ export async function restoreNeed(viewer: SignedInUser, id: string, input: Resto
         note: input.note,
         details: { status: ["closed", "open"], undoes: hiddenBy },
       },
+      select: { id: true },
     });
+    await closeAppealOnRestore(tx, hiddenBy, audit.id);
     try {
       await tx.need.update({
         where: { id, hiddenByActionId: hiddenBy },

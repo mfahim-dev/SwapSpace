@@ -178,7 +178,7 @@ describe("createListing", () => {
       status: "active",
       archivedAt: null,
       owner: { id: auth.userId, displayName: "Sara K." },
-      viewerCan: { edit: true, archive: true, report: false },
+      viewerCan: { edit: true, archive: true, report: false, appeal: false },
       createdAt: "2026-11-08T10:00:00.000Z",
       updatedAt: "2026-11-08T10:00:00.000Z",
     });
@@ -210,11 +210,11 @@ describe("getListing (who can see what)", () => {
     const view = await getListing(bilal, LISTING_ID);
 
     expect(view.id).toBe(LISTING_ID);
-    expect(view.viewerCan).toEqual({ edit: false, archive: false, report: true });
+    expect(view.viewerCan).toEqual({ edit: false, archive: false, report: true, appeal: false });
   });
 
   it("gives the owner edit and archive rights on an active listing", async () => {
-    expect((await getListing(sara, LISTING_ID)).viewerCan).toEqual({ edit: true, archive: true, report: false });
+    expect((await getListing(sara, LISTING_ID)).viewerCan).toEqual({ edit: true, archive: true, report: false, appeal: false });
   });
 
   it("hides an archived listing from other students (404, not 403)", async () => {
@@ -229,7 +229,7 @@ describe("getListing (who can see what)", () => {
     const ownerView = await getListing(sara, LISTING_ID);
     expect(ownerView.status).toBe("archived");
     expect(ownerView.archivedAt).toBe("2026-11-09T09:00:00.000Z");
-    expect(ownerView.viewerCan).toEqual({ edit: false, archive: false, report: false });
+    expect(ownerView.viewerCan).toEqual({ edit: false, archive: false, report: false, appeal: false });
     expect((await getListing(moderator, LISTING_ID)).status).toBe("archived");
   });
 
@@ -240,12 +240,53 @@ describe("getListing (who can see what)", () => {
       action: "hide_listing",
       reason: "pirated",
       createdAt: new Date("2026-11-09T09:00:00Z"),
+      appealAgainst: null,
     });
 
     const ownerView = await getListing(sara, LISTING_ID);
-    expect(ownerView.moderation).toEqual({ hiddenReasonLabel: "Pirated or copyrighted material", hiddenAt: "2026-11-09T09:00:00.000Z" });
+    expect(ownerView.moderation).toEqual({
+      actionId: "ffffffff-0000-4000-8000-000000000001",
+      hiddenReasonLabel: "Pirated or copyrighted material",
+      hiddenAt: "2026-11-09T09:00:00.000Z",
+      appealableUntil: "2026-11-23T09:00:00.000Z", // 14 days later
+      appeal: null,
+    });
     expect(db.moderationAction.findUnique.mock.calls[0]![0].select).not.toHaveProperty("note");
     expect((await getListing(moderator, LISTING_ID)).moderation?.hiddenReasonLabel).toBe("Pirated or copyrighted material");
+  });
+
+  it("lets only the owner appeal a hide, once, within 14 days", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-11-12T09:00:00Z"));
+      db.listing.findUnique.mockResolvedValue({ ...archivedRow(), hiddenByActionId: "ffffffff-0000-4000-8000-000000000001" });
+      const hide = { action: "hide_listing", reason: "pirated", createdAt: new Date("2026-11-09T09:00:00Z") };
+      db.moderationAction.findUnique.mockResolvedValue({ ...hide, appealAgainst: null });
+      expect((await getListing(sara, LISTING_ID)).viewerCan.appeal).toBe(true);
+      expect((await getListing(moderator, LISTING_ID)).viewerCan.appeal).toBe(false); // staff don't appeal
+
+      // Already appealed: the button goes away and the notice carries the appeal.
+      db.moderationAction.findUnique.mockResolvedValue({
+        ...hide,
+        appealAgainst: {
+          status: "upheld",
+          message: "It was my own work",
+          createdAt: new Date("2026-11-10T09:00:00Z"),
+          decidedAt: new Date("2026-11-11T09:00:00Z"),
+          decidedBy: { action: "uphold_appeal", reason: "rule_broken" },
+        },
+      });
+      const upheld = await getListing(sara, LISTING_ID);
+      expect(upheld.viewerCan.appeal).toBe(false);
+      expect(upheld.moderation?.appeal).toMatchObject({ status: "upheld", decidedReasonLabel: "The rule was broken" });
+
+      // Too late: 15 days after the hide.
+      db.moderationAction.findUnique.mockResolvedValue({ ...hide, appealAgainst: null });
+      vi.setSystemTime(new Date("2026-11-24T09:00:00Z"));
+      expect((await getListing(sara, LISTING_ID)).viewerCan.appeal).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("has no moderation notice on a listing nobody hid (and doesn't look one up)", async () => {
@@ -451,7 +492,7 @@ describe("listMyListings", () => {
     });
     expect(db.listing.count).toHaveBeenCalledWith({ where: { ownerId: sara.userId } });
     expect(page).toMatchObject({ page: 3, limit: 20, total: 41, totalPages: 3 });
-    expect(page.items[0]!.viewerCan).toEqual({ edit: true, archive: true, report: false });
+    expect(page.items[0]!.viewerCan).toEqual({ edit: true, archive: true, report: false, appeal: false });
   });
 
   it("filters by status when asked", async () => {
@@ -499,7 +540,7 @@ describe("browseListings", () => {
     });
     expect(page.total).toBe(1);
     // Bilal isn't the owner, so no edit rights in the results.
-    expect(page.items[0]!.viewerCan).toEqual({ edit: false, archive: false, report: true });
+    expect(page.items[0]!.viewerCan).toEqual({ edit: false, archive: false, report: true, appeal: false });
   });
 
   it("every search word must appear in the title or description", async () => {
