@@ -376,3 +376,9 @@ Not yet designed: profile (incl. photo upload and crop), post-a-listing form (in
   - **Footer:** surface background; brand + tagline (Fraunces) + the safety line; two columns, **Help** (How it works for visitors, How an exchange works, Changing your mind, System status) and **Trust and safety** (Our promises for visitors, Meeting safely, When contacts are shared, How to report), each linking to sections of `/help`; a bottom bar "© year SwapSpace · A student pilot for one campus" and "No money, no ads. Campus email only." Stacks on phones, brand on its own row on tablets, 3 columns from 1024px.
   - Links to a section (`/help#report-heading`, `/#trust`) now scroll to it after navigating, stopping below the sticky header.
   - Checked at 1366 (light, dark) and 390 (dark).
+
+- **2026-11-13, compact Study and languages (user feedback: "too expanded", should look like professional sites):**
+  - "Who can see your …" is now a **small pill menu in the field's label row** (`SelectMenu compact`: icon + current choice + chevron; the menu shows each option's meaning from the API), not a muted panel of three chips under every field. Same pill for the photo, next to its status badge (saves at once).
+  - Programme and Current semester **side by side** from 640px; Languages and Gender full width below. No separators between fields; the card reads as one compact form.
+  - Chip groups with a control on their label row draw a plain label row and keep the real `<legend>` for screen readers (a legend can't reliably share a row). Label rows wrap on phones (pill under the label).
+  - Checked at 1366 (light, menu open) and 390.

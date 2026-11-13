@@ -18,7 +18,7 @@ import { RequireSignedIn } from '../auth/RequireSignedIn'
 import { ChoiceGroup } from '../components/ui/ChoiceGroup'
 import { Alert, Spinner } from '../components/ui/Feedback'
 import { TextAreaField, TextField } from '../components/ui/FormFields'
-import { Icon } from '../components/ui/Icon'
+import { Icon, type IconName } from '../components/ui/Icon'
 import { SelectMenu } from '../components/ui/SelectMenu'
 import { displayEmail, emailName } from '../lib/displayEmail'
 import { formatDate, roleLabel, statusLabel } from '../lib/format'
@@ -111,35 +111,34 @@ function Counter({ length, limit, id }: { length: number; limit: number; id: str
   )
 }
 
-// "Who can see your semester": the three choices from the API, as small chips.
-function VisibilityChoice({
-  field,
+// "Who can see your semester": a small pill menu in the field's label row. Choices,
+// labels and their meaning come from the API; only the icon is picked here.
+const VISIBILITY_ICONS: Record<Visibility, IconName> = { everyone: 'users', partners: 'swap', only_me: 'lock' }
+
+function VisibilitySelect({
   noun,
   options,
   value,
   onChange,
   error,
 }: {
-  field: DetailField
   noun: string
   options: ProfileOptions
   value: Visibility
   onChange: (value: Visibility) => void
   error?: string
 }) {
-  const current = options.visibilities.find((v) => v.value === value)
   return (
-    <div className="visibility-choice">
-      <ChoiceGroup
-        legend={`Who can see your ${noun}`}
-        name={`visibility-${field}`}
-        hint={current?.description}
-        choices={options.visibilities.map((v) => ({ value: v.value, label: v.label }))}
-        value={value}
-        onChange={(v) => onChange(v as Visibility)}
-        error={error}
-      />
-    </div>
+    <SelectMenu
+      compact
+      label={`Who can see your ${noun}`}
+      placeholder="Choose"
+      options={options.visibilities.map((v) => ({ value: v.value, label: v.label, description: v.description }))}
+      value={value}
+      valueIcon={VISIBILITY_ICONS[value]}
+      onChange={(v) => onChange(v as Visibility)}
+      error={error}
+    />
   )
 }
 
@@ -364,8 +363,8 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
               <div>
                 <h2 id="study-heading">Study and languages</h2>
                 <p className="muted small section-intro">
-                  All optional. You choose who sees each one. Exchange partners are students you have an accepted
-                  exchange with.
+                  All optional. Use the menu next to each one to choose who sees it. Exchange partners are students you
+                  have an accepted exchange with.
                 </p>
               </div>
 
@@ -391,7 +390,7 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
               )}
 
               {opts && (
-                <>
+                <div className="details-grid">
                   <div className="detail-field">
                     {programmeList.length > 0 ? (
                       <SelectMenu
@@ -405,7 +404,15 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
                         ]}
                         value={values.programmeId}
                         onChange={(v) => set('programmeId', v)}
-                        error={fieldErrors.programmeId}
+                        error={fieldErrors.programmeId ?? fieldErrors['visibility.programme']}
+                        aside={
+                          <VisibilitySelect
+                            noun="programme"
+                            options={opts}
+                            value={values.visibility.programme}
+                            onChange={(v) => setVisibility('programme', v)}
+                          />
+                        }
                       />
                     ) : (
                       <div className="field">
@@ -418,14 +425,6 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
                         {suggested.programme.name}
                       </Suggestion>
                     )}
-                    <VisibilityChoice
-                      field="programme"
-                      noun="programme"
-                      options={opts}
-                      value={values.visibility.programme}
-                      onChange={(v) => setVisibility('programme', v)}
-                      error={fieldErrors['visibility.programme']}
-                    />
                   </div>
 
                   <div className="detail-field">
@@ -439,64 +438,63 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
                       ]}
                       value={values.semester}
                       onChange={(v) => set('semester', v)}
-                      error={fieldErrors.semester}
+                      error={fieldErrors.semester ?? fieldErrors['visibility.semester']}
+                      aside={
+                        <VisibilitySelect
+                          noun="semester"
+                          options={opts}
+                          value={values.visibility.semester}
+                          onChange={(v) => setVisibility('semester', v)}
+                        />
+                      }
                     />
                     {suggested?.semester && !values.semester && (
                       <Suggestion onUse={() => set('semester', suggested.semester!)}>
                         {labelOf(opts.semesters, suggested.semester)}
                       </Suggestion>
                     )}
-                    <VisibilityChoice
-                      field="semester"
-                      noun="semester"
-                      options={opts}
-                      value={values.visibility.semester}
-                      onChange={(v) => setVisibility('semester', v)}
-                      error={fieldErrors['visibility.semester']}
-                    />
                   </div>
 
-                  <div className="detail-field">
+                  <div className="detail-field detail-field--wide">
                     <ChoiceGroup
                       multiple
                       legend="Languages you speak"
-                      hint={`Helpful for tutoring and meeting up. Choose up to ${opts.limits.languagesMax}.`}
+                      hint={`Helpful for tutoring and meeting up. Up to ${opts.limits.languagesMax}.`}
                       name="languages"
                       choices={opts.languages}
                       value={values.languages}
                       onChange={(v) => set('languages', v)}
-                      error={fieldErrors.languages}
-                    />
-                    <VisibilityChoice
-                      field="languages"
-                      noun="languages"
-                      options={opts}
-                      value={values.visibility.languages}
-                      onChange={(v) => setVisibility('languages', v)}
-                      error={fieldErrors['visibility.languages']}
+                      error={fieldErrors.languages ?? fieldErrors['visibility.languages']}
+                      aside={
+                        <VisibilitySelect
+                          noun="languages"
+                          options={opts}
+                          value={values.visibility.languages}
+                          onChange={(v) => setVisibility('languages', v)}
+                        />
+                      }
                     />
                   </div>
 
-                  <div className="detail-field">
+                  <div className="detail-field detail-field--wide">
                     <ChoiceGroup
                       legend="Gender"
-                      hint="Private unless you choose otherwise."
                       name="gender"
                       choices={[...opts.genders, { value: '', label: 'Prefer not to say' }]}
                       value={values.gender}
                       onChange={(v) => set('gender', v)}
-                      error={fieldErrors.gender}
-                    />
-                    <VisibilityChoice
-                      field="gender"
-                      noun="gender"
-                      options={opts}
-                      value={values.visibility.gender}
-                      onChange={(v) => setVisibility('gender', v)}
-                      error={fieldErrors['visibility.gender']}
+                      error={fieldErrors.gender ?? fieldErrors['visibility.gender']}
+                      aside={
+                        <VisibilitySelect
+                          noun="gender"
+                          options={opts}
+                          value={values.visibility.gender}
+                          onChange={(v) => setVisibility('gender', v)}
+                        />
+                      }
                     />
                   </div>
-                </>
+                </div>
               )}
             </section>
 

@@ -6,10 +6,10 @@ import { errorMessage } from '../../lib/errorMessage'
 import { formatDate } from '../../lib/format'
 import { emailName } from '../../lib/displayEmail'
 import { Avatar } from '../ui/Avatar'
-import { ChoiceGroup } from '../ui/ChoiceGroup'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { Alert } from '../ui/Feedback'
 import { Icon } from '../ui/Icon'
+import { SelectMenu } from '../ui/SelectMenu'
 import { PhotoUploadDialog } from './PhotoUploadDialog'
 
 interface PhotoCardProps {
@@ -67,11 +67,26 @@ export function PhotoCard({ profile, photo, options, visibilities, onPhotoChange
           <h2 id="photo-heading">Profile photo</h2>
           {!photo.configured ? (
             <p className="small muted">Photo uploads aren’t set up on this server yet.</p>
-          ) : photo.url ? (
-            <p className="small">
-              <span className="badge badge--success">{options?.reviewRequired ? 'Approved' : 'On your profile'}</span>{' '}
-              <span className="muted">Seen by: {seenBy?.label ?? photo.visibility}</span>
-            </p>
+          ) : hasPhoto ? (
+            <div className="photo-card__status small">
+              {photo.url && (
+                <span className="badge badge--success">{options?.reviewRequired ? 'Approved' : 'On your profile'}</span>
+              )}
+              {/* Who sees it, changed in place (saves at once), like the details below. */}
+              {visibilities.length > 0 ? (
+                <SelectMenu
+                  compact
+                  label="Who can see your photo"
+                  placeholder="Choose"
+                  options={visibilities.map((v) => ({ value: v.value, label: v.label, description: v.description }))}
+                  value={photo.visibility}
+                  valueIcon={photo.visibility === 'everyone' ? 'users' : 'swap'}
+                  onChange={(v) => void changeVisibility(v)}
+                />
+              ) : (
+                <span className="muted">Seen by: {seenBy?.label ?? photo.visibility}</span>
+              )}
+            </div>
           ) : (
             <p className="small muted">
               Optional. A real photo helps the people you exchange with recognise you at the handover.
@@ -131,17 +146,6 @@ export function PhotoCard({ profile, photo, options, visibilities, onPhotoChange
             </button>
           )}
         </div>
-      )}
-
-      {photo.configured && hasPhoto && visibilities.length > 0 && (
-        <ChoiceGroup
-          legend="Who can see your photo"
-          name="photo-visibility-saved"
-          hint={seenBy?.description}
-          choices={visibilities.map((v) => ({ value: v.value, label: v.label }))}
-          value={photo.visibility}
-          onChange={(v) => void changeVisibility(v)}
-        />
       )}
 
       {options && (

@@ -220,7 +220,8 @@ describe('ProfilePage: campus', () => {
 })
 
 describe('ProfilePage: study details', () => {
-  const visibilityGroup = (noun: string) => screen.getByRole('group', { name: `Who can see your ${noun}` })
+  // Each detail's "who can see it" is a small dropdown (combobox) in its label row.
+  const visibilityMenu = (noun: string) => screen.getByRole('combobox', { name: `Who can see your ${noun}` })
 
   it('offers what the registration number suggests, and saves it only after "Use it"', async () => {
     const user = userEvent.setup()
@@ -245,14 +246,16 @@ describe('ProfilePage: study details', () => {
 
     await user.click(await screen.findByRole('checkbox', { name: 'Urdu' }))
     await user.click(screen.getByRole('checkbox', { name: 'English' }))
-    await user.click(within(visibilityGroup('gender')).getByRole('radio', { name: 'Exchange partners' }))
+    await user.click(visibilityMenu('gender'))
+    await user.click(screen.getByRole('option', { name: /Exchange partners/ }))
     await user.click(saveButton())
 
     // In the list's order, not the order of clicks.
     expect(updateMeMock).toHaveBeenCalledWith({ languages: ['english', 'urdu'], visibility: { gender: 'partners' } })
   })
 
-  it('starts each "who can see" from the saved choice and explains it', async () => {
+  it('starts each "who can see" from the saved choice; the menu explains each option', async () => {
+    const user = userEvent.setup()
     renderProfile({
       ...SARA,
       displayName: 'Sara K.',
@@ -260,8 +263,14 @@ describe('ProfilePage: study details', () => {
     })
 
     await screen.findByRole('checkbox', { name: 'Urdu' })
-    expect(within(visibilityGroup('semester')).getByRole('radio', { name: 'Exchange partners' })).toBeChecked()
-    expect(visibilityGroup('gender')).toHaveAccessibleDescription('Nobody else sees it')
+    expect(visibilityMenu('semester')).toHaveTextContent('Exchange partners')
+    expect(visibilityMenu('gender')).toHaveTextContent('Only me')
+
+    await user.click(visibilityMenu('gender'))
+    expect(screen.getByRole('option', { name: /Only me/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('option', { name: /Exchange partners/ })).toHaveTextContent(
+      'Students you have an accepted exchange with',
+    )
   })
 
   it('clears a detail with "Prefer not to say" (sent as null)', async () => {
