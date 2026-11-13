@@ -17,6 +17,7 @@ export interface ExchangeListingSummary {
 export interface Person {
   id: string
   displayName: string | null
+  photoUrl?: string | null // on single-exchange answers, if they let you see it
 }
 
 export interface ExchangeViewerCan {

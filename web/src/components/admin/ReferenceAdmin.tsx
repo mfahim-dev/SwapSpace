@@ -38,13 +38,17 @@ export interface ReferenceConfig<T extends ReferenceItem> {
   usage: (item: T) => string // "4 listings · 1 need"
   hasSlug: boolean // categories: a URL key, set once
   slugOf?: (item: T) => string
+  // The set-once key's wording (default: categories' "Link key"). Programmes call it "Code".
+  keyLabel?: string
+  keyHint?: string
+  hasDescription?: boolean // default true
   hideEffect: string // what hiding does, in plain words
   emptyText: ReactNode
 }
 
 type Dialog<T> = { kind: 'add' } | { kind: 'edit'; item: T } | { kind: 'toggle'; item: T }
 
-const FIELDS = ['slug', 'name', 'description', 'sortOrder', 'note'] as const
+const FIELDS = ['slug', 'code', 'name', 'description', 'sortOrder', 'note'] as const
 type Field = (typeof FIELDS)[number]
 
 export function ReferenceAdmin<T extends ReferenceItem>({ config }: { config: ReferenceConfig<T> }) {
@@ -103,7 +107,7 @@ export function ReferenceAdmin<T extends ReferenceItem>({ config }: { config: Re
                     <h2 className="admin-row__title">{item.name}</h2>
                     {config.hasSlug && config.slugOf && (
                       <p className="small muted">
-                        Link key: <code>{config.slugOf(item)}</code>
+                        {config.keyLabel ?? 'Link key'}: <code>{config.slugOf(item)}</code>
                       </p>
                     )}
                     {item.description && <p className="small admin-row__description">{item.description}</p>}
@@ -181,6 +185,7 @@ function ReferenceDialog<T extends ReferenceItem>({
   const set = (field: keyof typeof values) => (value: string) => {
     setValues((v) => ({ ...v, [field]: value }))
     if (field !== 'note' && errors[field as Field]) setErrors((e) => ({ ...e, [field]: undefined }))
+    if (field === 'slug' && errors.code) setErrors((e) => ({ ...e, code: undefined })) // the API calls it "code"
   }
 
   async function submit() {
@@ -197,7 +202,9 @@ function ReferenceDialog<T extends ReferenceItem>({
       const order = Number.parseInt(values.sortOrder, 10)
       const fields = {
         name: values.name,
-        description: values.description.trim() || (dialog.kind === 'edit' ? null : undefined),
+        ...(config.hasDescription === false
+          ? {}
+          : { description: values.description.trim() || (dialog.kind === 'edit' ? null : undefined) }),
         sortOrder: Number.isNaN(order) ? undefined : order,
         note,
       }
@@ -269,20 +276,25 @@ function ReferenceDialog<T extends ReferenceItem>({
       <TextField label="Name" value={values.name} error={errors.name} onChange={(e) => set('name')(e.target.value)} />
       {config.hasSlug && dialog.kind === 'add' && (
         <TextField
-          label="Link key"
-          hint="Lowercase letters, digits and hyphens, e.g. data-structures. Used in links; it can't be changed later."
+          label={config.keyLabel ?? 'Link key'}
+          hint={
+            config.keyHint ??
+            "Lowercase letters, digits and hyphens, e.g. data-structures. Used in links; it can't be changed later."
+          }
           value={values.slug}
-          error={errors.slug}
+          error={errors.slug ?? errors.code}
           onChange={(e) => set('slug')(e.target.value)}
         />
       )}
-      <TextAreaField
-        label="Description (optional)"
-        value={values.description}
-        rows={2}
-        error={errors.description}
-        onChange={(e) => set('description')(e.target.value)}
-      />
+      {config.hasDescription !== false && (
+        <TextAreaField
+          label="Description (optional)"
+          value={values.description}
+          rows={2}
+          error={errors.description}
+          onChange={(e) => set('description')(e.target.value)}
+        />
+      )}
       <TextField
         label="Display order"
         hint="Lower numbers come first."

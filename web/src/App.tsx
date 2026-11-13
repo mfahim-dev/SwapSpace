@@ -12,6 +12,7 @@ import { CreateNeedPage } from './pages/listings/CreateNeedPage'
 import { EditNeedPage } from './pages/listings/EditNeedPage'
 import { MyNeedsPage } from './pages/listings/MyNeedsPage'
 import { NeedDetailPage } from './pages/listings/NeedDetailPage'
+import { PersonPage } from './pages/PersonPage'
 import { PostChooserPage } from './pages/PostChooserPage'
 import { CreateListingPage } from './pages/listings/CreateListingPage'
 import { EditListingPage } from './pages/listings/EditListingPage'
@@ -19,9 +20,11 @@ import { ListingDetailPage } from './pages/listings/ListingDetailPage'
 import { MyListingsPage } from './pages/listings/MyListingsPage'
 import { AdminAuditPage } from './pages/admin/AdminAuditPage'
 import { AdminCategoriesPage } from './pages/admin/AdminCategoriesPage'
+import { AdminProgrammesPage } from './pages/admin/AdminProgrammesPage'
 import { AdminSpotsPage } from './pages/admin/AdminSpotsPage'
 import { AdminUsersPage } from './pages/admin/AdminUsersPage'
 import { AppealsPage } from './pages/moderation/AppealsPage'
+import { PhotosPage } from './pages/moderation/PhotosPage'
 import { ModerationPage } from './pages/moderation/ModerationPage'
 import { ReportCasePage } from './pages/moderation/ReportCasePage'
 import { HelpPage } from './pages/HelpPage'
@@ -50,6 +53,7 @@ export function AppRoutes() {
           <Route path="signup/check-email" element={<Navigate to="/signup/verify" replace />} />
           <Route path="auth/confirmed" element={<AuthConfirmedPage />} />
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="people/:id" element={<PersonPage />} />
           <Route path="listings" element={<BrowsePage />} />
           <Route path="listings/new" element={<CreateListingPage />} />
           <Route path="listings/:id" element={<ListingDetailPage />} />
@@ -68,10 +72,12 @@ export function AppRoutes() {
           <Route path="moderation" element={<ModerationPage />} />
           <Route path="moderation/reports/:id" element={<ReportCasePage />} />
           <Route path="moderation/appeals" element={<AppealsPage />} />
+          <Route path="moderation/photos" element={<PhotosPage />} />
           <Route path="admin" element={<Navigate to="/admin/users" replace />} />
           <Route path="admin/users" element={<AdminUsersPage />} />
           <Route path="admin/categories" element={<AdminCategoriesPage />} />
           <Route path="admin/spots" element={<AdminSpotsPage />} />
+          <Route path="admin/programmes" element={<AdminProgrammesPage />} />
           <Route path="admin/audit" element={<AdminAuditPage />} />
           <Route path="help" element={<HelpPage />} />
           <Route path="status" element={<StatusPage />} />

@@ -17,9 +17,9 @@ import { Icon } from '../../components/ui/Icon'
 import { EmptyState, ErrorState } from '../../components/ui/StateMessage'
 import { errorMessage } from '../../lib/errorMessage'
 import { formatDate } from '../../lib/format'
-import { initials } from '../../lib/initials'
 import { useDocumentTitle } from '../../lib/useDocumentTitle'
 import { useLoader } from '../../lib/useLoader'
+import { Avatar } from '../../components/ui/Avatar'
 
 type Flash = 'created' | 'updated' | 'closed'
 
@@ -241,10 +241,12 @@ function NeedView({ need, meta, flash, backTo, onClosed, onRefresh }: NeedViewPr
               Asked by
             </h2>
             <div className="owner-card__person">
-              <span className="avatar avatar--lg" aria-hidden="true">
-                {initials(need.owner.displayName, 'S')}
-              </span>
-              <p className="owner-card__name">{need.owner.displayName ?? 'SwapSpace member'}</p>
+              <Avatar name={need.owner.displayName} fallback={'S'} photoUrl={need.owner.photoUrl} size="lg" />
+              <p className="owner-card__name">
+                <Link to={`/people/${need.owner.id}`} className="owner-card__link">
+                  {need.owner.displayName ?? 'SwapSpace member'}
+                </Link>
+              </p>
             </div>
 
             {(need.viewerCan.edit || need.viewerCan.close) && (

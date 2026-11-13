@@ -36,6 +36,14 @@ const baseProfile: MyProfile = {
   bio: null,
   savedContacts: { whatsapp: null, instagram: null },
   campus: null,
+  headline: null,
+  programme: null,
+  semester: null,
+  languages: [],
+  gender: null,
+  visibility: { programme: "everyone", semester: "everyone", languages: "everyone", gender: "only_me" },
+  suggested: { programme: null, semester: null },
+  photo: { url: null, visibility: "partners", pending: null, decision: null, configured: false },
   role: "member",
   accountStatus: "active",
   viewerCan: { moderate: false, administer: false, manageAdmins: false },
@@ -176,7 +184,11 @@ describe("PATCH /api/v1/me: invalid input returns 400 with a field message", () 
 
     expect(res.status).toBe(400);
     expect(res.body.error.details.issues).toEqual([
-      { field: null, message: "Send at least one field to update: displayName, bio, whatsapp, instagram, campusId" },
+      {
+        field: null,
+        message:
+          "Send at least one field to update: displayName, bio, whatsapp, instagram, campusId, headline, programmeId, semester, languages, gender, visibility, photoVisibility",
+      },
     ]);
   });
 
@@ -231,5 +243,43 @@ describe("PATCH /api/v1/me: auth comes first", () => {
       expect.objectContaining({ userId: SARA_ID }),
       expect.anything(),
     );
+  });
+});
+
+describe("PATCH /api/v1/me: profile details", () => {
+  it("accepts details, de-duplicates languages and keeps the list's order", async () => {
+    const res = await patchMe({
+      headline: "  BS CS ·   happy to help with Python  ",
+      semester: "graduated",
+      languages: ["urdu", "english", "urdu"],
+      gender: null,
+      visibility: { semester: "partners" },
+    });
+
+    expect(res.status).toBe(200);
+    expect(updateMyProfileMock.mock.calls[0]![1]).toEqual({
+      headline: "BS CS · happy to help with Python",
+      semester: "graduated",
+      languages: ["english", "urdu"],
+      gender: null,
+      visibility: { semester: "partners" },
+    });
+  });
+
+  it.each([
+    [{ semester: "13" }, "semester"],
+    [{ gender: "other" }, "gender"],
+    [{ languages: ["klingon"] }, "languages.0"],
+    [{ languages: ["english", "urdu", "hindko", "pashto", "punjabi", "sindhi", "arabic"] }, "languages"],
+    [{ headline: "x".repeat(81) }, "headline"],
+    [{ programmeId: "BCS" }, "programmeId"],
+    [{ visibility: { gender: "friends" } }, "visibility.gender"],
+    [{ visibility: { email: "everyone" } }, "visibility.email"],
+  ])("rejects %j with a field error on %s", async (body, field) => {
+    const res = await patchMe(body);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.details.issues.map((i: { field: string | null }) => i.field)).toContain(field);
+    expect(updateMyProfileMock).not.toHaveBeenCalled();
   });
 });

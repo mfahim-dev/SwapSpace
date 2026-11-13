@@ -1,5 +1,18 @@
 import { z } from "zod";
 import { instagramInput, whatsappInput } from "./contact.schema.js";
+import {
+  DETAIL_FIELDS,
+  GENDERS,
+  LANGUAGES,
+  PROFILE_LIMITS,
+  SEMESTERS,
+  VISIBILITIES,
+  type DetailField,
+  type GenderCode,
+  type LanguageCode,
+  type SemesterCode,
+  type VisibilityCode,
+} from "../services/profileRules.js";
 import { collapseWhitespace, CONTROL_CHARS, normaliseLineEndings } from "./text.js";
 
 // Letters from any language (so Urdu names work), combining marks, digits,
@@ -24,6 +37,48 @@ const bio = z
   .transform((value) => (value === "" ? null : value)) // empty bio = no bio
   .nullable(); // null also clears it
 
+// A one-line introduction, e.g. "BS CS · happy to help with Python and databases".
+const headline = z
+  .string({ error: "Headline must be text or null" })
+  .trim()
+  .overwrite(collapseWhitespace)
+  .max(PROFILE_LIMITS.headlineMax, {
+    error: `Headline can be at most ${PROFILE_LIMITS.headlineMax} characters`,
+    abort: true,
+  })
+  .refine((value) => !CONTROL_CHARS.test(value), "Headline contains characters that aren't allowed")
+  .transform((value) => (value === "" ? null : value))
+  .nullable();
+
+const keysOf = <T extends object>(obj: T) => Object.keys(obj) as [keyof T & string, ...(keyof T & string)[]];
+
+const semester = z
+  .enum(keysOf(SEMESTERS) as [SemesterCode, ...SemesterCode[]], { error: "Choose one of the semesters" })
+  .nullable();
+
+const gender = z.enum(keysOf(GENDERS) as [GenderCode, ...GenderCode[]], { error: "Choose one of the options" }).nullable();
+
+const languages = z
+  .array(z.enum(keysOf(LANGUAGES) as [LanguageCode, ...LanguageCode[]], { error: "Choose languages from the list" }), {
+    error: "Languages must be a list",
+  })
+  .max(PROFILE_LIMITS.languagesMax, { error: `Choose at most ${PROFILE_LIMITS.languagesMax} languages` })
+  // Stored without duplicates, in the list's order (like availability).
+  .transform((list) => (Object.keys(LANGUAGES) as LanguageCode[]).filter((code) => list.includes(code)));
+
+const visibilityCode = z.enum(keysOf(VISIBILITIES) as [VisibilityCode, ...VisibilityCode[]], {
+  error: "Choose who can see it",
+});
+
+// { programme: "everyone", gender: "only_me" }: send only the ones that change.
+const visibility = z.strictObject(
+  Object.fromEntries(DETAIL_FIELDS.map((field) => [field, visibilityCode.optional()])) as Record<
+    DetailField,
+    z.ZodOptional<typeof visibilityCode>
+  >,
+  { error: "Visibility must be an object like { \"gender\": \"only_me\" }" },
+);
+
 // PATCH /api/v1/me
 // strictObject = any field not listed here (role, accountStatus, email, id...) is REJECTED,
 // not silently ignored. Users can only ever change these fields about themselves.
@@ -38,11 +93,22 @@ export const updateMyProfileSchema = z
       // Which campus you're usually at. Required for a complete profile (2026-11-11), so it can
       // be changed but not cleared. Must be an active campus (checked in the service).
       campusId: z.uuid({ error: "Choose your campus" }).optional(),
+      // Optional details (docs/profile-photo.md §2). null clears one. The programme must be
+      // an active one (checked in the service).
+      headline: headline.optional(),
+      programmeId: z.uuid({ error: "Choose one of the programmes" }).nullable().optional(),
+      semester: semester.optional(),
+      languages: languages.optional(),
+      gender: gender.optional(),
+      visibility: visibility.optional(),
+      // Who sees the approved photo (a photo has no "only me").
+      photoVisibility: z.enum(["everyone", "partners"], { error: "Choose who can see your photo" }).optional(),
     },
     { error: "Request body must be a JSON object" },
   )
   .refine((data) => Object.keys(data).length > 0, {
-    message: "Send at least one field to update: displayName, bio, whatsapp, instagram, campusId",
+    message:
+      "Send at least one field to update: displayName, bio, whatsapp, instagram, campusId, headline, programmeId, semester, languages, gender, visibility, photoVisibility",
     // Only when nothing else is wrong: a body of only forbidden fields ({ "role": "admin" })
     // should get just "This field can't be set here", not a second, confusing message.
     when: (payload) => payload.issues.length === 0,

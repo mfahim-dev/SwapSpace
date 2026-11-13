@@ -36,6 +36,16 @@ export interface AdminSpot {
   meetingCount: number
 }
 
+export interface AdminProgramme {
+  id: string
+  code: string
+  name: string
+  description: null // programmes have no description (keeps the shared admin list simple)
+  isActive: boolean
+  sortOrder: number
+  profileCount: number
+}
+
 export interface AuditItem {
   id: string
   action: string
@@ -123,4 +133,38 @@ export function updateSpot(
 
 export function listAudit(query: { action?: string; page?: number } = {}): Promise<Page<AuditItem>> {
   return apiFetch(`/api/v1/admin/audit${qs({ ...query })}`, { auth: true })
+}
+
+// Programmes: admin-managed, never seeded (the code is what registration numbers contain).
+export async function listProgrammes(): Promise<{ items: AdminProgramme[] }> {
+  const data = await apiFetch<{ items: Omit<AdminProgramme, 'description'>[] }>('/api/v1/admin/programmes', {
+    auth: true,
+  })
+  return { items: data.items.map((p) => ({ ...p, description: null })) }
+}
+
+export async function createProgramme(input: {
+  code: string
+  name: string
+  sortOrder?: number
+  note?: string
+}): Promise<AdminProgramme> {
+  const p = await apiFetch<Omit<AdminProgramme, 'description'>>('/api/v1/admin/programmes', {
+    method: 'POST',
+    body: input,
+    auth: true,
+  })
+  return { ...p, description: null }
+}
+
+export async function updateProgramme(
+  id: string,
+  input: { name?: string; sortOrder?: number; isActive?: boolean; note?: string },
+): Promise<AdminProgramme> {
+  const p = await apiFetch<Omit<AdminProgramme, 'description'>>(`/api/v1/admin/programmes/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: input,
+    auth: true,
+  })
+  return { ...p, description: null }
 }

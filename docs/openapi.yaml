@@ -97,6 +97,40 @@ components:
             complete profile, so it can be changed but not cleared (null → 400). Posting a listing or need and requesting
             an exchange answer 409 `PROFILE_INCOMPLETE` with `details.missing` (e.g. ["campusId"]) until both a display
             name and a campus are set.
+        headline:
+          type: [string, "null"]
+          maxLength: 80
+          description: One line shown under the name. Empty string or null clears it.
+          example: "BS CS · happy to help with Python and databases"
+        programmeId:
+          type: [string, "null"]
+          format: uuid
+          description: An active programme from GET /programmes (else 400). null clears it.
+        semester:
+          type: [string, "null"]
+          enum: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", graduated, null]
+        languages:
+          type: array
+          maxItems: 6
+          items: { type: string, enum: [english, urdu, hindko, pashto, punjabi, saraiki, sindhi, balochi, kashmiri, arabic, chinese] }
+          description: Stored without duplicates, in the list's order. [] clears it.
+        gender:
+          type: [string, "null"]
+          enum: [female, male, null]
+          description: null = not saying.
+        visibility:
+          type: object
+          additionalProperties: false
+          description: Who sees each detail. Send only the ones that change.
+          properties:
+            programme: { $ref: "#/components/schemas/ProfileVisibility" }
+            semester: { $ref: "#/components/schemas/ProfileVisibility" }
+            languages: { $ref: "#/components/schemas/ProfileVisibility" }
+            gender: { $ref: "#/components/schemas/ProfileVisibility" }
+        photoVisibility:
+          type: string
+          enum: [everyone, partners]
+          description: Who sees your approved photo.
 
     Role:
       type: string
@@ -126,6 +160,27 @@ components:
           description: Null until the user sets one.
         bio: { type: [string, "null"], maxLength: 300 }
         campus: { oneOf: [{ $ref: "#/components/schemas/Campus" }, { type: "null" }] }
+        headline: { type: [string, "null"], maxLength: 80 }
+        programme: { oneOf: [{ $ref: "#/components/schemas/Programme" }, { type: "null" }] }
+        semester: { type: [string, "null"], description: "A code from /profile-options semesters." }
+        languages: { type: array, items: { type: string } }
+        gender: { type: [string, "null"], enum: [female, male, null] }
+        visibility:
+          type: object
+          required: [programme, semester, languages, gender]
+          properties:
+            programme: { $ref: "#/components/schemas/ProfileVisibility" }
+            semester: { $ref: "#/components/schemas/ProfileVisibility" }
+            languages: { $ref: "#/components/schemas/ProfileVisibility" }
+            gender: { $ref: "#/components/schemas/ProfileVisibility" }
+        suggested:
+          type: object
+          description: Read from a registration-number email (sp24-bcs-084@…) for fields that are still empty. The student confirms them.
+          required: [programme, semester]
+          properties:
+            programme: { oneOf: [{ $ref: "#/components/schemas/Programme" }, { type: "null" }] }
+            semester: { type: [string, "null"] }
+        photo: { $ref: "#/components/schemas/MyPhoto" }
         role: { $ref: "#/components/schemas/Role" }
         accountStatus: { $ref: "#/components/schemas/AccountStatus" }
         viewerCan:
@@ -139,6 +194,91 @@ components:
         isSuperAdmin: { type: boolean, description: "The one admin above the others (can't be demoted or suspended)." }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+
+    MyPhoto:
+      type: object
+      description: The caller's own photo state. URLs are signed links valid for an hour (private bucket).
+      required: [url, visibility, pending, decision, configured]
+      properties:
+        url: { type: [string, "null"], description: "The approved photo." }
+        visibility: { type: string, enum: [everyone, partners] }
+        pending: { type: [object, "null"], properties: { url: { type: [string, "null"] }, submittedAt: { type: string, format: date-time } }, description: "Waiting for a moderator; only you see it." }
+        decision:
+          type: [object, "null"]
+          description: The last "no" (rejected or removed), until the next upload.
+          properties:
+            status: { type: string, enum: [rejected, removed] }
+            statusLabel: { type: string }
+            reasonLabel: { type: [string, "null"] }
+            at: { type: string, format: date-time }
+        configured: { type: boolean, description: "false = photo storage isn't set up on this server." }
+
+    AdminPhoto:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [pending, approved, rejected, removed] }
+        statusLabel: { type: string }
+        url: { type: [string, "null"] }
+        person: { type: object, properties: { id: { type: string }, displayName: { type: [string, "null"] }, email: { type: string } } }
+        visibility: { type: string }
+        submittedAt: { type: string, format: date-time }
+        decidedAt: { type: [string, "null"], format: date-time }
+        reasonLabel: { type: [string, "null"] }
+        viewerCan: { type: object, properties: { approve: { type: boolean }, reject: { type: boolean }, remove: { type: boolean } } }
+        blockedBecause: { type: [string, "null"] }
+
+    ProfileVisibility:
+      type: string
+      enum: [everyone, partners, only_me]
+      description: "partners = students with an accepted (in progress or completed) exchange with them; staff see these too. only_me is hidden even from staff."
+
+    Programme:
+      type: object
+      required: [id, code, name]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, example: BCS, description: "As in registration numbers (SP24-BCS-084)." }
+        name: { type: string, example: BS Computer Science }
+
+    PublicProfile:
+      type: object
+      description: |
+        Another student's profile, filtered by their choices. A detail the viewer may not see is null (or []),
+        exactly like one that was never given. Never contains email, role or contacts.
+      required: [id, displayName, headline, bio, campus, details, visibility, youExchanged, memberSince, activeListings, openNeeds, viewerCan]
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: string }
+        headline: { type: [string, "null"] }
+        bio: { type: [string, "null"] }
+        campus: { oneOf: [{ $ref: "#/components/schemas/Campus" }, { type: "null" }] }
+        details:
+          type: object
+          required: [programme, semester, languages, gender]
+          properties:
+            programme: { oneOf: [{ $ref: "#/components/schemas/Programme" }, { type: "null" }] }
+            semester: { type: [object, "null"], properties: { value: { type: string }, label: { type: string } } }
+            languages: { type: array, items: { type: object, properties: { value: { type: string }, label: { type: string } } } }
+            gender: { type: [object, "null"], properties: { value: { type: string }, label: { type: string } } }
+        photoUrl: { type: [string, "null"], description: "Signed link to the approved photo, only if its owner lets you see it (else show initials)." }
+        visibility: { type: [object, "null"], description: "Only on your own profile: who sees each detail." }
+        youExchanged: { type: boolean, description: "You share an accepted exchange." }
+        memberSince: { type: string, format: date-time }
+        activeListings: { type: integer }
+        openNeeds: { type: integer }
+        viewerCan: { type: object, properties: { report: { type: boolean }, edit: { type: boolean } } }
+
+    AdminProgramme:
+      type: object
+      required: [id, code, name, isActive, sortOrder, profileCount]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        isActive: { type: boolean }
+        sortOrder: { type: integer }
+        profileCount: { type: integer, description: "How many students chose it (why it can only be hidden)." }
 
     Category:
       type: object
@@ -1244,6 +1384,43 @@ paths:
                 required: [items]
                 properties: { items: { type: array, items: { $ref: "#/components/schemas/Campus" } } }
 
+  /api/v1/programmes:
+    get:
+      summary: List active programmes
+      security: [] # public, no token needed
+      description: Managed by admins (not seeded, so none is invented). Used by the profile form. Cacheable for 5 minutes.
+      responses:
+        "200":
+          description: Active programmes in display order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties: { items: { type: array, items: { $ref: "#/components/schemas/Programme" } } }
+
+  /api/v1/profile-options:
+    get:
+      summary: Values and labels for profile details
+      security: [] # public, no token needed
+      description: |
+        Public. semesters, languages, genders ({ value, label }), visibilities ({ value, label, description }),
+        detailFields, defaultVisibility, photoVisibilities, limits { headlineMax, bioMax, languagesMax }.
+      responses:
+        "200": { description: "The options.", content: { application/json: { schema: { type: object } } } }
+
+  /api/v1/profiles/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: A student's profile, as the caller may see it
+      security: [{ bearerAuth: [] }]
+      description: Suspended students and profiles without a display name are 404 for other members (staff still see suspended ones).
+      responses:
+        "200": { description: "The profile.", content: { application/json: { schema: { $ref: "#/components/schemas/PublicProfile" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: "`NOT_FOUND`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
   /api/v1/listing-options:
     get:
       summary: Labels and form rules for listings
@@ -1404,6 +1581,39 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "404": { $ref: "#/components/responses/ListingNotFound" }
         "409": { $ref: "#/components/responses/ListingArchived" }
+
+  /api/v1/me/photo:
+    post:
+      summary: Upload a new profile photo (waits for a moderator)
+      description: |
+        The body is the image itself (Content-Type image/jpeg, image/png or image/webp, at most 5 MB). The API checks the real
+        type from the bytes, needs at least 256 × 256 px, auto-rotates, crops to a 512 × 512 WebP and drops all metadata
+        (EXIF, GPS). With `PHOTO_REVIEW=off` (pilot default) it is live at once and replaces your previous photo. With `on`
+        it is `pending` (only you see it) until a moderator approves it; your previous approved photo stays visible until
+        then, and a newer upload replaces one still waiting. `/profile-options` says which (`photo.reviewRequired`).
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: visibility, in: query, required: true, schema: { type: string, enum: [everyone, partners] } }
+        - { name: confirmed, in: query, required: true, schema: { type: string, enum: ["true"] }, description: "The student ticked: this is a real, recent photo of me with my face clearly visible." }
+      requestBody:
+        required: true
+        content:
+          image/jpeg: { schema: { type: string, format: binary } }
+          image/png: { schema: { type: string, format: binary } }
+          image/webp: { schema: { type: string, format: binary } }
+      responses:
+        "201": { description: "Your photo state.", content: { application/json: { schema: { $ref: "#/components/schemas/MyPhoto" } } } }
+        "400": { description: "Missing confirmation / visibility, or `PHOTO_TOO_SMALL`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "413": { description: "`FILE_TOO_LARGE`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "415": { description: "`UNSUPPORTED_FILE_TYPE`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "`PHOTOS_NOT_CONFIGURED`: storage isn't set up on this server.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    delete:
+      summary: Remove my photo (the live one and any waiting one, at once)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: "Your photo state.", content: { application/json: { schema: { $ref: "#/components/schemas/MyPhoto" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
 
   /api/v1/me:
     get:
@@ -2239,6 +2449,95 @@ paths:
         "403": { description: "Moderators (`FORBIDDEN`: admins only) and suspended accounts.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "404": { description: "No such spot.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "409": { description: "`SPOT_EXISTS`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/admin/photos:
+    get:
+      summary: Profile photos to review (moderators and admins)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [pending, approved], default: pending } }
+        - { name: userId, in: query, schema: { type: string, format: uuid } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50 } }
+      responses:
+        "200": { description: "Waiting photos oldest first; approved newest first.", content: { application/json: { schema: { type: object } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: "Members (the area doesn't exist for them).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/admin/photos/{id}/{decision}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: decision, in: path, required: true, schema: { type: string, enum: [approve, reject, remove] } }
+    post:
+      summary: Approve or reject a waiting photo, or remove a live one (audited)
+      description: |
+        approve `{ note? }` (replaces the student's previous live photo); reject `{ reason, note? }`; remove `{ reason, note }`
+        (only an approved photo, e.g. after a report). Reasons: face_not_visible, not_a_real_photo, more_than_one_person,
+        low_quality, inappropriate, other. Files are deleted from storage after the change commits.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: "The photo row after the decision.", content: { application/json: { schema: { $ref: "#/components/schemas/AdminPhoto" } } } }
+        "400": { description: "Missing or unknown reason, or note missing (remove).", content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "403": { description: "`OWN_CASE`: your own photo.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "No such photo (or a member asking).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`PHOTO_DECIDED`: already handled or replaced.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/admin/programmes:
+    get:
+      summary: All programmes, hidden ones too, with how many students chose each
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: "The programmes.", content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/AdminProgramme" } } } } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "Moderators (`FORBIDDEN`: admins only) and suspended accounts.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    post:
+      summary: Add a real programme (audited as programme_add)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, name]
+              properties:
+                code: { type: string, pattern: "^[A-Za-z]{2,6}$", description: "Stored in capitals; never changes." }
+                name: { type: string, minLength: 2, maxLength: 80 }
+                sortOrder: { type: integer, minimum: 0, maximum: 999 }
+                note: { type: string, maxLength: 500 }
+      responses:
+        "201": { description: "Added.", content: { application/json: { schema: { $ref: "#/components/schemas/AdminProgramme" } } } }
+        "400": { description: "Invalid fields.", content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "Moderators (`FORBIDDEN`: admins only) and suspended accounts.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`PROGRAMME_EXISTS` (same code, or same name ignoring case).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/admin/programmes/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      summary: Rename, reorder, hide or show a programme (never deleted; the code never changes)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: { type: string }
+                sortOrder: { type: integer }
+                isActive: { type: boolean }
+                note: { type: string }
+      responses:
+        "200": { description: "The programme.", content: { application/json: { schema: { $ref: "#/components/schemas/AdminProgramme" } } } }
+        "400": { description: "Invalid fields, or nothing to change.", content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "Moderators (`FORBIDDEN`: admins only) and suspended accounts.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "No such programme.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`PROGRAMME_EXISTS`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
 
   /api/v1/admin/audit:
     get:

@@ -15,10 +15,10 @@ import { Icon } from '../../components/ui/Icon'
 import { EmptyState, ErrorState } from '../../components/ui/StateMessage'
 import { errorMessage } from '../../lib/errorMessage'
 import { formatDate } from '../../lib/format'
-import { initials } from '../../lib/initials'
 import { useDocumentTitle } from '../../lib/useDocumentTitle'
 import { useLoader } from '../../lib/useLoader'
 import { backLinkFrom, type BackLink } from '../../lib/backLink'
+import { Avatar } from '../../components/ui/Avatar'
 
 type Flash = 'created' | 'updated' | 'archived'
 
@@ -180,11 +180,14 @@ function ListingView({ listing, meta, flash, backTo, onArchived, onRefresh }: Li
               Offered by
             </h2>
             <div className="owner-card__person">
-              <span className="avatar avatar--lg" aria-hidden="true">
-                {initials(listing.owner.displayName, 'S')}
-              </span>
+              <Avatar name={listing.owner.displayName} fallback={'S'} photoUrl={listing.owner.photoUrl} size="lg" />
               <div>
-                <p className="owner-card__name">{listing.owner.displayName ?? 'SwapSpace member'}</p>
+                <p className="owner-card__name">
+                  {/* The name opens their profile (study details they chose to share). */}
+                  <Link to={`/people/${listing.owner.id}`} className="owner-card__link">
+                    {listing.owner.displayName ?? 'SwapSpace member'}
+                  </Link>
+                </p>
                 {listing.owner.activeListings !== undefined && !isMine && (
                   <p className="small muted">
                     {listing.owner.activeListings} active {listing.owner.activeListings === 1 ? 'listing' : 'listings'}

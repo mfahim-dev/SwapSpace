@@ -55,7 +55,9 @@ Until step 1 is done, every page shows a "Sign-in isn't configured yet" notice.
 | `/signup/verify` | Enter the 6-digit code from the sign-up email (paste-friendly, `one-time-code`), send a new code with a cooldown, asks for the email again after a reload; signs you in and goes to `/profile` (`/signup/check-email` redirects here) | signed out |
 | `/login` | Log in, `?next=` return path; an unconfirmed account gets "Enter your code" | signed out |
 | `/auth/confirmed` | Where an old confirmation link (from before the code switch) lands | everyone |
-| `/profile` | Edit display name and bio, live preview, account details | signed in |
+| `/profile` | Profile photo card (add / replace with crop + face guide, rules, confirmation, who sees it, waiting / approved / not approved, remove); edit name, headline, bio, campus, and study details (programme, semester, languages, gender) each with "who can see it"; registration-number suggestions; live preview of what everyone sees | signed in |
+| `/people/:id` | A student's public profile, filtered by their choices (own page shows who sees each detail) | signed in |
+| `/moderation/photos` | MOD-04 Photo review: Waiting / Approved, Approve in one click, Don't approve / Remove with a reason (from `/profile-options`); `?user=` from a person's report case; nobody decides about their own photo | moderator/admin |
 | `/listings`, `/needs` | Browse with **Listings / Needs** tabs (search and filters carry over): search box, filters (category, type, exchange, "free at certain times" grid, sort), all in the URL; previous results stay visible while loading; Filters toggle on small screens | signed in |
 | `/listings/new` | Post a listing: type cards, fields that follow the API's rules for the type, live preview | signed in (display name needed) |
 | `/listings/:id` | Listing detail: terms, owner, Edit/Archive (only if the API's `viewerCan` allows), archive confirmation, safety tips | signed in |

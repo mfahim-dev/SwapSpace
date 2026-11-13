@@ -2,9 +2,9 @@ import { Link } from 'react-router'
 import { labelFor, type ListingOptions } from '../../api/listings'
 import type { Need } from '../../api/needs'
 import { formatShortDate } from '../../lib/format'
-import { initials } from '../../lib/initials'
 import { Icon } from '../ui/Icon'
 import { statusBadge, typeIcon } from './listingDisplay'
+import { Avatar } from '../ui/Avatar'
 
 // The fields a card needs. The need form's live preview passes a draft of the same shape.
 export type NeedCardData = Pick<
@@ -81,9 +81,7 @@ export function NeedCard({
         <div className="listing-card__footer">
           {showOwner && (
             <span className="listing-card__owner">
-              <span className="avatar avatar--sm" aria-hidden="true">
-                {initials(need.owner.displayName, 'S')}
-              </span>
+              <Avatar name={need.owner.displayName} fallback={'S'} photoUrl={need.owner.photoUrl} size="sm" />
               {need.owner.displayName ?? 'SwapSpace member'}
             </span>
           )}

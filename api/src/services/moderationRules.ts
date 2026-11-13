@@ -1,4 +1,5 @@
 import type { ReportTargetType, Role } from "../generated/prisma/enums.js";
+import { photoReasonLabel } from "./photoRules.js";
 import { REPORT_REASONS, reasonFitsTarget, type ReportReasonCode } from "./reportRules.js";
 
 // Moderation rules in ONE place (spec: docs/moderation.md §1, §3, §4). Used by the schemas,
@@ -27,6 +28,13 @@ export const MODERATION_ACTION_LABELS = {
   spot_edit: "Edited a campus spot",
   spot_hide: "Hid a campus spot",
   spot_show: "Showed a campus spot again",
+  programme_add: "Added a programme",
+  programme_edit: "Edited a programme",
+  programme_hide: "Hid a programme",
+  programme_show: "Showed a programme again",
+  approve_photo: "Approved a profile photo",
+  reject_photo: "Didn't approve a profile photo",
+  remove_photo: "Removed a profile photo",
 } as const;
 
 export type ModerationActionCode = keyof typeof MODERATION_ACTION_LABELS;
@@ -115,6 +123,7 @@ export function reasonLabelFor(action: string, reason: string | null): string | 
   if (action === "reinstate_account") return REINSTATE_REASONS[reason as keyof typeof REINSTATE_REASONS] ?? null;
   if (action === "change_role") return ROLE_REASONS[reason as keyof typeof ROLE_REASONS] ?? null;
   if (action === "transfer_super_admin") return TRANSFER_REASONS[reason as keyof typeof TRANSFER_REASONS] ?? null;
+  if (action === "reject_photo" || action === "remove_photo") return photoReasonLabel(reason);
   return REPORT_REASONS[reason as ReportReasonCode]?.label ?? null;
 }
 

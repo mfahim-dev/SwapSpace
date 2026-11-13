@@ -7,7 +7,7 @@ import { SiteHeader } from './SiteHeader'
 // to the start of the new content (otherwise it stays on the link that was clicked,
 // and a screen-reader user wouldn't know the page changed).
 export function AppLayout() {
-  const { pathname } = useLocation()
+  const { pathname, hash } = useLocation()
   const mainRef = useRef<HTMLElement>(null)
   const firstRender = useRef(true)
 
@@ -19,6 +19,16 @@ export function AppLayout() {
     mainRef.current?.focus()
     window.scrollTo?.(0, 0)
   }, [pathname])
+
+  // Links to a section ("/help#report-heading", "/#trust") scroll to it once it's on screen,
+  // also when only the hash changed (the footer's "How it works" while on the landing page).
+  useEffect(() => {
+    if (!hash) return
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView?.({ block: 'start' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [pathname, hash])
 
   return (
     <>

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { Icon } from './Icon'
+import { Icon, type IconName } from './Icon'
 
 export interface SelectMenuOption {
   value: string
@@ -16,6 +16,12 @@ interface SelectMenuProps {
   hint?: ReactNode
   error?: string
   name?: string
+  // Something extra in the label row, on the right (e.g. a "who can see it" picker).
+  aside?: ReactNode
+  // A small pill button whose label is only for screen readers (e.g. "Who can see your
+  // semester"), for use inside another field's label row. The menu opens to the left.
+  compact?: boolean
+  valueIcon?: IconName // shown before the chosen value (compact only)
 }
 
 const TYPE_AHEAD_RESET_MS = 500
@@ -27,7 +33,19 @@ const TYPE_AHEAD_RESET_MS = 500
 //     option is highlighted ("Databases, 2 of 13")
 //   - keys: ↓/↑/Enter/Space open; ↓/↑ move; Home/End jump; Enter/Space choose;
 //     Esc closes without changing; typing letters jumps to a matching option
-export function SelectMenu({ label, placeholder, options, value, onChange, hint, error, name }: SelectMenuProps) {
+export function SelectMenu({
+  label,
+  placeholder,
+  options,
+  value,
+  onChange,
+  hint,
+  error,
+  name,
+  aside,
+  compact = false,
+  valueIcon,
+}: SelectMenuProps) {
   const id = useId()
   const buttonId = `${id}-button`
   const listboxId = `${id}-listbox`
@@ -131,17 +149,26 @@ export function SelectMenu({ label, placeholder, options, value, onChange, hint,
   const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(' ') || undefined
 
   return (
-    <div className="field">
-      <label className="field__label" htmlFor={buttonId}>
-        {label}
-      </label>
+    <div className={compact ? 'select-menu-field--compact' : 'field'}>
+      {compact ? (
+        <label className="visually-hidden" htmlFor={buttonId}>
+          {label}
+        </label>
+      ) : (
+        <div className="field__row">
+          <label className="field__label" htmlFor={buttonId}>
+            {label}
+          </label>
+          {aside}
+        </div>
+      )}
       {/* Hint before the control, like every other field (DESIGN.md §5). */}
       {hint && (
         <p className="field__hint" id={`${id}-hint`}>
           {hint}
         </p>
       )}
-      <div ref={rootRef} className={`select-menu${open ? ' is-open' : ''}`}>
+      <div ref={rootRef} className={`select-menu${compact ? ' select-menu--compact' : ''}${open ? ' is-open' : ''}`}>
         <button
           ref={buttonRef}
           id={buttonId}
@@ -158,10 +185,11 @@ export function SelectMenu({ label, placeholder, options, value, onChange, hint,
           onClick={() => (open ? setOpen(false) : openMenu(selectedIndex >= 0 ? selectedIndex : 0))}
           onKeyDown={onKeyDown}
         >
+          {compact && valueIcon && <Icon name={valueIcon} size={14} />}
           <span className={selected ? 'select-menu__value' : 'select-menu__placeholder'}>
             {selected ? selected.label : placeholder}
           </span>
-          <Icon name="chevronDown" size={18} className="select-menu__chevron" />
+          <Icon name="chevronDown" size={compact ? 14 : 18} className="select-menu__chevron" />
         </button>
 
         {/* Always in the page (hidden when closed) so aria-controls points at something real. */}
@@ -169,7 +197,7 @@ export function SelectMenu({ label, placeholder, options, value, onChange, hint,
           id={listboxId}
           role="listbox"
           aria-label={label}
-          className={`select-menu__list${openUpwards ? ' select-menu__list--up' : ''}`}
+          className={`select-menu__list${openUpwards ? ' select-menu__list--up' : ''}${compact ? ' select-menu__list--end' : ''}`}
           hidden={!open}
         >
           {options.map((option, index) => (

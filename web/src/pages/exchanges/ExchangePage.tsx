@@ -33,9 +33,9 @@ import { FirstTimeHint } from '../../components/ui/FirstTimeHint'
 import { EmptyState, ErrorState } from '../../components/ui/StateMessage'
 import { formatCampusDate, formatCampusDay, formatCampusMoment } from '../../lib/campusTime'
 import { errorMessage } from '../../lib/errorMessage'
-import { initials } from '../../lib/initials'
 import { useDocumentTitle } from '../../lib/useDocumentTitle'
 import { useLoader } from '../../lib/useLoader'
+import { Avatar } from '../../components/ui/Avatar'
 
 // EXC-03: one exchange from request to completion. The page answers three questions,
 // in this order: what's happening (status + progress), what do I do now (What's next,
@@ -330,10 +330,12 @@ function ExchangeView({ exchange, meta, profile, flash, onUpdated, onStale }: Ex
               {exchange.viewerRole === 'requester' ? 'Offered by' : 'Requested by'}
             </h2>
             <div className="owner-card__person">
-              <span className="avatar avatar--lg" aria-hidden="true">
-                {initials(other.displayName, 'S')}
-              </span>
-              <p className="owner-card__name">{otherName}</p>
+              <Avatar name={other.displayName} fallback={'S'} photoUrl={other.photoUrl} size="lg" />
+              <p className="owner-card__name">
+                <Link to={`/people/${other.id}`} className="owner-card__link">
+                  {otherName}
+                </Link>
+              </p>
             </div>
             <Link to={`/listings/${exchange.listing.id}`} className="listing-link">
               <span className="listing-link__icon" aria-hidden="true">

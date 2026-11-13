@@ -10,8 +10,9 @@ export interface ValidationIssue {
 function toIssues(error: z.ZodError): ValidationIssue[] {
   return error.issues.flatMap((issue) => {
     if (issue.code === "unrecognized_keys") {
-      // One entry per unknown field, e.g. someone sending { "role": "admin" }.
-      return issue.keys.map((key) => ({ field: key, message: "This field can't be set here" }));
+      // One entry per unknown field, e.g. someone sending { "role": "admin" }. Inside a
+      // nested object the path is kept: { visibility: { email: … } } -> "visibility.email".
+      return issue.keys.map((key) => ({ field: [...issue.path, key].join("."), message: "This field can't be set here" }));
     }
     return [{ field: issue.path.join(".") || null, message: issue.message }];
   });

@@ -8,6 +8,7 @@ import { OPEN_STATUSES } from "./exchangeRules.js";
 import { toListingView, type ListingView } from "./listing.service.js";
 import { isCandidate, scoreMatch, type MatchNeed, type MatchSignal } from "./matchRules.js";
 import { findOwnOpenNeed } from "./need.service.js";
+import { attachPhotos } from "./photo.service.js";
 import { requireDatabase } from "./profile.service.js";
 import { isUniqueViolation } from "./serviceHelpers.js";
 
@@ -157,6 +158,10 @@ export async function listMatches(viewer: SignedInUser, query: MatchesQuery): Pr
     const mutual = mutualByOwner.get(match.listing.owner.id) ?? null;
     return { ...match, kind: mutual ? "mutual" : "relevant", mutual };
   });
+  await attachPhotos(
+    viewer,
+    items.map((item) => item.listing.owner),
+  );
   return toPage(items, matches.length, query.page, query.limit);
 }
 

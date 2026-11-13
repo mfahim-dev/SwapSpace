@@ -16,6 +16,19 @@ const envSchema = z.object({
   // Public project URL, e.g. https://abcd.supabase.co. Used to fetch the public keys
   // that check login tokens. Optional so tests and CI run without Supabase.
   SUPABASE_URL: z.string().url().optional(),
+  // Server-only key for Supabase Storage (profile photos): the "secret" key (sb_secret_...)
+  // or the legacy service_role key from Project Settings -> API Keys. NEVER in web/.env.
+  // Unset = photo uploads answer 503 PHOTOS_NOT_CONFIGURED; everything else works.
+  SUPABASE_SECRET_KEY: z
+    .string()
+    .trim()
+    .transform((value) => (value === "" ? undefined : value))
+    .optional(),
+  // The PRIVATE bucket for profile photos (created by `npm run storage:setup`).
+  PHOTO_BUCKET: z.string().trim().min(3).default("profile-photos"),
+  // "on" = new profile photos wait for a moderator's approval; "off" (default) = live at once,
+  // moderators can still remove them. docs/profile-photo.md §5.
+  PHOTO_REVIEW: z.enum(["on", "off"]).default("off"),
   // Where a suspended student can write to ask for a review (docs/moderation.md §4a). The app
   // sends no emails; the admin answers by hand. Unset = the suspended message has no address.
   SUPPORT_EMAIL: z

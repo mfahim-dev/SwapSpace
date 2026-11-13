@@ -17,6 +17,7 @@ interface ChoiceGroupProps {
   // 'cards': big tiles with a description (e.g. listing type). 'chips': compact pills.
   variant?: 'cards' | 'chips'
   groupRef?: Ref<HTMLFieldSetElement>
+  aside?: ReactNode // something extra on the legend's row, on the right
 }
 
 interface SingleProps extends ChoiceGroupProps {
@@ -36,7 +37,7 @@ interface MultipleProps extends ChoiceGroupProps {
 // radios, Space for checkboxes) and screen readers ("Exchange modes, group, Swap,
 // checkbox, checked") work without any extra ARIA.
 export function ChoiceGroup(props: SingleProps | MultipleProps) {
-  const { legend, hint, error, name, choices, variant = 'chips', groupRef } = props
+  const { legend, hint, error, name, choices, variant = 'chips', groupRef, aside } = props
   const id = useId()
   const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(' ') || undefined
 
@@ -57,11 +58,21 @@ export function ChoiceGroup(props: SingleProps | MultipleProps) {
   return (
     <fieldset
       ref={groupRef}
-      className={`choice-group choice-group--${variant}`}
+      className={`choice-group choice-group--${variant}${aside ? ' choice-group--with-aside' : ''}`}
       aria-describedby={describedBy}
       data-invalid={error ? true : undefined}
     >
-      <legend className="field__label">{legend}</legend>
+      {/* With an extra control on the label's row, the legend stays for screen readers and a
+          plain row shows the label beside the control (a legend can't share a row reliably). */}
+      <legend className={aside ? 'visually-hidden' : 'field__label'}>{legend}</legend>
+      {aside && (
+        <div className="field__row choice-group__head">
+          <span className="field__label" aria-hidden="true">
+            {legend}
+          </span>
+          {aside}
+        </div>
+      )}
       {hint && (
         <p className="field__hint" id={`${id}-hint`}>
           {hint}

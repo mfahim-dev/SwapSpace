@@ -17,9 +17,10 @@ import { displayEmail, emailName } from '../lib/displayEmail'
 import { ErrorState } from '../components/ui/StateMessage'
 import { ProfileSetupCard } from '../components/ui/ProfileSetupCard'
 import { missingForProfile } from '../lib/profileComplete'
-import { initials } from '../lib/initials'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { useLoader } from '../lib/useLoader'
+import { EditableAvatar, EditPhotoLink } from '../components/profile/EditableAvatar'
+import { Avatar } from '../components/ui/Avatar'
 
 export function HomePage() {
   const { session } = useAuth()
@@ -48,6 +49,25 @@ const STEPS = [
   {
     title: 'Send a request, meet, exchange',
     text: 'Once the owner accepts, agree a time and a public place on campus, and follow the status until you both confirm it is done.',
+  },
+]
+
+// The two kinds of offers (and needs), each with real-world examples.
+const PANELS: { icon: IconName; eyebrow: string; title: string; text: string; examples: string[]; soft?: boolean }[] = [
+  {
+    icon: 'box',
+    eyebrow: 'Resources',
+    title: 'Things to lend, swap or give away',
+    text: 'Lend it for a week, swap it for something you need, or pass it on to someone who will use it.',
+    examples: ['Textbooks', 'Scientific calculators', 'Lab kits', 'Your own notes', 'Chargers'],
+  },
+  {
+    icon: 'lightbulb',
+    eyebrow: 'Skills',
+    title: "An hour of what you know for an hour of what you don't",
+    text: 'Trade help for help, or offer it for free. Online or at a campus spot, as you both prefer.',
+    examples: ['Tutoring', 'Code reviews', 'Design feedback', 'Language practice', 'Interview prep'],
+    soft: true,
   },
 ]
 
@@ -198,16 +218,24 @@ function Landing() {
       </section>
 
       <section className="container landing-panels" aria-label="What you can exchange">
-        <div className="landing-panel">
-          <span className="eyebrow">Resources</span>
-          <h2>Things to lend, swap or give away</h2>
-          <p>Textbooks, scientific calculators, lab kits, your own notes, a spare charger.</p>
-        </div>
-        <div className="landing-panel landing-panel--soft">
-          <span className="eyebrow">Skills</span>
-          <h2>An hour of what you know for an hour of what you don't</h2>
-          <p>Tutoring, design feedback, code reviews, language practice, interview prep.</p>
-        </div>
+        {PANELS.map((panel) => (
+          <div key={panel.eyebrow} className={`landing-panel${panel.soft ? ' landing-panel--soft' : ''}`}>
+            <span className="landing-panel__icon" aria-hidden="true">
+              <Icon name={panel.icon} size={22} />
+            </span>
+            <span className="eyebrow">{panel.eyebrow}</span>
+            <h2>{panel.title}</h2>
+            <p>{panel.text}</p>
+            {/* Examples, so visitors see at a glance what fits (tags, not chips: not clickable). */}
+            <ul className="tag-list landing-panel__tags" aria-label={`${panel.eyebrow}, for example`}>
+              {panel.examples.map((example) => (
+                <li key={example} className="tag">
+                  {example}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </section>
 
       <section id="how" className="container section" aria-labelledby="how-heading">
@@ -259,6 +287,7 @@ function Landing() {
           <div className="closing-cta__actions">
             <Link to="/signup" className="button button--lg">
               Join with campus email
+              <Icon name="arrowRight" size={18} />
             </Link>
           </div>
         </div>
@@ -283,9 +312,15 @@ function Dashboard({ profile }: { profile: MyProfile }) {
   return (
     <div className="container page page--home">
       <section className="home-welcome" aria-labelledby="welcome-heading">
-        <span className="avatar avatar--lg" aria-hidden="true">
-          {initials(profile.displayName, emailName(profile.email))}
-        </span>
+        {/* Your own avatar: the pencil goes to the photo settings on your profile. */}
+        <EditableAvatar action={<EditPhotoLink hasPhoto={Boolean(profile.photo?.url)} />}>
+          <Avatar
+            name={profile.displayName}
+            fallback={emailName(profile.email)}
+            photoUrl={profile.photo?.url}
+            size="lg"
+          />
+        </EditableAvatar>
         <div className="home-welcome__text">
           <h1 id="welcome-heading">Welcome back, {profile.displayName?.trim() || emailName(profile.email)}</h1>
           {/* Just the email (registration number in capitals), no "Signed in as" label. */}
