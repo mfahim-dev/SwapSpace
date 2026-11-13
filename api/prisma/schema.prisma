@@ -21,46 +21,82 @@ enum AccountStatus {
   suspended
 }
 
+// Who may see a profile detail or the photo (services/profileRules.ts VISIBILITIES).
+enum ProfileVisibility {
+  everyone
+  partners // students with an accepted (or later) exchange with them, plus staff
+  only_me
+}
+
 // One row per signed-up user. Supabase Auth stores the credentials;
 // this table stores everything SwapSpace itself needs to know.
 model Profile {
   // Same UUID as the Supabase Auth user (the token's "sub" claim), so no extra lookup table.
-  id               String             @id @db.Uuid
+  id                  String             @id @db.Uuid
   // Private: only ever returned to the owner (GET /me), never on public listings.
-  email            String             @unique
+  email               String             @unique
   // Null until the user picks one, so we never guess a public name from their email.
-  displayName      String?            @map("display_name") @db.VarChar(50)
-  bio              String?            @db.VarChar(300)
+  displayName         String?            @map("display_name") @db.VarChar(50)
+  bio                 String?            @db.VarChar(300)
   // Private, only ever returned to the owner (GET /me). They only PREFILL the share form on
   // an exchange; sharing is always a choice per exchange (docs/exchange-flow.md E5).
-  whatsappE164     String?            @map("whatsapp_e164") @db.VarChar(16)
-  instagramHandle  String?            @map("instagram_handle") @db.VarChar(30)
+  whatsappE164        String?            @map("whatsapp_e164") @db.VarChar(16)
+  instagramHandle     String?            @map("instagram_handle") @db.VarChar(30)
   // Which campus the student is usually at (optional). Used by suggestions ("You're both at
   // Dhamtour"); null = not said, which simply gives no same-campus points.
-  campusId         String?            @map("campus_id") @db.Uuid
-  campus           Campus?            @relation(fields: [campusId], references: [id], onDelete: Restrict)
-  role             Role               @default(member)
+  campusId            String?            @map("campus_id") @db.Uuid
+  campus              Campus?            @relation(fields: [campusId], references: [id], onDelete: Restrict)
+  // Optional profile details (docs/profile-photo.md §2), each with its own visibility.
+  // Allowed values live in services/profileRules.ts and are mirrored by CHECKs.
+  headline            String?            @db.VarChar(80)
+  programmeId         String?            @map("programme_id") @db.Uuid
+  programme           Programme?         @relation(fields: [programmeId], references: [id], onDelete: Restrict)
+  semester            String?            @db.VarChar(10)
+  languages           String[]           @default([]) @db.VarChar(20)
+  gender              String?            @db.VarChar(10)
+  programmeVisibility ProfileVisibility  @default(everyone) @map("programme_visibility")
+  semesterVisibility  ProfileVisibility  @default(everyone) @map("semester_visibility")
+  languagesVisibility ProfileVisibility  @default(everyone) @map("languages_visibility")
+  genderVisibility    ProfileVisibility  @default(only_me) @map("gender_visibility")
+  role                Role               @default(member)
   // The one super admin (M6e): an admin who also manages the other admins and can't be
   // demoted or suspended, only hand the role over. At most one (unique index), always an
   // active admin (CHECK). Not a fourth role, so every "is an admin" check stays the same.
-  isSuperAdmin     Boolean            @default(false) @map("is_super_admin")
-  accountStatus    AccountStatus      @default(active) @map("account_status")
-  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz
-  listings         Listing[]
-  needs            Need[]
-  sentRequests     ExchangeRequest[]  @relation("ExchangeRequester")
-  receivedRequests ExchangeRequest[]  @relation("ExchangeOwner")
-  exchangeEvents   ExchangeEvent[]
-  proposedMeetings ExchangeRequest[]  @relation("MeetingProposer")
-  contactShares    ContactShare[]
-  reportsMade      Report[]           @relation("Reporter")
-  reportsAbout     Report[]           @relation("ReportedUser")
-  moderationActs   ModerationAction[] @relation("ModerationActor")
-  appeals          Appeal[]
+  isSuperAdmin        Boolean            @default(false) @map("is_super_admin")
+  accountStatus       AccountStatus      @default(active) @map("account_status")
+  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+  listings            Listing[]
+  needs               Need[]
+  sentRequests        ExchangeRequest[]  @relation("ExchangeRequester")
+  receivedRequests    ExchangeRequest[]  @relation("ExchangeOwner")
+  exchangeEvents      ExchangeEvent[]
+  proposedMeetings    ExchangeRequest[]  @relation("MeetingProposer")
+  contactShares       ContactShare[]
+  reportsMade         Report[]           @relation("Reporter")
+  reportsAbout        Report[]           @relation("ReportedUser")
+  moderationActs      ModerationAction[] @relation("ModerationActor")
+  appeals             Appeal[]
 
   @@index([campusId]) // foreign keys get an index (Postgres does not add one by itself)
+  @@index([programmeId])
   @@map("profiles")
+}
+
+// Degree programmes (e.g. BCS "BS Computer Science"). Reference data managed by admins,
+// like campus spots: NOT seeded by migrations, so no programme is ever invented. The code
+// is what registration-number emails contain (sp24-BCS-084) and never changes.
+model Programme {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code      String    @unique @db.VarChar(10)
+  name      String    @unique @db.VarChar(80)
+  isActive  Boolean   @default(true) @map("is_active")
+  sortOrder Int       @default(0) @map("sort_order") @db.SmallInt
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  profiles  Profile[]
+
+  @@map("programmes")
 }
 
 // Subject areas shared by offers AND needs (e.g. "Databases" holds both a DB textbook

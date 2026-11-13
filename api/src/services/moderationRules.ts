@@ -27,6 +27,10 @@ export const MODERATION_ACTION_LABELS = {
   spot_edit: "Edited a campus spot",
   spot_hide: "Hid a campus spot",
   spot_show: "Showed a campus spot again",
+  programme_add: "Added a programme",
+  programme_edit: "Edited a programme",
+  programme_hide: "Hid a programme",
+  programme_show: "Showed a programme again",
 } as const;
 
 export type ModerationActionCode = keyof typeof MODERATION_ACTION_LABELS;
