@@ -987,9 +987,20 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
   .details-grid > .detail-field--wide { grid-column: 1 / -1; }
 }
 .detail-field { display: grid; gap: var(--space-2); align-content: start; min-width: 0; }
+/* Section title on the left, its one "who can see" menu on the right (wraps on phones). */
+.section-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3) var(--space-6); }
+.section-head h2 { margin-bottom: 0; }
+.language-picker { display: grid; gap: var(--space-2); }
+.language-picker__tags { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.language-picker__tag { display: inline-flex; align-items: center; gap: var(--space-1); padding-right: 0.25rem; }
+.language-picker__remove {
+  display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; padding: 0;
+  border: 0; border-radius: 999px; background: none; color: var(--color-text-muted); cursor: pointer;
+}
+.language-picker__remove:hover { background: var(--color-surface-muted); color: var(--color-text); }
 .detail-field .field__row { align-items: center; flex-wrap: wrap; row-gap: var(--space-2); min-height: 2.25rem; }
-.suggestion-hint { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; color: var(--color-text-muted); }
-.suggestion-hint .icon { color: var(--color-primary); }
+.suggestion-hint { margin: 0; line-height: 1.5; }
+.suggestion-hint .link-button { font-weight: 600; }
 /* On phones and tablets the live preview sits right under the form it previews */
 @media (max-width: 63.99rem) {
   .profile-layout { display: flex; flex-direction: column; }
