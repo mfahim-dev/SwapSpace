@@ -19,6 +19,7 @@ import { ProfileSetupCard } from '../components/ui/ProfileSetupCard'
 import { missingForProfile } from '../lib/profileComplete'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { useLoader } from '../lib/useLoader'
+import { EditableAvatar, EditPhotoLink } from '../components/profile/EditableAvatar'
 import { Avatar } from '../components/ui/Avatar'
 
 export function HomePage() {
@@ -311,12 +312,15 @@ function Dashboard({ profile }: { profile: MyProfile }) {
   return (
     <div className="container page page--home">
       <section className="home-welcome" aria-labelledby="welcome-heading">
-        <Avatar
-          name={profile.displayName}
-          fallback={emailName(profile.email)}
-          photoUrl={profile.photo?.url}
-          size="lg"
-        />
+        {/* Your own avatar: the pencil goes to the photo settings on your profile. */}
+        <EditableAvatar action={<EditPhotoLink hasPhoto={Boolean(profile.photo?.url)} />}>
+          <Avatar
+            name={profile.displayName}
+            fallback={emailName(profile.email)}
+            photoUrl={profile.photo?.url}
+            size="lg"
+          />
+        </EditableAvatar>
         <div className="home-welcome__text">
           <h1 id="welcome-heading">Welcome back, {profile.displayName?.trim() || emailName(profile.email)}</h1>
           {/* Just the email (registration number in capitals), no "Signed in as" label. */}

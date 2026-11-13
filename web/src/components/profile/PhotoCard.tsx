@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { ApiError } from '../../api/client'
 import { updateMe, type MyProfile } from '../../api/me'
 import { deletePhoto, type MyPhoto, type PhotoOptions, type VisibilityOption } from '../../api/profiles'
@@ -6,10 +6,11 @@ import { errorMessage } from '../../lib/errorMessage'
 import { formatDate } from '../../lib/format'
 import { emailName } from '../../lib/displayEmail'
 import { Avatar } from '../ui/Avatar'
-import { ChoiceGroup } from '../ui/ChoiceGroup'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { Alert } from '../ui/Feedback'
 import { Icon } from '../ui/Icon'
+import { SelectMenu } from '../ui/SelectMenu'
+import { EditableAvatar } from './EditableAvatar'
 import { PhotoUploadDialog } from './PhotoUploadDialog'
 
 interface PhotoCardProps {
@@ -60,21 +61,50 @@ export function PhotoCard({ profile, photo, options, visibilities, onPhotoChange
   }
 
   return (
-    <section className="card photo-card" aria-labelledby="photo-heading">
+    <section id="photo" className="card photo-card" aria-labelledby="photo-heading">
       <div className="photo-card__top">
-        <Avatar name={profile.displayName} fallback={emailName(profile.email)} photoUrl={photo.url} size="xl" />
+        <EditableAvatar
+          action={
+            photo.configured && options ? (
+              <PhotoMenu
+                hasPhoto={hasPhoto}
+                onUpload={() => setUploading(true)}
+                onRemove={() => setRemoving(true)}
+                disabled={busy}
+              />
+            ) : null
+          }
+        >
+          <Avatar name={profile.displayName} fallback={emailName(profile.email)} photoUrl={photo.url} size="xl" />
+        </EditableAvatar>
         <div className="photo-card__text">
           <h2 id="photo-heading">Profile photo</h2>
           {!photo.configured ? (
             <p className="small muted">Photo uploads aren’t set up on this server yet.</p>
-          ) : photo.url ? (
-            <p className="small">
-              <span className="badge badge--success">{options?.reviewRequired ? 'Approved' : 'On your profile'}</span>{' '}
-              <span className="muted">Seen by: {seenBy?.label ?? photo.visibility}</span>
-            </p>
+          ) : hasPhoto ? (
+            <div className="photo-card__status small">
+              {photo.url && (
+                <span className="badge badge--success">{options?.reviewRequired ? 'Approved' : 'On your profile'}</span>
+              )}
+              {/* Who sees it, changed in place (saves at once), like the details below. */}
+              {visibilities.length > 0 ? (
+                <SelectMenu
+                  compact
+                  label="Who can see your photo"
+                  placeholder="Choose"
+                  options={visibilities.map((v) => ({ value: v.value, label: v.label, description: v.description }))}
+                  value={photo.visibility}
+                  valueIcon={photo.visibility === 'everyone' ? 'users' : 'swap'}
+                  onChange={(v) => void changeVisibility(v)}
+                />
+              ) : (
+                <span className="muted">Seen by: {seenBy?.label ?? photo.visibility}</span>
+              )}
+            </div>
           ) : (
             <p className="small muted">
-              Optional. A real photo helps the people you exchange with recognise you at the handover.
+              Optional. A real photo helps the people you exchange with recognise you at the handover. Use the pencil on
+              the picture to add one.
             </p>
           )}
         </div>
@@ -115,35 +145,6 @@ export function PhotoCard({ profile, photo, options, visibilities, onPhotoChange
         )}
       </div>
 
-      {photo.configured && options && (
-        <div className="form-actions">
-          <button type="button" className="button button--secondary" onClick={() => setUploading(true)}>
-            <Icon name={hasPhoto ? 'refresh' : 'plus'} size={18} /> {hasPhoto ? 'Replace photo' : 'Add photo'}
-          </button>
-          {hasPhoto && (
-            <button
-              type="button"
-              className="button button--secondary"
-              onClick={() => setRemoving(true)}
-              disabled={busy}
-            >
-              Remove photo
-            </button>
-          )}
-        </div>
-      )}
-
-      {photo.configured && hasPhoto && visibilities.length > 0 && (
-        <ChoiceGroup
-          legend="Who can see your photo"
-          name="photo-visibility-saved"
-          hint={seenBy?.description}
-          choices={visibilities.map((v) => ({ value: v.value, label: v.label }))}
-          value={photo.visibility}
-          onChange={(v) => void changeVisibility(v)}
-        />
-      )}
-
       {options && (
         <PhotoUploadDialog
           open={uploading}
@@ -180,5 +181,93 @@ export function PhotoCard({ profile, photo, options, visibilities, onPhotoChange
         </p>
       </ConfirmDialog>
     </section>
+  )
+}
+
+// The pencil on the avatar. No photo yet: it opens the upload straight away. With a photo:
+// a small menu (WAI-ARIA menu button): Upload a new photo · Remove photo. Arrow keys move,
+// Esc closes and returns focus to the pencil, a click outside closes.
+function PhotoMenu({
+  hasPhoto,
+  onUpload,
+  onRemove,
+  disabled,
+}: {
+  hasPhoto: boolean
+  onUpload: () => void
+  onRemove: () => void
+  disabled: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLSpanElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const label = hasPhoto ? 'Change profile photo' : 'Add a profile photo'
+
+  useEffect(() => {
+    if (!open) return
+    rootRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [open])
+
+  function close() {
+    setOpen(false)
+    buttonRef.current?.focus()
+  }
+
+  function onMenuKey(event: KeyboardEvent<HTMLDivElement>) {
+    const items = [...(rootRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
+    const index = items.indexOf(document.activeElement as HTMLElement)
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      close()
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      const next = (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
+      items[next]?.focus()
+    } else if (event.key === 'Tab') {
+      setOpen(false)
+    }
+  }
+
+  function pick(action: () => void) {
+    setOpen(false)
+    action()
+  }
+
+  return (
+    <span ref={rootRef} className="avatar-edit__menu-root">
+      <button
+        ref={buttonRef}
+        type="button"
+        className="avatar-edit__button"
+        aria-label={label}
+        title={label}
+        aria-haspopup={hasPhoto ? 'menu' : undefined}
+        aria-expanded={hasPhoto ? open : undefined}
+        disabled={disabled}
+        onClick={() => (hasPhoto ? setOpen((o) => !o) : onUpload())}
+      >
+        <Icon name="edit" size={14} />
+      </button>
+      {open && (
+        <div role="menu" aria-label={label} className="avatar-edit__menu" onKeyDown={onMenuKey}>
+          <button type="button" role="menuitem" className="avatar-edit__item" onClick={() => pick(onUpload)}>
+            <Icon name="refresh" size={16} /> Upload a new photo
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="avatar-edit__item avatar-edit__item--danger"
+            onClick={() => pick(onRemove)}
+          >
+            <Icon name="x" size={16} /> Remove photo
+          </button>
+        </div>
+      )}
+    </span>
   )
 }

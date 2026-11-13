@@ -220,48 +220,81 @@ describe('ProfilePage: campus', () => {
 })
 
 describe('ProfilePage: study details', () => {
-  const visibilityGroup = (noun: string) => screen.getByRole('group', { name: `Who can see your ${noun}` })
-
   it('offers what the registration number suggests, and saves it only after "Use it"', async () => {
     const user = userEvent.setup()
     updateMeMock.mockResolvedValue({ ...SARA, programme: BCS, semester: '6' })
     renderProfile({ ...SARA, displayName: 'Sara K.', suggested: { programme: BCS, semester: '6' } })
 
-    expect(await screen.findByText('BS Computer Science', { selector: 'strong' })).toBeInTheDocument()
+    const useProgramme = await screen.findByRole('button', { name: 'Use BS Computer Science' })
     expect(saveButton()).toBeDisabled() // a suggestion is never saved by itself
 
-    const uses = screen.getAllByRole('button', { name: 'Use it' })
-    await user.click(uses[0]!)
-    await user.click(screen.getByRole('button', { name: 'Use it' }))
+    await user.click(useProgramme)
+    await user.click(screen.getByRole('button', { name: 'Use Semester 6' }))
     await user.click(saveButton())
 
     expect(updateMeMock).toHaveBeenCalledWith({ programmeId: BCS.id, semester: '6' })
   })
 
-  it('saves languages and a changed visibility, nothing else', async () => {
+  it('adds languages from the menu (kept in list order) and can remove one', async () => {
     const user = userEvent.setup()
     updateMeMock.mockResolvedValue(SARA)
     renderProfile({ ...SARA, displayName: 'Sara K.' })
 
-    await user.click(await screen.findByRole('checkbox', { name: 'Urdu' }))
-    await user.click(screen.getByRole('checkbox', { name: 'English' }))
-    await user.click(within(visibilityGroup('gender')).getByRole('radio', { name: 'Exchange partners' }))
+    await user.click(await screen.findByRole('combobox', { name: 'Languages' }))
+    await user.click(screen.getByRole('option', { name: 'Urdu' }))
+    await user.click(screen.getByRole('combobox', { name: 'Languages' }))
+    await user.click(screen.getByRole('option', { name: 'Hindko' }))
+    await user.click(screen.getByRole('combobox', { name: 'Languages' }))
+    await user.click(screen.getByRole('option', { name: 'English' }))
+    await user.click(screen.getByRole('button', { name: 'Remove Hindko' }))
     await user.click(saveButton())
 
-    // In the list's order, not the order of clicks.
-    expect(updateMeMock).toHaveBeenCalledWith({ languages: ['english', 'urdu'], visibility: { gender: 'partners' } })
+    expect(updateMeMock).toHaveBeenCalledWith({ languages: ['english', 'urdu'] })
   })
 
-  it('starts each "who can see" from the saved choice and explains it', async () => {
+  it('one "who can see these details" setting applies to all four details', async () => {
+    const user = userEvent.setup()
+    updateMeMock.mockResolvedValue(SARA)
+    renderProfile({ ...SARA, displayName: 'Sara K.' })
+
+    await user.click(await screen.findByRole('combobox', { name: 'Who can see these details' }))
+    await user.click(screen.getByRole('option', { name: /Exchange partners/ }))
+    await user.click(saveButton())
+
+    expect(updateMeMock).toHaveBeenCalledWith({
+      visibility: { programme: 'partners', semester: 'partners', languages: 'partners', gender: 'partners' },
+    })
+  })
+
+  it('says "Mixed" when filled-in details have different settings (from before), and explains each option', async () => {
+    const user = userEvent.setup()
     renderProfile({
       ...SARA,
       displayName: 'Sara K.',
+      programme: BCS,
+      semester: '6',
       visibility: { programme: 'everyone', semester: 'partners', languages: 'everyone', gender: 'only_me' },
     })
 
-    await screen.findByRole('checkbox', { name: 'Urdu' })
-    expect(within(visibilityGroup('semester')).getByRole('radio', { name: 'Exchange partners' })).toBeChecked()
-    expect(visibilityGroup('gender')).toHaveAccessibleDescription('Nobody else sees it')
+    const menu = await screen.findByRole('combobox', { name: 'Who can see these details' })
+    expect(menu).toHaveTextContent('Mixed: choose one')
+
+    await user.click(menu)
+    expect(screen.getByRole('option', { name: /Exchange partners/ })).toHaveTextContent(
+      'Students you have an accepted exchange with',
+    )
+  })
+
+  it('ignores empty details: a profile with only a programme shows its setting', async () => {
+    renderProfile({
+      ...SARA,
+      displayName: 'Sara K.',
+      programme: BCS,
+      visibility: { programme: 'partners', semester: 'everyone', languages: 'everyone', gender: 'only_me' },
+    })
+    expect(await screen.findByRole('combobox', { name: 'Who can see these details' })).toHaveTextContent(
+      'Exchange partners',
+    )
   })
 
   it('clears a detail with "Prefer not to say" (sent as null)', async () => {
@@ -269,7 +302,8 @@ describe('ProfilePage: study details', () => {
     updateMeMock.mockResolvedValue(SARA)
     renderProfile({ ...SARA, displayName: 'Sara K.', gender: 'female' })
 
-    await user.click(await screen.findByRole('radio', { name: 'Prefer not to say' }))
+    await user.click(await screen.findByRole('combobox', { name: 'Gender' }))
+    await user.click(screen.getByRole('option', { name: 'Prefer not to say' }))
     await user.click(saveButton())
 
     expect(updateMeMock).toHaveBeenCalledWith({ gender: null })

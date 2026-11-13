@@ -93,7 +93,23 @@ describe('PhotoCard', () => {
   it('says so when photo uploads are not set up on the server (no buttons)', () => {
     renderCard({ ...EMPTY, configured: false })
     expect(screen.getByText(/aren’t set up on this server yet/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Add photo/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /profile photo/ })).not.toBeInTheDocument()
+  })
+
+  it('the pencil menu also offers a new upload, and Esc closes it back to the pencil', async () => {
+    const user = userEvent.setup()
+    renderCard({ ...EMPTY, url: 'https://signed/now.webp' })
+    const pencil = screen.getByRole('button', { name: 'Change profile photo' })
+
+    await user.click(pencil)
+    expect(screen.getByRole('menuitem', { name: 'Upload a new photo' })).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(pencil).toHaveFocus()
+
+    await user.click(pencil)
+    await user.click(screen.getByRole('menuitem', { name: 'Upload a new photo' }))
+    expect(screen.getByRole('dialog', { name: 'Add a profile photo', hidden: true })).toHaveAttribute('open')
   })
 
   it('asks before removing, then removes', async () => {
@@ -101,7 +117,9 @@ describe('PhotoCard', () => {
     vi.mocked(deletePhoto).mockResolvedValue(EMPTY)
     const onPhotoChange = renderCard({ ...EMPTY, url: 'https://signed/now.webp' })
 
-    await user.click(screen.getByRole('button', { name: 'Remove photo' }))
+    // The pencil on the avatar opens a small menu when there is a photo.
+    await user.click(screen.getByRole('button', { name: 'Change profile photo' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Remove photo' }))
     await user.click(screen.getByRole('button', { name: 'Yes, remove it' }))
 
     expect(deletePhoto).toHaveBeenCalled()
@@ -122,7 +140,7 @@ describe('Upload dialog', () => {
         onProfileChange={vi.fn()}
       />,
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Add photo' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add a profile photo' }))
     const dialog = screen.getByRole('dialog', { name: 'Add a profile photo', hidden: true })
     expect(within(dialog).getByText(/A moderator checks it first/)).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Send for approval', hidden: true })).toBeInTheDocument()
@@ -130,7 +148,7 @@ describe('Upload dialog', () => {
 
   async function openDialog() {
     const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { name: 'Add photo' }))
+    await user.click(screen.getByRole('button', { name: 'Add a profile photo' }))
     return { user, dialog: screen.getByRole('dialog', { name: 'Add a profile photo', hidden: true }) }
   }
 
