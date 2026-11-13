@@ -178,7 +178,8 @@ describe("listMatches: what comes back", () => {
   it("never sends the listing owner's campus id (or anything else private) to the client", async () => {
     const page = await listMatches(sara, query);
 
-    expect(page.items[0]!.listing.owner).toEqual({ id: ALI, displayName: "Ali K." });
+    // photoUrl is null here: no photo storage in tests (and it's only ever a signed link).
+    expect(page.items[0]!.listing.owner).toEqual({ id: ALI, displayName: "Ali K.", photoUrl: null });
     expect(page.items[0]).not.toHaveProperty("updatedAt"); // the sort helper field is removed
   });
 

@@ -21,6 +21,7 @@ const { db } = vi.hoisted(() => ({
     category: { findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), findMany: vi.fn() },
     campusSpot: { findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), findMany: vi.fn() },
     programme: { findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), findMany: vi.fn() },
+    profilePhoto: { findMany: vi.fn() },
     moderationAction: { create: vi.fn(), createMany: vi.fn(), findMany: vi.fn(), count: vi.fn() },
     listing: { findMany: vi.fn() },
     need: { findMany: vi.fn() },
@@ -230,6 +231,7 @@ describe("listAudit", () => {
     db.category.findMany.mockResolvedValue([{ id: CAT, name: "Databases" }]);
     db.campusSpot.findMany.mockResolvedValue([]);
     db.programme.findMany.mockResolvedValue([]);
+    db.profilePhoto.findMany.mockResolvedValue([]);
 
     const page = await listAudit({ page: 1, limit: 20 });
 

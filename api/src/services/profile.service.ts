@@ -7,6 +7,7 @@ import { AppError } from "../utils/AppError.js";
 import { fieldError } from "../utils/validation.js";
 import { toPublicCampus, type PublicCampus } from "./campus.service.js";
 import { instagramContact, whatsappContact, type InstagramContact, type WhatsappContact } from "./contactRules.js";
+import { getMyPhoto, type MyPhoto } from "./photo.service.js";
 import {
   suggestFromEmail,
   type DetailField,
@@ -47,6 +48,8 @@ export interface MyProfile {
   // Read from a registration-number email (sp24-bcs-084@...): the student confirms them.
   // Only filled while the field is still empty; programme only if an admin added that code.
   suggested: { programme: PublicProgramme | null; semester: SemesterCode | null };
+  // The profile photo: the live one, one waiting for approval, or the last "no".
+  photo: MyPhoto;
   role: Profile["role"];
   accountStatus: Profile["accountStatus"];
   // Which staff areas the website shows (account menu links). The routes check again.
@@ -60,7 +63,7 @@ export interface MyProfile {
 const profileInclude = { campus: true, programme: true } satisfies Prisma.ProfileInclude;
 type ProfileRow = Prisma.ProfileGetPayload<{ include: typeof profileInclude }>;
 
-function toMyProfile(profile: ProfileRow, suggested: MyProfile["suggested"]): MyProfile {
+function toMyProfile(profile: ProfileRow, suggested: MyProfile["suggested"], photo: MyPhoto): MyProfile {
   return {
     id: profile.id,
     email: profile.email,
@@ -83,6 +86,7 @@ function toMyProfile(profile: ProfileRow, suggested: MyProfile["suggested"]): My
       gender: profile.genderVisibility,
     },
     suggested,
+    photo,
     role: profile.role,
     accountStatus: profile.accountStatus,
     viewerCan: {
@@ -172,7 +176,8 @@ async function suggestionsFor(profile: ProfileRow, today = new Date()): Promise<
 }
 
 async function toMyProfileWithSuggestions(profile: ProfileRow): Promise<MyProfile> {
-  return toMyProfile(profile, await suggestionsFor(profile));
+  const [suggested, photo] = await Promise.all([suggestionsFor(profile), getMyPhoto(profile.id, profile.photoVisibility)]);
+  return toMyProfile(profile, suggested, photo);
 }
 
 // GET /me
@@ -224,6 +229,7 @@ export async function updateMyProfile(
       semesterVisibility: visibility.semester,
       languagesVisibility: visibility.languages,
       genderVisibility: visibility.gender,
+      photoVisibility: input.photoVisibility,
     },
     include: profileInclude,
   });

@@ -24,6 +24,8 @@ interface ErrorBody {
 export interface ApiRequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown // sent as JSON
+  // A file sent as-is (e.g. a cropped photo); its own type becomes the Content-Type.
+  file?: Blob
   // Send the signed-in user's token as "Authorization: Bearer <jwt>".
   auth?: boolean
   // Statuses returned as data instead of thrown (e.g. 503 from /health still has a report).
@@ -33,13 +35,14 @@ export interface ApiRequestOptions {
 async function send(path: string, options: ApiRequestOptions, token: string | null) {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+  if (options.file) headers['Content-Type'] = options.file.type
   if (token) headers.Authorization = `Bearer ${token}`
 
   try {
     return await fetch(`${API_ORIGIN}${path}`, {
       method: options.method ?? 'GET',
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.file ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
     })
   } catch {
     // fetch only throws when the server can't be reached at all.

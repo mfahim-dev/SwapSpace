@@ -106,7 +106,8 @@ describe('ProfilePage', () => {
     await userEvent.click(saveButton())
 
     expect(updateMeMock).toHaveBeenCalledWith({ displayName: 'Sara K.' })
-    expect(await screen.findByRole('status')).toHaveTextContent('Profile saved')
+    // (The photo card has its own status region, so look for the message itself.)
+    expect(await screen.findByText('Profile saved')).toBeInTheDocument()
     expect(auth.setProfile).toHaveBeenCalledWith(saved) // header + dashboard update too
     expect(saveButton()).toBeDisabled()
   })

@@ -43,6 +43,7 @@ import {
   type WhatsappContact,
 } from "./contactRules.js";
 import { EXCHANGE_MODE_LABELS } from "./listingRules.js";
+import { attachPhotos } from "./photo.service.js";
 import { requireCompleteProfile, requireDatabase } from "./profile.service.js";
 import { isRecordNotFound, isUniqueViolation } from "./serviceHelpers.js";
 
@@ -84,7 +85,8 @@ type ExchangeRow = Prisma.ExchangeRequestGetPayload<{ include: typeof exchangeIn
 type ExchangeDetailRow = Prisma.ExchangeRequestGetPayload<{ include: typeof exchangeDetailInclude }>;
 
 type ListingSummary = ExchangeRow["listing"];
-type PersonSummary = ExchangeRow["requester"];
+// The two people, with their photo when the viewer may see it (filled by withPhotos).
+type PersonSummary = ExchangeRow["requester"] & { photoUrl?: string | null };
 
 export interface ExchangeEventView {
   id: string;
@@ -326,10 +328,17 @@ function requestAlreadyOpen(existingId: string | null): AppError {
   });
 }
 
+// Single-exchange answers carry both people's photos (the exchange page's person card). The
+// other person is a partner once accepted, so "partners" photos appear from then on.
+async function withPhotos(viewer: SignedInUser, view: ExchangeRequestView): Promise<ExchangeRequestView> {
+  await attachPhotos(viewer, [view.requester, view.owner]);
+  return view;
+}
+
 // GET /exchange-requests/:id: one exchange with its timeline, for its two participants only.
 export async function getExchangeRequest(viewer: SignedInUser, id: string): Promise<ExchangeRequestView> {
   const { row, party } = await loadAsParticipant(viewer, id);
-  return toExchangeView(row, party);
+  return withPhotos(viewer, toExchangeView(row, party));
 }
 
 // The exchange with its timeline, and which side the viewer is on; 404 for everyone else.
@@ -513,7 +522,7 @@ export async function performExchangeAction(
       // transaction: if the cancel fails, the contacts stay.
       also: toStatus === "cancelled" ? [db.contactShare.deleteMany({ where: { exchangeId: row.id } })] : [],
     });
-    return toExchangeView(updated, party);
+    return withPhotos(viewer, toExchangeView(updated, party));
   } catch (err) {
     if (isRecordNotFound(err) && attempt < 3) return performExchangeAction(viewer, id, action, reason, attempt + 1);
     if (isRecordNotFound(err)) {
@@ -579,7 +588,7 @@ export async function proposeMeeting(
       },
       event: { actorId: viewer.userId, type: "meeting_proposed", fromStatus: "accepted", toStatus: "accepted" },
     });
-    return toExchangeView(updated, party);
+    return withPhotos(viewer, toExchangeView(updated, party));
   } catch (err) {
     // The status changed meanwhile (e.g. cancelled): decide again from the fresh row.
     if (isRecordNotFound(err) && attempt < 2) return proposeMeeting(viewer, id, input, attempt + 1);
@@ -624,7 +633,7 @@ export async function confirmMeeting(
       data: { meetingConfirmedAt: new Date() },
       event: { actorId: viewer.userId, type: "meeting_confirmed", fromStatus: "accepted", toStatus: "accepted" },
     });
-    return toExchangeView(updated, party);
+    return withPhotos(viewer, toExchangeView(updated, party));
   } catch (err) {
     // Re-proposed or cancelled at the same moment: the fresh row gives the honest answer
     // (MEETING_CHANGED, INVALID_TRANSITION...).
@@ -694,7 +703,7 @@ export async function shareContact(
           : []),
       ],
     });
-    return toExchangeView(updated, party);
+    return withPhotos(viewer, toExchangeView(updated, party));
   } catch (err) {
     // Cancelled/completed at the same moment: decide again from the fresh row (-> 409).
     if (isRecordNotFound(err) && attempt < 2) return shareContact(viewer, id, input, attempt + 1);
@@ -708,7 +717,7 @@ export async function removeContact(viewer: SignedInUser, id: string, attempt = 
   const { row, party } = await loadAsParticipant(viewer, id);
   const block = contactBlock(stateOf(row), party, "removeContact");
   if (block === "wrong_status") throw contactWrongStatus(row.status);
-  if (block === "nothing_shared") return toExchangeView(row, party); // already not shared
+  if (block === "nothing_shared") return withPhotos(viewer, toExchangeView(row, party)); // already not shared
 
   try {
     const updated = await changeExchange(db, row.id, {
@@ -717,7 +726,7 @@ export async function removeContact(viewer: SignedInUser, id: string, attempt = 
       event: { actorId: viewer.userId, type: "contact_removed", fromStatus: row.status, toStatus: row.status },
       also: [db.contactShare.deleteMany({ where: { exchangeId: row.id, userId: viewer.userId } })],
     });
-    return toExchangeView(updated, party);
+    return withPhotos(viewer, toExchangeView(updated, party));
   } catch (err) {
     if (isRecordNotFound(err) && attempt < 2) return removeContact(viewer, id, attempt + 1);
     throw err;

@@ -18,9 +18,9 @@ import { FirstTimeHint } from '../../components/ui/FirstTimeHint'
 import { missingForProfile } from '../../lib/profileComplete'
 import { EmptyState, ErrorState } from '../../components/ui/StateMessage'
 import { addDays, campusToday } from '../../lib/campusTime'
-import { initials } from '../../lib/initials'
 import { useDocumentTitle } from '../../lib/useDocumentTitle'
 import { useLoader } from '../../lib/useLoader'
+import { Avatar } from '../../components/ui/Avatar'
 
 // EXC-01: ask the owner for one of their listings. Nothing about either student is shared
 // by sending it; the owner sees the note and decides.
@@ -367,9 +367,7 @@ function RequestForm({ meta, profile, listing, mine }: RequestFormProps) {
             </span>
             <p className="request-summary__title">{listing.title}</p>
             <p className="request-summary__owner">
-              <span className="avatar avatar--sm" aria-hidden="true">
-                {initials(listing.owner.displayName, 'S')}
-              </span>
+              <Avatar name={listing.owner.displayName} fallback={'S'} photoUrl={listing.owner.photoUrl} size="sm" />
               {listing.owner.displayName ?? 'SwapSpace member'}
             </p>
           </div>

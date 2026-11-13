@@ -1,9 +1,9 @@
 import { Link } from 'react-router'
 import { labelFor, type Listing, type ListingOptions } from '../../api/listings'
 import { formatShortDate } from '../../lib/format'
-import { initials } from '../../lib/initials'
 import { Icon } from '../ui/Icon'
 import { mediaSurface, statusBadge, typeIcon } from './listingDisplay'
+import { Avatar } from '../ui/Avatar'
 
 // The fields a card needs. The create form's live preview passes a draft with the same shape.
 export type ListingCardData = Pick<
@@ -80,9 +80,7 @@ export function ListingCard({
         <div className="listing-card__footer">
           {showOwner && (
             <span className="listing-card__owner">
-              <span className="avatar avatar--sm" aria-hidden="true">
-                {initials(listing.owner.displayName, 'S')}
-              </span>
+              <Avatar name={listing.owner.displayName} fallback={'S'} photoUrl={listing.owner.photoUrl} size="sm" />
               {listing.owner.displayName ?? 'SwapSpace member'}
             </span>
           )}

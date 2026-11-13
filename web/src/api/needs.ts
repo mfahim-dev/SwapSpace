@@ -14,7 +14,7 @@ export interface Need {
   availability: string[]
   status: string // open | closed
   closedAt: string | null
-  owner: { id: string; displayName: string | null }
+  owner: { id: string; displayName: string | null; photoUrl?: string | null } // photo only if they let you see it
   viewerCan: { edit: boolean; close: boolean; report: boolean; appeal?: boolean }
   // Only on GET /:id, for the owner and staff: why a moderator hid it (null if not hidden).
   moderation?: HiddenNotice | null

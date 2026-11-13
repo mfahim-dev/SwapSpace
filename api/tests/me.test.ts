@@ -36,6 +36,7 @@ const saraProfile: MyProfile = {
   gender: null,
   visibility: { programme: "everyone", semester: "everyone", languages: "everyone", gender: "only_me" },
   suggested: { programme: null, semester: null },
+  photo: { url: null, visibility: "partners", pending: null, decision: null, configured: false },
   role: "member",
   accountStatus: "active",
   viewerCan: { moderate: false, administer: false, manageAdmins: false },

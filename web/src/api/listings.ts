@@ -53,7 +53,8 @@ export interface Listing {
   rightsDeclared: boolean
   status: string
   archivedAt: string | null
-  owner: { id: string; displayName: string | null; activeListings?: number } // the count: detail only
+  // photoUrl: their approved photo, only if they let you see it (else initials)
+  owner: { id: string; displayName: string | null; photoUrl?: string | null; activeListings?: number } // the count: detail only
   // Decided by the API: show Edit/Archive only when it says so.
   // report: anyone but the owner. appeal: the owner of a hidden listing, once, in time (GET /:id only).
   viewerCan: { edit: boolean; archive: boolean; report: boolean; appeal?: boolean }

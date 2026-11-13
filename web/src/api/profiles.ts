@@ -31,6 +31,39 @@ export interface ProfileOptions {
   defaultVisibility: Record<DetailField, Visibility>
   photoVisibilities: VisibilityOption[]
   limits: { headlineMax: number; bioMax: number; languagesMax: number }
+  photo?: PhotoOptions
+}
+
+// The rules the upload form shows and the limits the API holds it to.
+export interface PhotoOptions {
+  rules: string[]
+  confirmation: string
+  maxBytes: number
+  minSide: number
+  outputSize: number
+  types: string[]
+  rejectReasons: Option[]
+  statusLabels: Record<string, string>
+  reviewRequired?: boolean // true = a new photo waits for a moderator before others see it
+}
+
+// GET /me's photo part (docs/openapi.yaml MyPhoto).
+export interface MyPhoto {
+  url: string | null
+  visibility: 'everyone' | 'partners'
+  pending: { url: string | null; submittedAt: string } | null
+  decision: { status: 'rejected' | 'removed'; statusLabel: string; reasonLabel: string | null; at: string } | null
+  configured: boolean
+}
+
+// POST /me/photo: the cropped image itself as the body.
+export function uploadPhoto(file: Blob, visibility: 'everyone' | 'partners'): Promise<MyPhoto> {
+  const query = new URLSearchParams({ visibility, confirmed: 'true' })
+  return apiFetch(`/api/v1/me/photo?${query}`, { method: 'POST', file, auth: true })
+}
+
+export function deletePhoto(): Promise<MyPhoto> {
+  return apiFetch('/api/v1/me/photo', { method: 'DELETE', auth: true })
 }
 
 export function getProfileOptions(): Promise<ProfileOptions> {
@@ -49,6 +82,7 @@ export interface PublicProfile {
   headline: string | null
   bio: string | null
   campus: Campus | null
+  photoUrl: string | null
   details: {
     programme: Programme | null
     semester: Option | null

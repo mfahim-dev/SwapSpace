@@ -239,6 +239,15 @@ function CaseView({ kase, meta, onUpdated, onStale }: CaseViewProps) {
                 <dd>
                   <strong>{ownerName}</strong>
                   {target.owner.accountStatus === 'suspended' && <span className="muted"> · account suspended</span>}
+                  {/* A report about a person may be about their photo: open it in the photo review. */}
+                  {target.type === 'user' && (
+                    <>
+                      {' · '}
+                      <Link to={`/people/${target.owner.id}`}>Profile</Link>
+                      {' · '}
+                      <Link to={`/moderation/photos?status=approved&user=${target.owner.id}`}>Their photo</Link>
+                    </>
+                  )}
                 </dd>
               </div>
               <div>

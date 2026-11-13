@@ -1597,3 +1597,21 @@ The whole exchange flow in the browser: send a request, follow it, plan a meetin
 1. **Why does the `/` shortcut need an off switch?** WCAG 2.1.4. A single-key shortcut can be triggered by accident (speech input, dictation, typing in the wrong place), so users must be able to turn it off.
 2. **Why change the HTML order instead of using CSS to move the button?** Screen readers and the Tab key follow the HTML. Visual-only reordering makes them disagree with what's on screen.
 3. **Where does the status line's wording come from?** From the API: the event text in `/exchange-options` plus `nextStep.label`. The website adds no wording of its own, so a future app would say exactly the same thing.
+
+### Profile details and photo (2026-11-13)
+
+**Who sees what is decided by the API, per viewer.** `canSee(visibility, relation)` in `profileRules.ts` is a small table: the owner sees everything; "everyone" is any signed-in student; "partners" is someone who shares an accepted (or later) exchange, plus staff; "only me" is nobody else. A hidden detail comes back as `null`, the same as an empty one, so nobody can tell "hidden from you" from "not filled in".
+
+**Why photos never go in the database.** Images are big and change rarely; databases are for rows you query. The file goes to a **private** storage bucket; the database row only keeps its path and status. Browsers get a **signed URL**: a link with a token that expires after an hour, made by the API only for people allowed to see that photo. Copying the link around stops working after the hour.
+
+**The upload pipeline, step by step.** `express.raw` reads the body only for image content types, up to 5 MB (413 otherwise). `sharp` reads the real format from the file's first bytes (the "magic number"), so `virus.exe` renamed to `me.jpg` is refused (415). Then it rotates the photo using the EXIF orientation, crops it to 512 × 512 and writes a **new** WebP file. EXIF data (camera, date, **GPS location**) is not copied over. A student could otherwise leak where they live just by uploading a phone photo.
+
+**Approval: built, but off for the pilot.** With `PHOTO_REVIEW=on`, a new photo is `pending` until a moderator approves it, and the previous photo stays until then. The user turned this off (2026-11-13): nobody can check every student in person yet, so photos go live at once and moderators remove ones that break the rules (after-the-fact moderation, like posts). Keeping it as a switch means no code has to be written again if the university later wants pre-approval.
+
+**Order of writes.** Database first, files second. The file is uploaded, then one transaction records it. If the transaction fails, the new file is deleted again. Old files are deleted only **after** the transaction commits. That way no database row ever points at a missing file.
+
+#### Questions I should be able to answer
+1. **Why not a public bucket?** Anyone with the URL could see every photo forever, including "partners only" ones. Signed, expiring links let the API decide per viewer.
+2. **Why re-encode instead of just storing the upload?** To strip metadata (GPS), make every file the same size and format, and refuse files that only pretend to be images.
+3. **Why can't a moderator approve their own photo?** The same fairness rule as reports and appeals: nobody judges their own case.
+4. **What if storage is down?** Pages still load; avatars fall back to initials. Photos are decoration, never a reason for an error page.

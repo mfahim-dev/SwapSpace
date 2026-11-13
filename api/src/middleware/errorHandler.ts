@@ -18,6 +18,14 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
 
+  // A body over the route's size limit (express.json / express.raw), e.g. a huge photo.
+  if (typeof err === "object" && err !== null && (err as { type?: string }).type === "entity.too.large") {
+    res.status(413).json({
+      error: { code: "FILE_TOO_LARGE", message: "That file is too large. Use a photo under 5 MB.", details: null },
+    });
+    return;
+  }
+
   // Anything else is a bug: log it, but never leak internals to the client.
   console.error(err);
   res.status(500).json({

@@ -1,6 +1,6 @@
 import type { Campus } from './campuses'
 import { apiFetch } from './client'
-import type { DetailField, Programme, Visibility } from './profiles'
+import type { DetailField, MyPhoto, Programme, Visibility } from './profiles'
 
 // Same shape as MyProfile in docs/openapi.yaml. Role and status values come from the API;
 // the website only displays them.
@@ -25,6 +25,7 @@ export interface MyProfile {
   visibility?: Record<DetailField, Visibility>
   // Read from a registration-number email for fields that are still empty.
   suggested?: { programme: Programme | null; semester: string | null }
+  photo?: MyPhoto
   role: string
   accountStatus: string
   // Which staff areas to show (the API checks again on every staff route).
@@ -49,6 +50,7 @@ export interface UpdateMyProfileInput {
   languages?: string[]
   gender?: string | null
   visibility?: Partial<Record<DetailField, Visibility>>
+  photoVisibility?: 'everyone' | 'partners'
 }
 
 // One problem from a 400 VALIDATION_ERROR: { field: "displayName", message: "..." }

@@ -131,6 +131,7 @@ describe("updateMyProfile", () => {
       "instagramHandle",
       "languages",
       "languagesVisibility",
+      "photoVisibility",
       "programmeId",
       "programmeVisibility",
       "semester",

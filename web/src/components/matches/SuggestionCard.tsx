@@ -2,12 +2,12 @@ import { useId, useRef } from 'react'
 import { Link } from 'react-router'
 import { labelFor, type ListingOptions } from '../../api/listings'
 import type { Match } from '../../api/matches'
-import { initials } from '../../lib/initials'
 import { ListingMedia } from '../listings/ListingCard'
 import { typeIcon } from '../listings/listingDisplay'
 import { Spinner } from '../ui/Feedback'
 import { Icon } from '../ui/Icon'
 import { suggestionTitleId } from './suggestionIds'
+import { Avatar } from '../ui/Avatar'
 
 const MAX_CHIPS = 3
 
@@ -79,9 +79,7 @@ export function SuggestionCard({
         </Heading>
 
         <p className="suggestion-card__owner small">
-          <span className="avatar avatar--sm" aria-hidden="true">
-            {initials(listing.owner.displayName, 'S')}
-          </span>
+          <Avatar name={listing.owner.displayName} fallback={'S'} photoUrl={listing.owner.photoUrl} size="sm" />
           {listing.owner.displayName ?? 'SwapSpace member'}
         </p>
 

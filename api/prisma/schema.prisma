@@ -58,6 +58,9 @@ model Profile {
   semesterVisibility  ProfileVisibility  @default(everyone) @map("semester_visibility")
   languagesVisibility ProfileVisibility  @default(everyone) @map("languages_visibility")
   genderVisibility    ProfileVisibility  @default(only_me) @map("gender_visibility")
+  // Who sees the approved photo: everyone or partners (never only_me: CHECK). Privacy by
+  // default; the upload form asks the student every time.
+  photoVisibility     ProfileVisibility  @default(partners) @map("photo_visibility")
   role                Role               @default(member)
   // The one super admin (M6e): an admin who also manages the other admins and can't be
   // demoted or suspended, only hand the role over. At most one (unique index), always an
@@ -77,10 +80,40 @@ model Profile {
   reportsAbout        Report[]           @relation("ReportedUser")
   moderationActs      ModerationAction[] @relation("ModerationActor")
   appeals             Appeal[]
+  photos              ProfilePhoto[]
 
   @@index([campusId]) // foreign keys get an index (Postgres does not add one by itself)
   @@index([programmeId])
   @@map("profiles")
+}
+
+enum PhotoStatus {
+  pending // only its owner sees it ("Waiting for approval")
+  approved // the live photo (at most one per student)
+  rejected // a moderator said no; the file is deleted, the reason stays for the owner
+  removed // taken down after it was approved (e.g. a report); file deleted
+}
+
+// Profile photos (docs/profile-photo.md §1). Files live in a PRIVATE Supabase Storage
+// bucket, never in the database; clients only ever get short-lived signed URLs. At most one
+// pending and one approved photo per student (partial unique indexes in the migration).
+model ProfilePhoto {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String            @map("user_id") @db.Uuid
+  user              Profile           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  // "<userId>/<photoId>.webp" in the bucket; null once the file is deleted.
+  storagePath       String?           @map("storage_path") @db.VarChar(200)
+  status            PhotoStatus       @default(pending)
+  // A code from services/photoRules.ts (rejected or removed only).
+  reason            String?           @db.VarChar(40)
+  decidedByActionId String?           @unique @map("decided_by_action_id") @db.Uuid
+  decidedBy         ModerationAction? @relation("PhotoDecision", fields: [decidedByActionId], references: [id], onDelete: Restrict)
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  decidedAt         DateTime?         @map("decided_at") @db.Timestamptz
+
+  @@index([status, createdAt]) // the moderation queue, oldest first
+  @@index([userId])
+  @@map("profile_photos")
 }
 
 // Degree programmes (e.g. BCS "BS Computer Science"). Reference data managed by admins,
@@ -491,24 +524,25 @@ model Report {
 // it points to is ever deleted. `action` and `target_type` are codes checked by CHECKs that
 // mirror services/moderationRules.ts.
 model ModerationAction {
-  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  actorId        String    @map("actor_id") @db.Uuid
-  actor          Profile   @relation("ModerationActor", fields: [actorId], references: [id], onDelete: Restrict)
-  action         String    @db.VarChar(40)
-  targetType     String    @map("target_type") @db.VarChar(20)
-  targetId       String    @map("target_id") @db.Uuid
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorId        String        @map("actor_id") @db.Uuid
+  actor          Profile       @relation("ModerationActor", fields: [actorId], references: [id], onDelete: Restrict)
+  action         String        @db.VarChar(40)
+  targetType     String        @map("target_type") @db.VarChar(20)
+  targetId       String        @map("target_id") @db.Uuid
   // The rule broken / why (a code), and the internal note. Staff only: owners see the
   // reason's LABEL on a hidden post, never the note.
-  reason         String?   @db.VarChar(40)
-  note           String?   @db.VarChar(500)
+  reason         String?       @db.VarChar(40)
+  note           String?       @db.VarChar(500)
   // Before/after values, e.g. { "status": ["active", "archived"] }.
   details        Json?
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz
   closedReports  Report[]
-  hiddenListings Listing[] @relation("HiddenListing")
-  hiddenNeeds    Need[]    @relation("HiddenNeed")
-  appealAgainst  Appeal?   @relation("AppealedAction")
-  appealDecided  Appeal?   @relation("AppealDecision")
+  hiddenListings Listing[]     @relation("HiddenListing")
+  hiddenNeeds    Need[]        @relation("HiddenNeed")
+  appealAgainst  Appeal?       @relation("AppealedAction")
+  appealDecided  Appeal?       @relation("AppealDecision")
+  photoDecided   ProfilePhoto? @relation("PhotoDecision")
 
   @@index([targetType, targetId, createdAt]) // "history on this target"
   @@index([actorId, createdAt]) // "what did this staff member do" (and "already viewed this exchange")

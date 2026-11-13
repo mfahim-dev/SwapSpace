@@ -512,7 +512,7 @@ export interface AuditItem {
 async function targetLabels(items: { targetType: string; targetId: string }[]): Promise<Map<string, string>> {
   const db = requireDatabase();
   const ids = (type: string) => [...new Set(items.filter((i) => i.targetType === type).map((i) => i.targetId))];
-  const [listings, needs, people, exchanges, categories, spots, programmes] = await Promise.all([
+  const [listings, needs, people, exchanges, categories, spots, programmes, photos] = await Promise.all([
     db.listing.findMany({ where: { id: { in: ids("listing") } }, select: { id: true, title: true } }),
     db.need.findMany({ where: { id: { in: ids("need") } }, select: { id: true, title: true } }),
     db.profile.findMany({ where: { id: { in: ids("user") } }, select: { id: true, displayName: true, email: true } }),
@@ -520,6 +520,10 @@ async function targetLabels(items: { targetType: string; targetId: string }[]): 
     db.category.findMany({ where: { id: { in: ids("category") } }, select: { id: true, name: true } }),
     db.campusSpot.findMany({ where: { id: { in: ids("campus_spot") } }, select: { id: true, name: true } }),
     db.programme.findMany({ where: { id: { in: ids("programme") } }, select: { id: true, code: true, name: true } }),
+    db.profilePhoto.findMany({
+      where: { id: { in: ids("profile_photo") } },
+      select: { id: true, user: { select: { displayName: true, email: true } } },
+    }),
   ]);
   const map = new Map<string, string>();
   for (const r of listings) map.set(`listing:${r.id}`, r.title);
@@ -529,6 +533,7 @@ async function targetLabels(items: { targetType: string; targetId: string }[]): 
   for (const r of categories) map.set(`category:${r.id}`, r.name);
   for (const r of spots) map.set(`campus_spot:${r.id}`, r.name);
   for (const r of programmes) map.set(`programme:${r.id}`, `${r.name} (${r.code})`);
+  for (const r of photos) map.set(`profile_photo:${r.id}`, `Photo of ${r.user.displayName ?? r.user.email}`);
   return map;
 }
 

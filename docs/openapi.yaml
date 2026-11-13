@@ -127,6 +127,10 @@ components:
             semester: { $ref: "#/components/schemas/ProfileVisibility" }
             languages: { $ref: "#/components/schemas/ProfileVisibility" }
             gender: { $ref: "#/components/schemas/ProfileVisibility" }
+        photoVisibility:
+          type: string
+          enum: [everyone, partners]
+          description: Who sees your approved photo.
 
     Role:
       type: string
@@ -176,6 +180,7 @@ components:
           properties:
             programme: { oneOf: [{ $ref: "#/components/schemas/Programme" }, { type: "null" }] }
             semester: { type: [string, "null"] }
+        photo: { $ref: "#/components/schemas/MyPhoto" }
         role: { $ref: "#/components/schemas/Role" }
         accountStatus: { $ref: "#/components/schemas/AccountStatus" }
         viewerCan:
@@ -189,6 +194,39 @@ components:
         isSuperAdmin: { type: boolean, description: "The one admin above the others (can't be demoted or suspended)." }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+
+    MyPhoto:
+      type: object
+      description: The caller's own photo state. URLs are signed links valid for an hour (private bucket).
+      required: [url, visibility, pending, decision, configured]
+      properties:
+        url: { type: [string, "null"], description: "The approved photo." }
+        visibility: { type: string, enum: [everyone, partners] }
+        pending: { type: [object, "null"], properties: { url: { type: [string, "null"] }, submittedAt: { type: string, format: date-time } }, description: "Waiting for a moderator; only you see it." }
+        decision:
+          type: [object, "null"]
+          description: The last "no" (rejected or removed), until the next upload.
+          properties:
+            status: { type: string, enum: [rejected, removed] }
+            statusLabel: { type: string }
+            reasonLabel: { type: [string, "null"] }
+            at: { type: string, format: date-time }
+        configured: { type: boolean, description: "false = photo storage isn't set up on this server." }
+
+    AdminPhoto:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [pending, approved, rejected, removed] }
+        statusLabel: { type: string }
+        url: { type: [string, "null"] }
+        person: { type: object, properties: { id: { type: string }, displayName: { type: [string, "null"] }, email: { type: string } } }
+        visibility: { type: string }
+        submittedAt: { type: string, format: date-time }
+        decidedAt: { type: [string, "null"], format: date-time }
+        reasonLabel: { type: [string, "null"] }
+        viewerCan: { type: object, properties: { approve: { type: boolean }, reject: { type: boolean }, remove: { type: boolean } } }
+        blockedBecause: { type: [string, "null"] }
 
     ProfileVisibility:
       type: string
@@ -223,6 +261,7 @@ components:
             semester: { type: [object, "null"], properties: { value: { type: string }, label: { type: string } } }
             languages: { type: array, items: { type: object, properties: { value: { type: string }, label: { type: string } } } }
             gender: { type: [object, "null"], properties: { value: { type: string }, label: { type: string } } }
+        photoUrl: { type: [string, "null"], description: "Signed link to the approved photo, only if its owner lets you see it (else show initials)." }
         visibility: { type: [object, "null"], description: "Only on your own profile: who sees each detail." }
         youExchanged: { type: boolean, description: "You share an accepted exchange." }
         memberSince: { type: string, format: date-time }
@@ -1543,6 +1582,39 @@ paths:
         "404": { $ref: "#/components/responses/ListingNotFound" }
         "409": { $ref: "#/components/responses/ListingArchived" }
 
+  /api/v1/me/photo:
+    post:
+      summary: Upload a new profile photo (waits for a moderator)
+      description: |
+        The body is the image itself (Content-Type image/jpeg, image/png or image/webp, at most 5 MB). The API checks the real
+        type from the bytes, needs at least 256 × 256 px, auto-rotates, crops to a 512 × 512 WebP and drops all metadata
+        (EXIF, GPS). With `PHOTO_REVIEW=off` (pilot default) it is live at once and replaces your previous photo. With `on`
+        it is `pending` (only you see it) until a moderator approves it; your previous approved photo stays visible until
+        then, and a newer upload replaces one still waiting. `/profile-options` says which (`photo.reviewRequired`).
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: visibility, in: query, required: true, schema: { type: string, enum: [everyone, partners] } }
+        - { name: confirmed, in: query, required: true, schema: { type: string, enum: ["true"] }, description: "The student ticked: this is a real, recent photo of me with my face clearly visible." }
+      requestBody:
+        required: true
+        content:
+          image/jpeg: { schema: { type: string, format: binary } }
+          image/png: { schema: { type: string, format: binary } }
+          image/webp: { schema: { type: string, format: binary } }
+      responses:
+        "201": { description: "Your photo state.", content: { application/json: { schema: { $ref: "#/components/schemas/MyPhoto" } } } }
+        "400": { description: "Missing confirmation / visibility, or `PHOTO_TOO_SMALL`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "413": { description: "`FILE_TOO_LARGE`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "415": { description: "`UNSUPPORTED_FILE_TYPE`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "`PHOTOS_NOT_CONFIGURED`: storage isn't set up on this server.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    delete:
+      summary: Remove my photo (the live one and any waiting one, at once)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: "Your photo state.", content: { application/json: { schema: { $ref: "#/components/schemas/MyPhoto" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+
   /api/v1/me:
     get:
       summary: Get my profile
@@ -2377,6 +2449,38 @@ paths:
         "403": { description: "Moderators (`FORBIDDEN`: admins only) and suspended accounts.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "404": { description: "No such spot.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "409": { description: "`SPOT_EXISTS`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/admin/photos:
+    get:
+      summary: Profile photos to review (moderators and admins)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [pending, approved], default: pending } }
+        - { name: userId, in: query, schema: { type: string, format: uuid } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50 } }
+      responses:
+        "200": { description: "Waiting photos oldest first; approved newest first.", content: { application/json: { schema: { type: object } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: "Members (the area doesn't exist for them).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /api/v1/admin/photos/{id}/{decision}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: decision, in: path, required: true, schema: { type: string, enum: [approve, reject, remove] } }
+    post:
+      summary: Approve or reject a waiting photo, or remove a live one (audited)
+      description: |
+        approve `{ note? }` (replaces the student's previous live photo); reject `{ reason, note? }`; remove `{ reason, note }`
+        (only an approved photo, e.g. after a report). Reasons: face_not_visible, not_a_real_photo, more_than_one_person,
+        low_quality, inappropriate, other. Files are deleted from storage after the change commits.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: "The photo row after the decision.", content: { application/json: { schema: { $ref: "#/components/schemas/AdminPhoto" } } } }
+        "400": { description: "Missing or unknown reason, or note missing (remove).", content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "403": { description: "`OWN_CASE`: your own photo.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "No such photo (or a member asking).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`PHOTO_DECIDED`: already handled or replaced.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
 
   /api/v1/admin/programmes:
     get:
