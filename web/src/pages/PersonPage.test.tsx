@@ -93,6 +93,14 @@ describe('PersonPage', () => {
     expect(await screen.findByText('Everyone on campus')).toBeInTheDocument()
     expect(screen.getByText('Only me')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Report/ })).not.toBeInTheDocument()
+    // The pencil on your own avatar goes to the photo settings.
+    expect(screen.getByRole('link', { name: 'Add a profile photo' })).toHaveAttribute('href', '/profile#photo')
+  })
+
+  it("has no pencil on someone else's avatar", async () => {
+    renderPerson()
+    await screen.findByRole('heading', { level: 1, name: 'Ali Raza' })
+    expect(screen.queryByRole('link', { name: /profile photo/ })).not.toBeInTheDocument()
   })
 
   it('shows "Profile not found" for a 404', async () => {

@@ -9,6 +9,7 @@ import { EmptyState, ErrorState } from '../components/ui/StateMessage'
 import { formatDate } from '../lib/format'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { useLoader } from '../lib/useLoader'
+import { EditableAvatar, EditPhotoLink } from '../components/profile/EditableAvatar'
 import { Avatar } from '../components/ui/Avatar'
 
 // PRF-02 A student's profile (/people/:id), as YOU may see it. The API already removed the
@@ -76,7 +77,13 @@ function PersonView({ person }: { person: PublicProfile }) {
       )}
 
       <section className="card person-card" aria-labelledby="person-name">
-        <Avatar name={person.displayName} fallback={'S'} photoUrl={person.photoUrl} size="xl" />
+        {isMe ? (
+          <EditableAvatar action={<EditPhotoLink hasPhoto={Boolean(person.photoUrl)} />}>
+            <Avatar name={person.displayName} fallback={'S'} photoUrl={person.photoUrl} size="xl" />
+          </EditableAvatar>
+        ) : (
+          <Avatar name={person.displayName} fallback={'S'} photoUrl={person.photoUrl} size="xl" />
+        )}
         <div className="person-card__text">
           <h1 id="person-name" className="person-card__name">
             {person.displayName}
