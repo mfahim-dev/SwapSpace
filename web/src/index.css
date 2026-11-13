@@ -345,25 +345,36 @@ time, .tabular { font-variant-numeric: tabular-nums; }
 }
 .icon-button:hover { border-color: var(--color-primary); color: var(--color-primary); }
 
+/* Sections reached by a link (#how, /help#report-heading) stop below the sticky header. */
+section[id],
+h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
+
 /* =====================================================================
    Footer
    ===================================================================== */
 .site-footer {
   border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
   color: var(--color-text-muted);
   font-size: var(--text-secondary);
 }
-.site-footer__inner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4) var(--space-8);
-  padding-block: var(--space-8);
+/* Brand column + two link columns (stacked on phones, 2 columns on tablets). */
+.site-footer__grid {
+  display: grid;
+  gap: var(--space-10) var(--space-8);
+  padding-block: var(--space-12) var(--space-10);
 }
-.site-footer__links { display: flex !important; flex-wrap: wrap; gap: var(--space-2) var(--space-6) !important; }
-.site-footer__about p { margin: var(--space-2) 0 0; max-width: 24rem; }
-.site-footer .brand { font-size: 1.125rem; }
+@media (min-width: 40rem) {
+  .site-footer__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .site-footer__about { grid-column: 1 / -1; }
+}
+@media (min-width: 64rem) {
+  .site-footer__grid { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .site-footer__about { grid-column: auto; }
+}
+.site-footer__about p { margin: var(--space-3) 0 0; max-width: 26rem; line-height: 1.6; }
+.site-footer .brand { margin: 0; font-size: 1.25rem; color: var(--color-text); }
+.site-footer__tagline { font-family: var(--font-display); font-size: 1.125rem; color: var(--color-text); }
 .site-footer h2 {
   font-family: var(--font-sans);
   font-size: var(--text-xs);
@@ -371,11 +382,21 @@ time, .tabular { font-variant-numeric: tabular-nums; }
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--color-text-muted);
-  margin: 0 0 var(--space-3);
+  margin: 0 0 var(--space-4);
 }
-.site-footer ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.site-footer ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
 .site-footer a { color: var(--color-text); text-decoration: none; }
 .site-footer a:hover { color: var(--color-primary); text-decoration: underline; }
+.site-footer__bottom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-6);
+  padding-block: var(--space-5) var(--space-6);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-sm);
+}
+.site-footer__bottom p { margin: 0; }
 
 /* =====================================================================
    Buttons (DESIGN.md §5): 48 default, 44 small, 56 large; never wrap
@@ -739,18 +760,26 @@ time, .tabular { font-variant-numeric: tabular-nums; }
 @media (min-width: 48rem) {
   .landing-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* A column, so the example tags line up at the bottom of both panels. */
 .landing-panel {
-  display: grid;
-  align-content: start;
-  gap: var(--space-2);
-  padding: var(--space-6) var(--space-7, 1.75rem);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-8);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
   background: var(--color-surface);
 }
 .landing-panel--soft { background: var(--color-primary-soft); }
 .landing-panel h2 { margin: 0; font-size: clamp(1.375rem, 1.1rem + 0.8vw, 1.875rem); }
-.landing-panel p { margin: 0; color: var(--color-text-muted); }
+.landing-panel p { margin: 0; color: var(--color-text-muted); max-width: 34rem; }
+.landing-panel__icon {
+  display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-bottom: var(--space-2);
+  border-radius: var(--radius); border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-primary);
+}
+/* Two classes: beats .tag-list's margin: 0, so the tags sit at the bottom of both panels. */
+.landing-panel .landing-panel__tags { margin-top: auto; padding-top: var(--space-4); }
 .text-link {
   display: inline-flex;
   align-items: center;
@@ -812,10 +841,15 @@ time, .tabular { font-variant-numeric: tabular-nums; }
   border-radius: var(--radius-xl);
   background: var(--color-primary-soft);
 }
-.closing-cta > div { flex: 1 1 22rem; }
-.closing-cta h2 { margin-bottom: var(--space-2); }
+/* Text takes the room; the action keeps its own size at the far end (it used to get half the
+   box and float in the middle of it). */
+.closing-cta > div:first-child { flex: 1 1 22rem; }
+.closing-cta h2 { margin-bottom: var(--space-2); max-width: 22ch; }
 .closing-cta p { margin: 0; color: var(--color-text-muted); }
-.closing-cta__actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.closing-cta__actions { flex: 0 0 auto; display: grid; justify-items: center; gap: var(--space-3); }
+@media (min-width: 48rem) {
+  .closing-cta { padding: var(--space-10) var(--space-12); }
+}
 
 /* =====================================================================
    Home (signed in), DESIGN.md §9 HOME-01
