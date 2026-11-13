@@ -4,9 +4,10 @@ import { Link, useLocation } from 'react-router'
 const SECTIONS = [
   { to: '/moderation', label: 'Reports' },
   { to: '/moderation/appeals', label: 'Appeals' },
+  { to: '/moderation/photos', label: 'Photos' },
 ] as const
 
-// Title, one line about the section, and the two sections as tabs (links, so the back button
+// Title, one line about the section, and the sections as tabs (links, so the back button
 // and bookmarks work). Same pattern as the admin area's header.
 export function ModerationHeader({ intro }: { intro: ReactNode }) {
   const { pathname } = useLocation()

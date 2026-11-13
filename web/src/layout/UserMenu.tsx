@@ -4,6 +4,7 @@ import { applyTheme, currentTheme, type Theme } from '../lib/theme'
 import { displayEmail } from '../lib/displayEmail'
 import { setSearchShortcutEnabled, useSearchShortcutEnabled } from '../lib/searchShortcut'
 import { Icon } from '../components/ui/Icon'
+import { Avatar } from '../components/ui/Avatar'
 
 // The account menu behind the avatar: profile, theme and log out in one place, so the
 // header shows only Post + the avatar instead of four separate controls.
@@ -16,6 +17,7 @@ interface UserMenuProps {
   name: string
   email: string
   initials: string
+  photoUrl?: string | null // your approved photo (GET /me)
   canModerate?: boolean // from GET /me viewerCan.moderate
   canAdminister?: boolean // from GET /me viewerCan.administer
   onSignOut: () => void
@@ -25,6 +27,7 @@ export function UserMenu({
   name,
   email,
   initials,
+  photoUrl,
   canModerate = false,
   canAdminister = false,
   onSignOut,
@@ -107,9 +110,8 @@ export function UserMenu({
         onClick={() => setOpen((v) => !v)}
         onKeyDown={onButtonKey}
       >
-        <span className="avatar" aria-hidden="true">
-          {initials}
-        </span>
+        {/* The initials are passed ready-made; the photo replaces them once approved. */}
+        <Avatar name={name} text={initials} photoUrl={photoUrl} />
         <Icon name="chevronDown" size={16} className="avatar-button__chevron" />
       </button>
 

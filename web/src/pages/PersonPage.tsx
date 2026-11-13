@@ -7,9 +7,9 @@ import { LoadingScreen } from '../components/ui/Feedback'
 import { Icon } from '../components/ui/Icon'
 import { EmptyState, ErrorState } from '../components/ui/StateMessage'
 import { formatDate } from '../lib/format'
-import { initials } from '../lib/initials'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { useLoader } from '../lib/useLoader'
+import { Avatar } from '../components/ui/Avatar'
 
 // PRF-02 A student's profile (/people/:id), as YOU may see it. The API already removed the
 // details their owner doesn't share with you; this page only lays out what arrived.
@@ -76,9 +76,7 @@ function PersonView({ person }: { person: PublicProfile }) {
       )}
 
       <section className="card person-card" aria-labelledby="person-name">
-        <span className="avatar avatar--xl" aria-hidden="true">
-          {initials(person.displayName, 'S')}
-        </span>
+        <Avatar name={person.displayName} fallback={'S'} photoUrl={person.photoUrl} size="xl" />
         <div className="person-card__text">
           <h1 id="person-name" className="person-card__name">
             {person.displayName}

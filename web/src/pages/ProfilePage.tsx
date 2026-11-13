@@ -8,6 +8,7 @@ import {
   getProgrammes,
   labelOf,
   type DetailField,
+  type MyPhoto,
   type ProfileOptions,
   type Programme,
   type Visibility,
@@ -21,9 +22,10 @@ import { Icon } from '../components/ui/Icon'
 import { SelectMenu } from '../components/ui/SelectMenu'
 import { displayEmail, emailName } from '../lib/displayEmail'
 import { formatDate, roleLabel, statusLabel } from '../lib/format'
-import { initials } from '../lib/initials'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { useLoader } from '../lib/useLoader'
+import { PhotoCard } from '../components/profile/PhotoCard'
+import { Avatar } from '../components/ui/Avatar'
 
 // Shown as guidance only. The API enforces the real limits and its messages are shown as-is.
 const NAME_LIMIT = 50
@@ -94,6 +96,9 @@ function changesBetween(values: Values, saved: Values): UpdateMyProfileInput {
   return changes
 }
 
+// Before GET /me has a photo part (or when storage isn't set up): nothing to show.
+const NO_PHOTO: MyPhoto = { url: null, visibility: 'partners', pending: null, decision: null, configured: false }
+
 type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved' } | { kind: 'error'; message: string }
 
 function Counter({ length, limit, id }: { length: number; limit: number; id: string }) {
@@ -157,6 +162,8 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
   const { setProfile } = useAuth()
   // The last version we know is saved. "Unsaved changes" compares against this.
   const [saved, setSaved] = useState(profile)
+  // The photo card saves on its own (upload, remove, who sees it), outside the form below.
+  const [photo, setPhoto] = useState<MyPhoto>(profile.photo ?? NO_PHOTO)
   const [values, setValues] = useState(() => valuesOf(profile))
   // Lists and labels come from the API (public, cached for 5 minutes), never hard-coded.
   const campuses = useLoader('campuses', getCampuses)
@@ -254,6 +261,24 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
 
       <div className="profile-layout">
         <div className="profile-main">
+          <PhotoCard
+            profile={saved}
+            photo={photo}
+            options={opts?.photo ?? null}
+            visibilities={opts?.photoVisibilities ?? []}
+            onPhotoChange={(next) => {
+              setPhoto(next)
+              const updated = { ...saved, photo: next }
+              setSaved(updated)
+              setProfile(updated) // the header avatar follows
+            }}
+            onProfileChange={(updated) => {
+              setSaved(updated)
+              setProfile(updated)
+              if (updated.photo) setPhoto(updated.photo)
+            }}
+          />
+
           <form className="profile-form" onSubmit={(e) => void handleSubmit(e)} noValidate>
             {save.kind === 'saved' && (
               <Alert tone="success" title="Profile saved">
@@ -533,6 +558,8 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
 
         <ProfilePreview
           email={profile.email}
+          // Everyone sees the photo only when it's approved AND shared with everyone.
+          photoUrl={photo.visibility === 'everyone' ? photo.url : null}
           values={values}
           options={opts}
           programmes={programmeList}
@@ -550,12 +577,14 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
 // What EVERY student sees (details shared only with partners or kept private are left out).
 function ProfilePreview({
   email,
+  photoUrl,
   values,
   options,
   programmes,
   campusName,
 }: {
   email: string
+  photoUrl: string | null
   values: Values
   options: ProfileOptions | null
   programmes: Programme[]
@@ -575,9 +604,7 @@ function ProfilePreview({
         <h2 id="preview-heading" className="profile-preview__label">
           Preview: how others see you
         </h2>
-        <span className="avatar avatar--lg" aria-hidden="true">
-          {initials(name, emailName(email))}
-        </span>
+        <Avatar name={name} fallback={emailName(email)} photoUrl={photoUrl} size="lg" />
         <p className="profile-preview__name">{name ?? <span className="muted">No display name yet</span>}</p>
         {values.headline.trim() && <p className="profile-preview__headline">{values.headline.trim()}</p>}
         {facts.length > 0 && <p className="small muted profile-preview__facts">{facts.join(' · ')}</p>}

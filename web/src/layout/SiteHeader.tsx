@@ -90,6 +90,7 @@ export function SiteHeader() {
               name={profile?.displayName ?? emailName(session.email)}
               email={session.email}
               initials={initials(profile?.displayName, emailName(session.email))}
+              photoUrl={profile?.photo?.url ?? null}
               canModerate={profile?.viewerCan?.moderate ?? false}
               canAdminister={profile?.viewerCan?.administer ?? false}
               onSignOut={() => void signOut()}

@@ -17,9 +17,9 @@ import { displayEmail, emailName } from '../lib/displayEmail'
 import { ErrorState } from '../components/ui/StateMessage'
 import { ProfileSetupCard } from '../components/ui/ProfileSetupCard'
 import { missingForProfile } from '../lib/profileComplete'
-import { initials } from '../lib/initials'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { useLoader } from '../lib/useLoader'
+import { Avatar } from '../components/ui/Avatar'
 
 export function HomePage() {
   const { session } = useAuth()
@@ -283,9 +283,12 @@ function Dashboard({ profile }: { profile: MyProfile }) {
   return (
     <div className="container page page--home">
       <section className="home-welcome" aria-labelledby="welcome-heading">
-        <span className="avatar avatar--lg" aria-hidden="true">
-          {initials(profile.displayName, emailName(profile.email))}
-        </span>
+        <Avatar
+          name={profile.displayName}
+          fallback={emailName(profile.email)}
+          photoUrl={profile.photo?.url}
+          size="lg"
+        />
         <div className="home-welcome__text">
           <h1 id="welcome-heading">Welcome back, {profile.displayName?.trim() || emailName(profile.email)}</h1>
           {/* Just the email (registration number in capitals), no "Signed in as" label. */}

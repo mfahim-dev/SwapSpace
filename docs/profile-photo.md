@@ -1,6 +1,6 @@
 # Profile photo and profile details (plan)
 
-**Status:** agreed with the user on 2026-11-08. Built **right after M4**, together with listing photos (P1), because both need the same upload pipeline. Until then, avatars show initials.
+**Status:** agreed with the user on 2026-11-08; **built 2026-11-13** (after M6, which it needs for the approval queue). Listing photos (P1) can reuse the same pipeline later. §5 lists what was built.
 
 ---
 
@@ -60,7 +60,25 @@ New dependencies when built (explained then): `multer`, `file-type`, `sharp`, se
 ## 3. Already done (2026-11-08)
 - The home screen welcome shows **just the email** (registration number in capitals) under "Welcome, …", without "Signed in as".
 
-## 4. Open items for the user (when this is built)
-1. Default photo visibility: "only exchange partners" (proposed) or "everyone"?
-2. Which extra details beyond semester, programme and gender?
-3. Should a photo be required before a student can propose an exchange? (Proposal: no, keep it optional.)
+## 4. Open items (answered 2026-11-13)
+1. Photo visibility: **the student chooses** at every upload (everyone on campus / exchange partners). Stored default before any choice: exchange partners (privacy by default).
+2. Extra details: **headline** (one line, 80 chars), **programme**, **current semester**, **languages** (up to 6), **gender**; bio and campus already existed. The user asked for "the details a professional app's profile has".
+3. Photo required for exchanges: **no**, optional.
+4. Programme list: **not invented**. Admins add the real programmes (Admin → Programmes, code as in registration numbers). Until then the picker says none were added.
+
+## 5. Built (2026-11-13)
+
+**Details** (API `feat/profile-details-api`, web `feat/web-profile-details`):
+- `profiles`: `headline`, `programme_id` → `programmes` (admin-managed, never seeded), `semester` ('1'–'12' or 'graduated'), `languages[]`, `gender`, and one visibility per detail (`everyone` / `partners` / `only_me`; gender defaults to only me). CHECKs mirror `services/profileRules.ts`.
+- "Exchange partners" = the two students share an exchange that is accepted, in progress or completed. Staff see partner-level details (to judge reports), never "only me".
+- `GET /profile-options` (labels, defaults, limits, photo rules), `GET /programmes`, `GET /profiles/:id` (filtered: a hidden detail looks exactly like an empty one), new `PATCH /me` fields, `/admin/programmes` (audited `programme_*`).
+- Suggestions from the registration number: `sp24-bcs-084` → the programme with code BCS (if an admin added it) and the current semester (spring = Feb–Aug, fall = Sep–Jan). Never saved without the student's click.
+- Web: profile form (About you · Study and languages, "Who can see your …" under each detail), public profile `/people/:id`, owner names link there, Admin → Programmes.
+
+**Photo** (branch `feat/profile-photo`):
+- `profile_photos` (pending / approved / rejected / removed; at most one pending and one approved per student; a file path only while pending or approved; decided by exactly one audit row) and `profiles.photo_visibility` (everyone / partners).
+- `POST /me/photo?visibility=&confirmed=true` with the image as the body (no multipart library): 5 MB limit (413), real type read from the bytes by `sharp` (415), at least 256 px (400), auto-rotated, 512 px square WebP, **all metadata dropped**. Stored in a private bucket through Supabase Storage's REST API (plain fetch). `DELETE /me/photo`. A new photo waits; the old approved one stays visible until the new one is approved.
+- Every person object (listing / need owners, suggestions, exchange people, public profile) carries `photoUrl`: a 1-hour signed link, only when the viewer may see it. Storage down = initials, never an error.
+- Staff: `GET /admin/photos?status=pending|approved&userId=`, `POST /admin/photos/:id/approve | reject | remove` (audited `approve_photo` / `reject_photo` (reason) / `remove_photo` (reason + note)). Nobody decides about their own photo (403 `OWN_CASE`).
+- Web: `Avatar` everywhere (photo or initials; falls back if a link expired), photo card + upload dialog (rules, crop with a circle and a face oval, zoom, arrow keys, who sees it, confirmation), Moderation → Photos (MOD-04), report cases about a person link to "Their photo".
+- Setup: `SUPABASE_SECRET_KEY` in `api/.env` + `npm run storage:setup` (see `api/README.md`).

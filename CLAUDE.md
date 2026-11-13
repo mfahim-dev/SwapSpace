@@ -136,6 +136,11 @@ Coursework project for **HCI** and **App Development**. **Solo developer** (M.Fa
     - **`SUPPORT_EMAIL`** (api/.env, optional): `GET /auth/config` returns `supportEmail`; the suspended 403 message names it. **Placeholder `support@example.com` in use (user decision 2026-11-13) until the real address exists; replace before M7 / deployment.**
     - Tests: API 668.
     - **Web:** owner's hidden notice (`components/moderation/HiddenPostNotice.tsx`): Ask for a review form, waiting / decided lines, refresh in place. `/moderation` now has Reports · Appeals tabs (`ModerationHeader`); report status is a segmented control. `/moderation/appeals` (`AppealsPage`): Waiting / Decided, Restore / Keep it hidden dialogs (reasons from `/report-options` `moderation.appeals`), the reason you can't decide. Suspended screen: Email <supportEmail> button. Checked at 1366/390, light and dark. Web tests: 292.
+- **Profile details + photo (2026-11-13, user request; spec `docs/profile-photo.md` §5)**, three stacked branches: `feat/profile-details-api` → `feat/web-profile-details` → `feat/profile-photo`.
+  - Details: `headline`, `programme_id` → **`programmes` (admin-managed, NOT seeded: no invented programmes)**, `semester`, `languages[]`, `gender`, a visibility per detail (`everyone`/`partners`/`only_me`; partners = shared accepted/in-progress/completed exchange; staff see partner level, never only_me). `GET /profile-options`, `GET /programmes`, `GET /profiles/:id`, `/admin/programmes`. Registration-number suggestions (programme code + semester). Web: profile form, `/people/:id`, Admin → Programmes.
+  - Photo: `profile_photos` (pending → approved / rejected / removed), `profiles.photo_visibility` (everyone/partners). `POST /me/photo` (raw image body, `sharp`: magic bytes, rotate, 512 WebP, metadata dropped), `DELETE /me/photo`, `/admin/photos` + approve/reject/remove (audited, never your own photo). Private Supabase bucket through its REST API; `photoUrl` (1 h signed link) on every person object when the viewer may see it. Web: `Avatar` everywhere, photo card + crop dialog with face guide, Moderation → Photos.
+  - **Setup still needed (user):** `SUPABASE_SECRET_KEY` in `api/.env`, then `npm run storage:setup`. Admins add the real programmes.
+  - Tests: API 746, web 322 (on `feat/profile-photo`).
 - **DECIDED (2026-11-09): `DESIGN.md` (repo root) is the single source of truth for UI.** The user designed "SwapSpace — Web Prototype v2" (Landing, Home, Browse, Listing, Request, Exchanges, Exchange) and wrote DESIGN.md; Claude may improve it (log in its §11). It **replaces** `docs/design-system.md` (old indigo/gradient look, kept as history). Look: paper + forest green, flat, 1px borders, no gradients/glows/glass/illustrations/emoji/ratings. Fonts: **Fraunces** (headings) + **Atkinson Hyperlegible Next** (body/UI), rem-based fluid scale. **Real photos only** (campus photo on the landing, owners' item photos; neutral fallbacks, never illustrations/stock/AI). **Profile photos kept** (approved real face, else initials). **Own date/time picker**, never native inputs. **Landing in light and dark.** **No ratings in v1.** **Phone layouts deferred** (site must still work from 360px). Status `rejected` is labelled **Declined**; labels and limits come from the API. Screen list/IDs stay in `docs/prototype-spec.md` (DESIGN.md wins on look and wording). **Reskin done (2026-11-09, branch `feat/web-reskin`):**
   - New `tokens.css` (DESIGN.md §2, flat `--color-brand`, band tokens) and a rewritten `index.css`, all class names kept.
   - Fonts swapped: Fraunces + Atkinson Hyperlegible Next.
@@ -258,7 +263,7 @@ Worked example: Sara uploads photos of the CSC270 Fall 2024 final. The API combi
 
 Use UUID primary keys, timestamps, foreign keys, indexes. Migrations via Prisma.
 
-**First schema:** `profiles` ✅, `categories` ✅, `listings` ✅, `needs` ✅, `exchange_requests` ✅, `exchange_events` ✅, `campus_spots` ✅, `contact_shares` ✅, `campuses` ✅ (M5a), `match_dismissals` ✅ (M5b), `reports` ✅ (M6a), `moderation_actions` ✅ (audit log, M6c).
+**First schema:** `profiles` ✅, `categories` ✅, `listings` ✅, `needs` ✅, `exchange_requests` ✅, `exchange_events` ✅, `campus_spots` ✅, `contact_shares` ✅, `campuses` ✅ (M5a), `match_dismissals` ✅ (M5b), `reports` ✅ (M6a), `moderation_actions` ✅ (audit log, M6c), `programmes` ✅ + profile details, `profile_photos` ✅ (2026-11-13).
 **Add after the core flow works:** `saved_listings`, `notifications`, `listing_images` (real item photos, same pipeline as profile photos), profile photo + details (`docs/profile-photo.md`, right after M4).
 **Future version (v2):** `courses`, `past_papers` (files in a private Supabase Storage bucket, never in the DB). Keep `moderation_actions` generic (`target_type`) so v2 can reuse it.
 
@@ -313,6 +318,9 @@ Status codes: 200 read/update, 201 created, 204 no body, 400 malformed, 401 unau
 | `GET /api/v1/categories` | active categories | public/signed in |
 | `GET /api/v1/campuses` | active campuses (profile picker) | public |
 | `GET /api/v1/listing-options` | labels + rules for listing forms | public |
+| `GET /api/v1/profile-options` · `GET /api/v1/programmes` | profile detail values/labels, photo rules · admin-managed programmes | public |
+| `GET /api/v1/profiles/:id` | a student's profile, filtered by their visibility choices | signed in |
+| `POST/DELETE /api/v1/me/photo` | upload a photo (waits for approval) · remove it | signed in |
 | `GET/POST /api/v1/listings` | browse/search, create | signed in |
 | `GET/PATCH /api/v1/listings/:id` | details, edit | signed in / owner (moderators hide, never edit: M6c) |
 | `POST /api/v1/listings/:id/archive` | archive | owner (moderator hide/restore: `/admin`, audited) |

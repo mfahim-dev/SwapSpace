@@ -24,6 +24,7 @@ const ALI: PublicProfile = {
   headline: 'SQL help after class',
   bio: 'Third year, happy to explain joins.',
   campus: { id: 'c1', slug: 'dhamtour', name: 'Dhamtour', description: null },
+  photoUrl: null,
   details: {
     programme: { id: 'p1', code: 'BCS', name: 'BS Computer Science' },
     semester: null,

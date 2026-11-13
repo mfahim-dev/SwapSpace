@@ -21,6 +21,7 @@ The API starts without a database. `/health` then reports `"database": "not_conf
 4. Set `SUPABASE_URL` to `https://<project-ref>.supabase.co` (Project Settings -> API). It is public, not a secret. The API uses it to download Supabase's **public** signing keys and check login tokens.
 5. Run `npx prisma migrate dev` to create the tables.
 6. Restart `npm run dev`. `GET /health` should now show `"database": "connected"`.
+7. **Profile photos (optional):** set `SUPABASE_SECRET_KEY` to the project's **secret** key (Project Settings -> API Keys: `sb_secret_...`, or the legacy `service_role` key). It stays in `api/.env` only, never in the website. Then run `npm run storage:setup` once: it creates the **private** bucket `profile-photos`. Without the key, photo uploads answer `503 PHOTOS_NOT_CONFIGURED` and everything else works.
 
 ### Authentication
 
@@ -50,6 +51,7 @@ The API checks the token's signature (ES256, keys from `<SUPABASE_URL>/auth/v1/.
 | `npx prisma migrate dev --name <name>` | Create and apply a migration |
 | `npm run account:set -- --email <email> --role admin` | Change a user's role (`member`/`moderator`/`admin`) |
 | `npm run account:set -- --email <email> --status suspended` | Suspend (or `active` to reinstate) a user |
+| `npm run storage:setup` | Create the private Supabase Storage bucket for profile photos (once; safe to repeat) |
 | `npm run contacts:purge` | Delete shared contacts of cancelled/rejected exchanges and of ones completed over 7 days ago (run daily) |
 | `npm run spots -- list` | Campus meeting places (`add --name "..." [--description "..."] [--order n]`, `hide --name`, `show --name`). Real places only |
 
