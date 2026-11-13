@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { decidePhoto, listPhotos, type AdminPhoto, type PhotoDecision } from '../../api/photoReview'
-import { getProfileOptions, labelOf, type Option } from '../../api/profiles'
+import { getProfileOptions, labelOf, type Option, type ProfileOptions } from '../../api/profiles'
 import { ReasonNoteFields } from '../../components/admin/ReasonNoteFields'
 import { ModerationHeader } from '../../components/moderation/ModerationHeader'
 import { RequireStaff } from '../../components/moderation/RequireStaff'
@@ -34,7 +34,29 @@ type Outcome = { tone: 'success' | 'info'; text: string }
 
 export function PhotosPage() {
   useDocumentTitle('Photos · Moderation')
-  return <RequireStaff>{() => <PhotoQueue />}</RequireStaff>
+  return <RequireStaff>{() => <OptionsGate />}</RequireStaff>
+}
+
+// The rules, reasons and "do photos wait for review?" come from /profile-options first.
+function OptionsGate() {
+  const options = useLoader('profile-options', getProfileOptions)
+  if (options.state.status === 'error') {
+    return (
+      <div className="container page">
+        <ErrorState title="We couldn't load the photo rules" error={options.state.error} onRetry={options.reload} />
+      </div>
+    )
+  }
+  if (options.state.status !== 'ready') {
+    return (
+      <div className="container page">
+        <p className="loading-inline" role="status">
+          <Spinner /> Loading…
+        </p>
+      </div>
+    )
+  }
+  return <PhotoQueue options={options.state.data} />
 }
 
 function hrefFor(status: Status, page: number, user: string | null) {
@@ -48,18 +70,22 @@ function hrefFor(status: Status, page: number, user: string | null) {
 
 const nameOf = (photo: AdminPhoto) => photo.person.displayName ?? displayEmail(photo.person.email)
 
-function PhotoQueue() {
+function PhotoQueue({ options }: { options: ProfileOptions }) {
   const [params] = useSearchParams()
-  const status: Status = STATUSES.find((s) => s.value === params.get('status'))?.value ?? 'pending'
+  // Without review (the pilot), photos are live at once: there is no waiting list, only the
+  // photos students use, which staff can remove if one breaks the rules.
+  const reviewOn = options.photo?.reviewRequired ?? false
+  const status: Status = reviewOn
+    ? (STATUSES.find((s) => s.value === params.get('status'))?.value ?? 'pending')
+    : 'approved'
   const page = Math.max(1, Number.parseInt(params.get('page') ?? '1', 10) || 1)
   // ?user= comes from a person's report case: "their photo".
   const user = params.get('user')
   const { state, previousData, reload } = useLoader(`photos:${status}:${user ?? ''}:${page}`, () =>
     listPhotos({ status, page, userId: user ?? undefined }),
   )
-  const options = useLoader('profile-options', getProfileOptions)
-  const reasons = options.state.status === 'ready' ? (options.state.data.photo?.rejectReasons ?? []) : []
-  const visibilities = options.state.status === 'ready' ? options.state.data.photoVisibilities : []
+  const reasons = options.photo?.rejectReasons ?? []
+  const visibilities = options.photoVisibilities
   const data = state.status === 'ready' ? state.data : previousData
 
   const [deciding, setDeciding] = useState<{ photo: AdminPhoto; decision: 'reject' | 'remove' } | null>(null)
@@ -91,13 +117,25 @@ function PhotoQueue() {
 
   return (
     <div className="container page">
-      <ModerationHeader intro="New profile photos wait here until a staff member checks them against the photo rules. Every decision is recorded with your name." />
+      <ModerationHeader
+        intro={
+          reviewOn
+            ? 'New profile photos wait here until a staff member checks them against the photo rules. Every decision is recorded with your name.'
+            : 'Photos students use on their profiles, newest first. They go live at once; remove one that breaks the photo rules (usually after a report). Every removal is recorded with your name.'
+        }
+      />
 
       <div className="moderation-filters">
-        <Segmented
-          label="Photo status"
-          items={STATUSES.map((s) => ({ label: s.label, to: hrefFor(s.value, 1, user), current: s.value === status }))}
-        />
+        {reviewOn && (
+          <Segmented
+            label="Photo status"
+            items={STATUSES.map((s) => ({
+              label: s.label,
+              to: hrefFor(s.value, 1, user),
+              current: s.value === status,
+            }))}
+          />
+        )}
         {user && (
           <Link to={hrefFor(status, 1, null)} className="small">
             Show everyone’s photos
@@ -105,11 +143,11 @@ function PhotoQueue() {
         )}
       </div>
 
-      {options.state.status === 'ready' && options.state.data.photo && (
+      {options.photo && (
         <details className="photo-rules-box">
           <summary>The photo rules students agreed to</summary>
           <ul className="photo-rules">
-            {options.state.data.photo.rules.map((rule) => (
+            {options.photo.rules.map((rule) => (
               <li key={rule}>
                 <Icon name="check" size={16} /> {rule}
               </li>
@@ -152,7 +190,9 @@ function PhotoQueue() {
                   ? 'Nothing on this page'
                   : status === 'pending'
                     ? 'No photos waiting'
-                    : 'No approved photos'
+                    : reviewOn
+                      ? 'No approved photos'
+                      : 'No profile photos yet'
               }
             >
               {status === 'pending' && data.total === 0 ? 'When a student adds a photo, it appears here.' : undefined}

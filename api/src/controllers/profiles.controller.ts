@@ -16,6 +16,7 @@ import {
   PHOTO_REJECT_REASONS,
   PHOTO_RULES,
   PHOTO_STATUS_LABELS,
+  photoReviewRequired,
 } from "../services/photoRules.js";
 import { listActiveProgrammes } from "../services/programme.service.js";
 import { currentUser } from "../utils/currentUser.js";
@@ -44,6 +45,8 @@ export const getProfileOptions: RequestHandler = (_req, res) => {
       types: PHOTO_LIMITS.types,
       rejectReasons: asOptions(PHOTO_REJECT_REASONS),
       statusLabels: PHOTO_STATUS_LABELS,
+      // Whether a new photo waits for a moderator (the upload form and the staff page adapt).
+      reviewRequired: photoReviewRequired(),
     },
   });
 };

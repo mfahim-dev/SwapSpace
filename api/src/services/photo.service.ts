@@ -9,7 +9,7 @@ import type { AdminPhotosQuery, PhotoDecisionInput, UploadPhotoQuery } from "../
 import { AppError } from "../utils/AppError.js";
 import { partnerIdsAmong } from "./people.service.js";
 import { normalisePhoto } from "./photoImage.js";
-import { PHOTO_LIMITS, PHOTO_STATUS_LABELS, photoPath, photoReasonLabel } from "./photoRules.js";
+import { PHOTO_LIMITS, PHOTO_STATUS_LABELS, photoPath, photoReasonLabel, photoReviewRequired } from "./photoRules.js";
 import { requireDatabase } from "./profile.service.js";
 import { canSee, relationOf, type VisibilityCode } from "./profileRules.js";
 import { isRecordNotFound, isStaff } from "./serviceHelpers.js";
@@ -85,9 +85,13 @@ export async function getMyPhoto(userId: string, knownVisibility?: VisibilityCod
   };
 }
 
-// POST /me/photo: a new photo always waits for a moderator, even if the old one was approved
-// (the old one stays visible until then). A newer upload replaces a photo still waiting.
+// POST /me/photo. Two ways, chosen by the server (PHOTO_REVIEW, docs/profile-photo.md §5):
+// - review OFF (the pilot, user decision 2026-11-13): the photo is live at once and replaces
+//   the old one; moderators can still remove it later (e.g. after a report).
+// - review ON: it waits for a moderator; the old approved photo stays visible until then, and
+//   a newer upload replaces one still waiting.
 export async function uploadMyPhoto(auth: AuthUser, body: Buffer, query: UploadPhotoQuery): Promise<MyPhoto> {
+  const review = photoReviewRequired();
   const storage = requirePhotoStorage();
   const db = requireDatabase();
   const image = await normalisePhoto(body);
@@ -98,13 +102,22 @@ export async function uploadMyPhoto(auth: AuthUser, body: Buffer, query: UploadP
   let replaced: (string | null)[] = [];
   try {
     replaced = await db.$transaction(async (tx) => {
-      // The waiting photo it replaces, and old "no" notices (the audit log keeps the history).
+      // What it replaces: a photo still waiting, old "no" notices (the audit log keeps the
+      // history) and, when photos go live at once, the current live photo too.
       const old = await tx.profilePhoto.findMany({
-        where: { userId: auth.userId, status: { in: ["pending", "rejected", "removed"] } },
+        where: {
+          userId: auth.userId,
+          status: { in: review ? ["pending", "rejected", "removed"] : ["pending", "approved", "rejected", "removed"] },
+        },
         select: { id: true, storagePath: true },
       });
       if (old.length > 0) await tx.profilePhoto.deleteMany({ where: { id: { in: old.map((o) => o.id) } } });
-      await tx.profilePhoto.create({ data: { id, userId: auth.userId, storagePath: path } });
+      await tx.profilePhoto.create({
+        data: review
+          ? { id, userId: auth.userId, storagePath: path }
+          : // Live at once: "approved" with no staff decision behind it (decided_by stays null).
+            { id, userId: auth.userId, storagePath: path, status: "approved", decidedAt: new Date() },
+      });
       await tx.profile.update({ where: { id: auth.userId }, data: { photoVisibility: query.visibility } });
       return old.map((o) => o.storagePath);
     });

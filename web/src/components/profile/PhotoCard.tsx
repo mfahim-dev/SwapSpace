@@ -69,7 +69,7 @@ export function PhotoCard({ profile, photo, options, visibilities, onPhotoChange
             <p className="small muted">Photo uploads aren’t set up on this server yet.</p>
           ) : photo.url ? (
             <p className="small">
-              <span className="badge badge--success">Approved</span>{' '}
+              <span className="badge badge--success">{options?.reviewRequired ? 'Approved' : 'On your profile'}</span>{' '}
               <span className="muted">Seen by: {seenBy?.label ?? photo.visibility}</span>
             </p>
           ) : (
@@ -154,7 +154,12 @@ export function PhotoCard({ profile, photo, options, visibilities, onPhotoChange
           onUploaded={(next) => {
             setUploading(false)
             onPhotoChange(next)
-            setStatus({ tone: 'success', text: 'Sent for approval. A moderator will check it soon.' })
+            setStatus({
+              tone: 'success',
+              text: next.pending
+                ? 'Sent for approval. A moderator will check it soon.'
+                : 'Your new photo is on your profile now.',
+            })
           }}
         />
       )}

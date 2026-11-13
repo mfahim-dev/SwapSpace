@@ -1588,8 +1588,9 @@ paths:
       description: |
         The body is the image itself (Content-Type image/jpeg, image/png or image/webp, at most 5 MB). The API checks the real
         type from the bytes, needs at least 256 × 256 px, auto-rotates, crops to a 512 × 512 WebP and drops all metadata
-        (EXIF, GPS). The photo is `pending` (only you see it) until a moderator approves it; your previous approved photo stays
-        visible until then. A newer upload replaces one still waiting.
+        (EXIF, GPS). With `PHOTO_REVIEW=off` (pilot default) it is live at once and replaces your previous photo. With `on`
+        it is `pending` (only you see it) until a moderator approves it; your previous approved photo stays visible until
+        then, and a newer upload replaces one still waiting. `/profile-options` says which (`photo.reviewRequired`).
       security: [{ bearerAuth: [] }]
       parameters:
         - { name: visibility, in: query, required: true, schema: { type: string, enum: [everyone, partners] } }

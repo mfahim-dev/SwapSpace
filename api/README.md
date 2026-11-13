@@ -21,7 +21,7 @@ The API starts without a database. `/health` then reports `"database": "not_conf
 4. Set `SUPABASE_URL` to `https://<project-ref>.supabase.co` (Project Settings -> API). It is public, not a secret. The API uses it to download Supabase's **public** signing keys and check login tokens.
 5. Run `npx prisma migrate dev` to create the tables.
 6. Restart `npm run dev`. `GET /health` should now show `"database": "connected"`.
-7. **Profile photos (optional):** set `SUPABASE_SECRET_KEY` to the project's **secret** key (Project Settings -> API Keys: `sb_secret_...`, or the legacy `service_role` key). It stays in `api/.env` only, never in the website. Then run `npm run storage:setup` once: it creates the **private** bucket `profile-photos`. Without the key, photo uploads answer `503 PHOTOS_NOT_CONFIGURED` and everything else works.
+7. **Profile photos (optional):** set `SUPABASE_SECRET_KEY` to the project's **secret** key (Project Settings -> API Keys: `sb_secret_...`, or the legacy `service_role` key). It stays in `api/.env` only, never in the website. Then run `npm run storage:setup` once: it creates the **private** bucket `profile-photos`. Without the key, photo uploads answer `503 PHOTOS_NOT_CONFIGURED` and everything else works. `PHOTO_REVIEW=on` makes new photos wait for a moderator; the default `off` (pilot) puts them on the profile at once, and moderators can remove them.
 
 ### Authentication
 

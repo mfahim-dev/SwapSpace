@@ -35,6 +35,7 @@ const OPTIONS: PhotoOptions = {
   types: ['image/jpeg', 'image/png', 'image/webp'],
   rejectReasons: [],
   statusLabels: {},
+  reviewRequired: false, // the pilot: photos go live at once
 }
 const VISIBILITIES = [
   { value: 'everyone', label: 'Everyone on campus', description: 'Any signed-in student' },
@@ -110,6 +111,23 @@ describe('PhotoCard', () => {
 })
 
 describe('Upload dialog', () => {
+  it('says a moderator checks it first when the server requires review', async () => {
+    renderWithAuth(
+      <PhotoCard
+        profile={{ ...SARA, displayName: 'Sara K.' }}
+        photo={EMPTY}
+        options={{ ...OPTIONS, reviewRequired: true }}
+        visibilities={VISIBILITIES}
+        onPhotoChange={vi.fn()}
+        onProfileChange={vi.fn()}
+      />,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Add photo' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add a profile photo', hidden: true })
+    expect(within(dialog).getByText(/A moderator checks it first/)).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Send for approval', hidden: true })).toBeInTheDocument()
+  })
+
   async function openDialog() {
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Add photo' }))
@@ -121,7 +139,7 @@ describe('Upload dialog', () => {
     const { user, dialog } = await openDialog()
 
     expect(within(dialog).getByText('A recent photo of you, on your own')).toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: 'Send for approval', hidden: true }))
+    await user.click(within(dialog).getByRole('button', { name: 'Use this photo', hidden: true }))
 
     expect(within(dialog).getByText('Choose a photo first.')).toBeInTheDocument()
     expect(within(dialog).getByText(/Tick the box to confirm/)).toBeInTheDocument()
@@ -145,15 +163,15 @@ describe('Upload dialog', () => {
     void user
   })
 
-  it('crops, sends the crop with the chosen visibility, and reports it as waiting', async () => {
+  it('crops, sends the crop with the chosen visibility, and it is on the profile at once', async () => {
     const img = Object.assign(document.createElement('img'), { src: 'blob:photo' })
     Object.defineProperty(img, 'naturalWidth', { value: 1200 })
     Object.defineProperty(img, 'naturalHeight', { value: 800 })
     vi.mocked(loadImageFile).mockResolvedValue(img)
     const blob = new Blob(['jpeg'], { type: 'image/jpeg' })
     vi.mocked(cropToBlob).mockResolvedValue(blob)
-    const waiting = { ...EMPTY, pending: { url: null, submittedAt: '2026-11-13T10:00:00.000Z' } }
-    vi.mocked(uploadPhoto).mockResolvedValue(waiting)
+    const live = { ...EMPTY, url: 'https://signed/new.webp', visibility: 'everyone' as const }
+    vi.mocked(uploadPhoto).mockResolvedValue(live)
     const onPhotoChange = renderCard(EMPTY)
     const { user, dialog } = await openDialog()
 
@@ -164,11 +182,11 @@ describe('Upload dialog', () => {
     expect(await within(dialog).findByRole('group', { name: 'Photo position', hidden: true })).toBeInTheDocument()
     await user.click(within(dialog).getByRole('radio', { name: 'Everyone on campus', hidden: true }))
     await user.click(within(dialog).getByRole('checkbox', { hidden: true }))
-    await user.click(within(dialog).getByRole('button', { name: 'Send for approval', hidden: true }))
+    await user.click(within(dialog).getByRole('button', { name: 'Use this photo', hidden: true }))
 
     expect(cropToBlob).toHaveBeenCalledWith(img, expect.objectContaining({ zoom: 1 }), 256, 512)
     expect(uploadPhoto).toHaveBeenCalledWith(blob, 'everyone')
-    expect(onPhotoChange).toHaveBeenCalledWith(waiting)
-    expect(await screen.findByText(/Sent for approval/)).toBeInTheDocument()
+    expect(onPhotoChange).toHaveBeenCalledWith(live)
+    expect(await screen.findByText('Your new photo is on your profile now.')).toBeInTheDocument()
   })
 })

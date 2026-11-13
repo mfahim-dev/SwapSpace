@@ -50,6 +50,7 @@ beforeEach(() => {
       photo: {
         rules: ['A recent photo of you, on your own'],
         rejectReasons: [{ value: 'face_not_visible', label: "Your face isn't clearly visible" }],
+        reviewRequired: true, // most tests: the review queue (PHOTO_REVIEW=on)
       },
     } as never)
 })
@@ -134,6 +135,22 @@ describe('PhotosPage (MOD-04)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Approve' }))
 
     expect(await screen.findByText('This photo was already handled (or replaced).')).toBeInTheDocument()
+  })
+
+  it('without review (pilot default): only live photos, no Waiting tab, Remove only', async () => {
+    vi.mocked(getProfileOptions).mockResolvedValue({
+      photoVisibilities: [],
+      photo: { rules: [], rejectReasons: [], reviewRequired: false },
+    } as never)
+    listMock.mockResolvedValue(
+      page([photo({ status: 'approved', viewerCan: { approve: false, reject: false, remove: true } })]),
+    )
+    renderPhotos(MODERATOR, '/moderation/photos?status=pending')
+
+    expect(await screen.findByRole('button', { name: 'Remove photo' })).toBeInTheDocument()
+    expect(listMock).toHaveBeenCalledWith({ status: 'approved', page: 1, userId: undefined })
+    expect(screen.queryByRole('link', { name: 'Waiting' })).not.toBeInTheDocument()
+    expect(screen.getByText(/They go live at once/)).toBeInTheDocument()
   })
 
   it('opens one student’s approved photo from a report case (?user=)', async () => {

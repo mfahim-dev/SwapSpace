@@ -1606,7 +1606,7 @@ The whole exchange flow in the browser: send a request, follow it, plan a meetin
 
 **The upload pipeline, step by step.** `express.raw` reads the body only for image content types, up to 5 MB (413 otherwise). `sharp` reads the real format from the file's first bytes (the "magic number"), so `virus.exe` renamed to `me.jpg` is refused (415). Then it rotates the photo using the EXIF orientation, crops it to 512 × 512 and writes a **new** WebP file. EXIF data (camera, date, **GPS location**) is not copied over. A student could otherwise leak where they live just by uploading a phone photo.
 
-**Approval before anyone sees it.** A new photo is `pending`. Moderators approve or reject it in Moderation → Photos (audited, like every staff action). The previous approved photo stays until the new one is approved, so a student never loses their photo by trying a new one.
+**Approval: built, but off for the pilot.** With `PHOTO_REVIEW=on`, a new photo is `pending` until a moderator approves it, and the previous photo stays until then. The user turned this off (2026-11-13): nobody can check every student in person yet, so photos go live at once and moderators remove ones that break the rules (after-the-fact moderation, like posts). Keeping it as a switch means no code has to be written again if the university later wants pre-approval.
 
 **Order of writes.** Database first, files second. The file is uploaded, then one transaction records it. If the transaction fails, the new file is deleted again. Old files are deleted only **after** the transaction commits. That way no database row ever points at a missing file.
 

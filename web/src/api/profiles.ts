@@ -44,6 +44,7 @@ export interface PhotoOptions {
   types: string[]
   rejectReasons: Option[]
   statusLabels: Record<string, string>
+  reviewRequired?: boolean // true = a new photo waits for a moderator before others see it
 }
 
 // GET /me's photo part (docs/openapi.yaml MyPhoto).

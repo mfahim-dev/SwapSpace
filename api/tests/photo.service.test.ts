@@ -25,6 +25,12 @@ vi.mock("../src/lib/storage.js", () => ({
   photoStorage: () => storage,
   requirePhotoStorage: () => storage,
 }));
+// Review on or off is a server setting; each test picks one.
+const { review } = vi.hoisted(() => ({ review: { on: false } }))
+vi.mock("../src/services/photoRules.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/services/photoRules.js")>()),
+  photoReviewRequired: () => review.on,
+}));
 // The image step is tested on its own (photoImage.test.ts).
 vi.mock("../src/services/photoImage.js", () => ({ normalisePhoto: vi.fn(async () => Buffer.from("webp")) }));
 
@@ -47,7 +53,32 @@ beforeEach(() => {
   storage.signedUrls.mockImplementation(async (paths: string[]) => new Map(paths.map((p) => [p, `https://signed/${p}`])));
 });
 
-describe("uploadMyPhoto", () => {
+describe("uploadMyPhoto: live at once (PHOTO_REVIEW off, the pilot default)", () => {
+  beforeEach(() => {
+    review.on = false;
+  });
+
+  it("stores the re-saved file as the LIVE photo and replaces the old one (file deleted after commit)", async () => {
+    db.profilePhoto.findMany.mockResolvedValueOnce([{ id: "old", storagePath: `${SARA}/old.webp` }]);
+
+    await uploadMyPhoto(sara, Buffer.from("jpeg"), { visibility: "everyone", confirmed: "true" });
+
+    expect(db.profilePhoto.findMany.mock.calls[0]![0].where.status).toEqual({
+      in: ["pending", "approved", "rejected", "removed"],
+    });
+    expect(db.profilePhoto.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ userId: SARA, status: "approved", decidedAt: expect.any(Date) }),
+    });
+    expect(db.profilePhoto.create.mock.calls[0]![0].data).not.toHaveProperty("decidedByActionId"); // nobody decided
+    expect(storage.remove).toHaveBeenCalledWith([`${SARA}/old.webp`]);
+  });
+});
+
+describe("uploadMyPhoto: with review (PHOTO_REVIEW=on)", () => {
+  beforeEach(() => {
+    review.on = true;
+  });
+
   it("stores the re-saved file, records it as WAITING and saves who may see it", async () => {
     db.profilePhoto.findMany.mockResolvedValueOnce([]); // nothing to replace
 

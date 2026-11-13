@@ -108,7 +108,12 @@ export function PhotoUploadDialog({
       title="Add a profile photo"
       description={
         <>
-          <p>So people you exchange with can recognise you at the handover. A moderator checks it first.</p>
+          <p>
+            So people you exchange with can recognise you at the handover.
+            {options.reviewRequired
+              ? ' A moderator checks it first.'
+              : ' It shows right away; moderators remove photos that break these rules.'}
+          </p>
           <ul className="photo-rules">
             {options.rules.map((rule) => (
               <li key={rule}>
@@ -118,7 +123,7 @@ export function PhotoUploadDialog({
           </ul>
         </>
       }
-      submitLabel="Send for approval"
+      submitLabel={options.reviewRequired ? 'Send for approval' : 'Use this photo'}
       busyLabel="Uploading…"
       busy={busy}
       error={error}

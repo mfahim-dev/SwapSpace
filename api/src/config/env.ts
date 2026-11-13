@@ -26,6 +26,9 @@ const envSchema = z.object({
     .optional(),
   // The PRIVATE bucket for profile photos (created by `npm run storage:setup`).
   PHOTO_BUCKET: z.string().trim().min(3).default("profile-photos"),
+  // "on" = new profile photos wait for a moderator's approval; "off" (default) = live at once,
+  // moderators can still remove them. docs/profile-photo.md §5.
+  PHOTO_REVIEW: z.enum(["on", "off"]).default("off"),
   // Where a suspended student can write to ask for a review (docs/moderation.md §4a). The app
   // sends no emails; the admin answers by hand. Unset = the suspended message has no address.
   SUPPORT_EMAIL: z

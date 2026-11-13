@@ -1,3 +1,5 @@
+import { env } from "../config/env.js";
+
 // Profile photo rules in ONE place (spec: docs/profile-photo.md §1). Used by the upload
 // pipeline, the moderation routes and GET /profile-options (so the website shows the same
 // rules and limits it is held to). The migration's CHECKs mirror the statuses.
@@ -9,6 +11,13 @@ export const PHOTO_LIMITS = {
   types: ["image/jpeg", "image/png", "image/webp"],
   signedUrlSeconds: 60 * 60, // a page's photo links work for an hour
 } as const;
+
+// Do new photos wait for a moderator before anyone sees them? OFF for the pilot (user
+// decision 2026-11-13: nobody can verify every student in person yet). Turn it on with
+// PHOTO_REVIEW=on in api/.env; the queue, the rules and the audit are already built.
+export function photoReviewRequired(): boolean {
+  return env.PHOTO_REVIEW === "on";
+}
 
 // What makes a photo acceptable, shown before upload and to moderators.
 export const PHOTO_RULES = [

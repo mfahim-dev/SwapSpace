@@ -36,6 +36,7 @@ describe("GET /api/v1/profile-options", () => {
     // The photo rules the upload form shows, and the limits it is held to.
     expect(res.body.photo).toMatchObject({ maxBytes: 5 * 1024 * 1024, minSide: 256, types: ["image/jpeg", "image/png", "image/webp"] });
     expect(res.body.photo.confirmation).toMatch(/real, recent photo of me/);
+    expect(res.body.photo.reviewRequired).toBe(false); // pilot default: photos go live at once
     expect(res.body.photo.rejectReasons).toContainEqual({ value: "face_not_visible", label: "Your face isn't clearly visible" });
   });
 });
