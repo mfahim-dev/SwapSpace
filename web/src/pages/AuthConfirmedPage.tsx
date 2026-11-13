@@ -17,7 +17,8 @@ function readLinkError(): string | null {
   return hash.get('error_description') ?? query.get('error_description') ?? 'This confirmation link didn’t work.'
 }
 
-// Where the email-confirmation link lands. Supabase signs the user in from the link
+// Where an OLD email-confirmation link lands (sign-up now uses a 6-digit code, see
+// VerifyEmailPage; links sent before the switch can still arrive). Supabase signs the user in from the link
 // automatically (if it was opened in the same browser).
 export function AuthConfirmedPage() {
   useDocumentTitle('Email confirmed')
@@ -35,7 +36,8 @@ export function AuthConfirmedPage() {
           <p>{linkError}</p>
         </div>
         <p className="muted">
-          If you already confirmed your email, just log in. Otherwise, log in and we'll offer to send a new link.
+          If you already confirmed your email, just log in. Otherwise, log in and we'll help you confirm it with a code
+          instead.
         </p>
         <Link to="/login" className="button button--lg button--block">
           Go to log in

@@ -4,7 +4,6 @@ import { AuthProvider } from './auth/AuthProvider'
 import { SetupNotice } from './components/SetupNotice'
 import { AppLayout } from './layout/AppLayout'
 import { AuthConfirmedPage } from './pages/AuthConfirmedPage'
-import { CheckEmailPage } from './pages/CheckEmailPage'
 import { ExchangePage } from './pages/exchanges/ExchangePage'
 import { ExchangesPage } from './pages/exchanges/ExchangesPage'
 import { RequestExchangePage } from './pages/exchanges/RequestExchangePage'
@@ -34,6 +33,7 @@ import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { SignUpPage } from './pages/SignUpPage'
+import { VerifyEmailPage } from './pages/VerifyEmailPage'
 import { StatusPage } from './pages/StatusPage'
 import { SuggestionsPage } from './pages/SuggestionsPage'
 
@@ -48,7 +48,9 @@ export function AppRoutes() {
           <Route index element={<HomePage />} />
           <Route path="login" element={<LoginPage />} />
           <Route path="signup" element={<SignUpPage />} />
-          <Route path="signup/check-email" element={<CheckEmailPage />} />
+          <Route path="signup/verify" element={<VerifyEmailPage />} />
+          {/* Old name of the page (before codes replaced links). */}
+          <Route path="signup/check-email" element={<Navigate to="/signup/verify" replace />} />
           <Route path="auth/confirmed" element={<AuthConfirmedPage />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="people/:id" element={<PersonPage />} />

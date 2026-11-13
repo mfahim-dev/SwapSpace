@@ -1615,3 +1615,22 @@ The whole exchange flow in the browser: send a request, follow it, plan a meetin
 2. **Why re-encode instead of just storing the upload?** To strip metadata (GPS), make every file the same size and format, and refuse files that only pretend to be images.
 3. **Why can't a moderator approve their own photo?** The same fairness rule as reports and appeals: nobody judges their own case.
 4. **What if storage is down?** Pages still load; avatars fall back to initials. Photos are decoration, never a reason for an error page.
+
+### Sign-up with a 6-digit code instead of a link (2026-11-13)
+
+**What changed.** The sign-up email used to contain a link. It now contains a 6-digit code, and the new page `/signup/verify` ("Enter your code") checks it with `supabase.auth.verifyOtp({ email, token, type: 'signup' })`. A correct code signs the student in, and the page sends them to `/profile` to finish their profile. Log-in with an unconfirmed account now shows **Enter your code** instead of "send the link again".
+
+**Why.** University mailboxes (Microsoft 365) often have a link scanner that opens every link in an email to check it for phishing. A one-time link that the scanner opens first is used up, so the student sees "link expired". A code can't be "clicked". It also works when the email is read on a phone and the sign-up page is open on a laptop.
+
+**What lives where.** Supabase creates the code and checks it (it is the "OTP", one-time password). The email template decides whether the email shows a link (`{{ .ConfirmationURL }}`) or the code (`{{ .Token }}`). Our website only shows the form. The steps for the dashboard are in `web/README.md`.
+
+**Accessibility details in the field.**
+- `autocomplete="one-time-code"`: phones offer the code above the keyboard.
+- `inputmode="numeric"`: a number keyboard on phones, but it's still a text field, so a leading `0` isn't lost.
+- Pasting `123 456` or `123-456` keeps just the digits (`digitsOnly` in `lib/signupCode.ts`).
+- No auto-submit when the 6th digit is typed: changing page without the user pressing a button can disorient screen-reader users (WCAG 3.2.2).
+
+#### Questions I should be able to answer
+1. **Why not a link?** Link scanners use up one-time links, and links don't work across devices. Codes fix both.
+2. **Can someone guess a 6-digit code?** There are a million possibilities, the code expires after an hour, a new code replaces the old one, and Supabase rate-limits attempts.
+3. **Why does the page ask for the email again after a reload?** The email was passed in the page's history state, which a reload or a new tab doesn't have. `verifyOtp` needs both the email and the code.

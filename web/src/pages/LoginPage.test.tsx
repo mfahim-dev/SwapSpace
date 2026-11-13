@@ -1,17 +1,15 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { logIn, resendConfirmation } from '../auth/authActions'
+import { logIn } from '../auth/authActions'
 import { renderWithAuth, SIGNED_IN } from '../test/renderWithAuth'
 import { LoginPage } from './LoginPage'
 
-vi.mock('../auth/authActions', () => ({ logIn: vi.fn(), resendConfirmation: vi.fn() }))
+vi.mock('../auth/authActions', () => ({ logIn: vi.fn() }))
 const logInMock = vi.mocked(logIn)
-const resendMock = vi.mocked(resendConfirmation)
 
 beforeEach(() => {
   logInMock.mockReset()
-  resendMock.mockReset()
 })
 
 function renderLogin(route = '/login') {
@@ -54,23 +52,25 @@ describe('LoginPage', () => {
   })
 
   it('shows a clear message for a wrong password', async () => {
-    logInMock.mockResolvedValue({ ok: false, code: 'invalid_credentials', message: 'That email and password don’t match.' })
+    logInMock.mockResolvedValue({
+      ok: false,
+      code: 'invalid_credentials',
+      message: 'That email and password don’t match.',
+    })
     renderLogin()
     await fillAndSubmit('sara.test@cuiatd.edu.pk', 'wrong')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('That email and password don’t match.')
   })
 
-  it('offers to resend the link when the email is not confirmed yet', async () => {
+  it('sends an unconfirmed account to the code page, keeping the email', async () => {
     logInMock.mockResolvedValue({ ok: false, code: 'email_not_confirmed', message: 'Please confirm your email first.' })
-    resendMock.mockResolvedValue({ ok: true })
     renderLogin()
     const user = await fillAndSubmit('sara.test@cuiatd.edu.pk', 'secret-pass')
 
-    await user.click(await screen.findByRole('button', { name: 'Send the confirmation link again' }))
+    await user.click(await screen.findByRole('link', { name: 'Enter your code' }))
 
-    expect(resendMock).toHaveBeenCalledWith('sara.test@cuiatd.edu.pk')
-    expect(await screen.findByText(/A new confirmation link is on its way/)).toBeInTheDocument()
+    expect(screen.getByTestId('location')).toHaveTextContent('/signup/verify')
   })
 
   it('can show and hide the password', async () => {

@@ -15,7 +15,9 @@ const NOT_CONFIGURED: AuthResult = {
 // Friendly wording for the Supabase error codes students are likely to hit.
 const MESSAGES: Record<string, string> = {
   invalid_credentials: 'That email and password don’t match. Check them and try again.',
-  email_not_confirmed: 'Please confirm your email first. We sent you a link when you signed up.',
+  email_not_confirmed: 'Please confirm your email first. Enter the 6-digit code we emailed you when you signed up.',
+  // Supabase uses this one code for a wrong code AND an expired one.
+  otp_expired: 'That code is wrong or has expired. Check the digits, or send a new code.',
   weak_password: 'That password is too weak. Use at least 8 characters with a mix of letters and numbers.',
   over_email_send_rate_limit: 'Too many emails were sent just now. Please wait a few minutes and try again.',
   over_request_rate_limit: 'Too many attempts. Please wait a minute and try again.',
@@ -27,12 +29,16 @@ const MESSAGES: Record<string, string> = {
 function toResult(error: AuthError): AuthResult {
   const code = error.code ?? (error.status === 0 ? 'network' : 'unknown')
   if (code === 'network' || error.name === 'AuthRetryableFetchError') {
-    return { ok: false, code: 'network', message: 'Can’t reach the sign-in service. Check your connection and try again.' }
+    return {
+      ok: false,
+      code: 'network',
+      message: 'Can’t reach the sign-in service. Check your connection and try again.',
+    }
   }
   return { ok: false, code, message: MESSAGES[code] ?? error.message ?? 'Something went wrong. Please try again.' }
 }
 
-// Where the email-confirmation link sends people back to.
+// Only kept so an old confirmation link (sent before the switch) still lands somewhere.
 export function confirmationRedirectUrl(): string {
   return `${window.location.origin}/auth/confirmed`
 }
@@ -55,6 +61,15 @@ export async function logIn(email: string, password: string): Promise<AuthResult
   return error ? toResult(error) : { ok: true }
 }
 
+// Checks the code from the email. On success Supabase signs the student in, and the
+// session listener in AuthProvider picks that up.
+export async function verifySignupCode(email: string, code: string): Promise<AuthResult> {
+  if (!supabase) return NOT_CONFIGURED
+  const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'signup' })
+  return error ? toResult(error) : { ok: true }
+}
+
+// Sends the sign-up email again (with a new code).
 export async function resendConfirmation(email: string): Promise<AuthResult> {
   if (!supabase) return NOT_CONFIGURED
   const { error } = await supabase.auth.resend({

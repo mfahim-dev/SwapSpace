@@ -63,7 +63,7 @@ describe('SignUpPage', () => {
     expect(signUpMock).not.toHaveBeenCalled()
   })
 
-  it('signs up and goes to "check your email"', async () => {
+  it('signs up and goes to "enter your code"', async () => {
     signUpMock.mockResolvedValue({ ok: true })
     renderSignUp()
     await screen.findByText(/ending in @cuiatd.edu.pk/)
@@ -72,7 +72,7 @@ describe('SignUpPage', () => {
     expect(signUpMock).toHaveBeenCalledWith('Sara.Test@cuiatd.edu.pk', 'long-enough-1')
     // Navigation happens after the (mocked) sign-up resolves, so wait for it instead of
     // checking straight away (that race made this test fail now and then on a busy machine).
-    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/signup/check-email'))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/signup/verify'))
   })
 
   it('shows Supabase errors in an alert', async () => {

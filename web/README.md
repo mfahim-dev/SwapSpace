@@ -17,9 +17,20 @@ The API must be running too (`cd api && npm run dev`). The website calls `http:/
 1. `cp .env.example .env.local` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (Supabase → Project Settings → API Keys). Both are public by design.
 2. Supabase → Authentication → **URL Configuration**:
    - **Site URL:** `http://localhost:5173`
-   - **Redirect URLs:** add `http://localhost:5173/**` (the confirmation email links back to `/auth/confirmed`)
-3. Supabase → Authentication → Sign In / Providers: keep **Confirm email** on.
-4. **Emails to students:** Supabase's built-in email sender is only for testing (it is heavily rate-limited and may only deliver to your own project team's addresses). For real users, set up custom SMTP under Authentication → Emails → SMTP settings. For development you can add users under Authentication → Users → Add user (tick auto-confirm).
+   - **Redirect URLs:** add `http://localhost:5173/**`
+3. Supabase → Authentication → Sign In / Providers → **Email**: keep **Confirm email** on, set **Email OTP Length** to **6** (must match `SIGNUP_CODE_LENGTH` in `src/lib/signupCode.ts`) and **Email OTP Expiration** to `3600` seconds (the page says the code works for an hour).
+4. Supabase → Authentication → **Emails** → Templates → **Confirm signup**: sign-up uses a **6-digit code, not a link** (university mail scanners can open one-time links before the student, and a code works when the email is read on a phone). Replace the template with:
+   - Subject: `Your SwapSpace code: {{ .Token }}`
+   - Body:
+     ```html
+     <h2>Confirm your SwapSpace account</h2>
+     <p>Your code is:</p>
+     <p style="font-size:28px;font-weight:700;letter-spacing:6px">{{ .Token }}</p>
+     <p>Enter it on the SwapSpace page that asked for it. It works for one hour.</p>
+     <p>If you didn't sign up for SwapSpace, you can ignore this email.</p>
+     ```
+   The template must not contain `{{ .ConfirmationURL }}` any more.
+5. **Emails to students:** Supabase's built-in email sender is only for testing (it is heavily rate-limited and may only deliver to your own project team's addresses). For real users, set up custom SMTP under Authentication → Emails → SMTP settings. For development you can add users under Authentication → Users → Add user (tick auto-confirm).
 
 Until step 1 is done, every page shows a "Sign-in isn't configured yet" notice.
 
@@ -41,9 +52,9 @@ Until step 1 is done, every page shows a "Sign-in isn't configured yet" notice.
 |---|---|---|
 | `/` | Landing (signed out) or your dashboard (signed in) | everyone |
 | `/signup` | Create an account (campus email check, password confirm) | signed out |
-| `/signup/check-email` | "Check your email", resend with cooldown | signed out |
-| `/login` | Log in, resend confirmation, `?next=` return path | signed out |
-| `/auth/confirmed` | Where the confirmation email link lands | everyone |
+| `/signup/verify` | Enter the 6-digit code from the sign-up email (paste-friendly, `one-time-code`), send a new code with a cooldown, asks for the email again after a reload; signs you in and goes to `/profile` (`/signup/check-email` redirects here) | signed out |
+| `/login` | Log in, `?next=` return path; an unconfirmed account gets "Enter your code" | signed out |
+| `/auth/confirmed` | Where an old confirmation link (from before the code switch) lands | everyone |
 | `/profile` | Profile photo card (add / replace with crop + face guide, rules, confirmation, who sees it, waiting / approved / not approved, remove); edit name, headline, bio, campus, and study details (programme, semester, languages, gender) each with "who can see it"; registration-number suggestions; live preview of what everyone sees | signed in |
 | `/people/:id` | A student's public profile, filtered by their choices (own page shows who sees each detail) | signed in |
 | `/moderation/photos` | MOD-04 Photo review: Waiting / Approved, Approve in one click, Don't approve / Remove with a reason (from `/profile-options`); `?user=` from a person's report case; nobody decides about their own photo | moderator/admin |

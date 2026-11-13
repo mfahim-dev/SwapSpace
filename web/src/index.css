@@ -602,6 +602,15 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .input[aria-invalid='true'],
 .textarea[aria-invalid='true'] { border: 2px solid var(--color-danger); }
 .input:read-only { background: var(--color-surface-muted); color: var(--color-text-muted); }
+/* Sign-up code (AUTH-02): big, evenly spaced digits that are easy to check against the email. */
+.input--code {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0.35em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  padding-inline: var(--space-4) calc(var(--space-4) - 0.35em);
+}
 .textarea { min-height: 8rem; resize: vertical; line-height: 1.6; font-size: var(--text-read); }
 
 .password-field { position: relative; }
@@ -684,6 +693,7 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
   }
 }
 .auth-card__header { margin-bottom: var(--space-6); }
+.auth-card__extra { display: grid; gap: var(--space-4); margin-top: var(--space-6); }
 .auth-card__header h1 { font-size: clamp(2rem, 1.6rem + 1vw, 2.5rem); }
 .auth-card__header p { color: var(--color-text-muted); margin: 0; }
 .auth-card__footer {
