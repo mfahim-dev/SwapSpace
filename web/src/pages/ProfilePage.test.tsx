@@ -1,9 +1,10 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import { getCampuses } from '../api/campuses'
 import { updateMe, type MyProfile } from '../api/me'
+import { getProfileOptions, getProgrammes, type ProfileOptions } from '../api/profiles'
 import { renderWithAuth, SARA, SIGNED_IN } from '../test/renderWithAuth'
 import { ProfilePage } from './ProfilePage'
 
@@ -14,6 +15,38 @@ vi.mock('../api/me', async (importOriginal) => ({
 }))
 const updateMeMock = vi.mocked(updateMe)
 vi.mock('../api/campuses', () => ({ getCampuses: vi.fn() }))
+vi.mock('../api/profiles', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/profiles')>()),
+  getProfileOptions: vi.fn(),
+  getProgrammes: vi.fn(),
+}))
+// Same shape as GET /profile-options (fictional subset of the lists).
+const OPTIONS: ProfileOptions = {
+  semesters: [
+    { value: '5', label: 'Semester 5' },
+    { value: '6', label: 'Semester 6' },
+    { value: 'graduated', label: 'Graduated' },
+  ],
+  languages: [
+    { value: 'english', label: 'English' },
+    { value: 'urdu', label: 'Urdu' },
+    { value: 'hindko', label: 'Hindko' },
+  ],
+  genders: [
+    { value: 'female', label: 'Female' },
+    { value: 'male', label: 'Male' },
+  ],
+  visibilities: [
+    { value: 'everyone', label: 'Everyone on campus', description: 'Any signed-in student' },
+    { value: 'partners', label: 'Exchange partners', description: 'Students you have an accepted exchange with' },
+    { value: 'only_me', label: 'Only me', description: 'Nobody else sees it' },
+  ],
+  detailFields: ['programme', 'semester', 'languages', 'gender'],
+  defaultVisibility: { programme: 'everyone', semester: 'everyone', languages: 'everyone', gender: 'only_me' },
+  photoVisibilities: [],
+  limits: { headlineMax: 80, bioMax: 300, languagesMax: 6 },
+}
+const BCS = { id: '5a1f6a2b-7c4d-4e8f-9a0b-1c2d3e4f5a6b', code: 'BCS', name: 'BS Computer Science' }
 const DHAMTOUR = { id: '3e1f6a2b-7c4d-4e8f-9a0b-1c2d3e4f5a6b', slug: 'dhamtour', name: 'Dhamtour', description: null }
 const MAIN = { id: '3e1f6a2b-7c4d-4e8f-9a0b-1c2d3e4f5a6c', slug: 'main', name: 'Main campus', description: null }
 
@@ -25,6 +58,10 @@ beforeEach(() => {
   vi.mocked(getCampuses)
     .mockReset()
     .mockResolvedValue({ items: [DHAMTOUR, MAIN] })
+  vi.mocked(getProfileOptions).mockReset().mockResolvedValue(OPTIONS)
+  vi.mocked(getProgrammes)
+    .mockReset()
+    .mockResolvedValue({ items: [BCS] })
 })
 
 function renderProfile(profile: MyProfile = SARA) {
@@ -178,5 +215,90 @@ describe('ProfilePage: campus', () => {
     expect(await screen.findByText(/couldn't load the campus list/)).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Campus' })).not.toBeInTheDocument()
     expect(nameInput()).toBeEnabled()
+  })
+})
+
+describe('ProfilePage: study details', () => {
+  const visibilityGroup = (noun: string) => screen.getByRole('group', { name: `Who can see your ${noun}` })
+
+  it('offers what the registration number suggests, and saves it only after "Use it"', async () => {
+    const user = userEvent.setup()
+    updateMeMock.mockResolvedValue({ ...SARA, programme: BCS, semester: '6' })
+    renderProfile({ ...SARA, displayName: 'Sara K.', suggested: { programme: BCS, semester: '6' } })
+
+    expect(await screen.findByText('BS Computer Science', { selector: 'strong' })).toBeInTheDocument()
+    expect(saveButton()).toBeDisabled() // a suggestion is never saved by itself
+
+    const uses = screen.getAllByRole('button', { name: 'Use it' })
+    await user.click(uses[0]!)
+    await user.click(screen.getByRole('button', { name: 'Use it' }))
+    await user.click(saveButton())
+
+    expect(updateMeMock).toHaveBeenCalledWith({ programmeId: BCS.id, semester: '6' })
+  })
+
+  it('saves languages and a changed visibility, nothing else', async () => {
+    const user = userEvent.setup()
+    updateMeMock.mockResolvedValue(SARA)
+    renderProfile({ ...SARA, displayName: 'Sara K.' })
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Urdu' }))
+    await user.click(screen.getByRole('checkbox', { name: 'English' }))
+    await user.click(within(visibilityGroup('gender')).getByRole('radio', { name: 'Exchange partners' }))
+    await user.click(saveButton())
+
+    // In the list's order, not the order of clicks.
+    expect(updateMeMock).toHaveBeenCalledWith({ languages: ['english', 'urdu'], visibility: { gender: 'partners' } })
+  })
+
+  it('starts each "who can see" from the saved choice and explains it', async () => {
+    renderProfile({
+      ...SARA,
+      displayName: 'Sara K.',
+      visibility: { programme: 'everyone', semester: 'partners', languages: 'everyone', gender: 'only_me' },
+    })
+
+    await screen.findByRole('checkbox', { name: 'Urdu' })
+    expect(within(visibilityGroup('semester')).getByRole('radio', { name: 'Exchange partners' })).toBeChecked()
+    expect(visibilityGroup('gender')).toHaveAccessibleDescription('Nobody else sees it')
+  })
+
+  it('clears a detail with "Prefer not to say" (sent as null)', async () => {
+    const user = userEvent.setup()
+    updateMeMock.mockResolvedValue(SARA)
+    renderProfile({ ...SARA, displayName: 'Sara K.', gender: 'female' })
+
+    await user.click(await screen.findByRole('radio', { name: 'Prefer not to say' }))
+    await user.click(saveButton())
+
+    expect(updateMeMock).toHaveBeenCalledWith({ gender: null })
+  })
+
+  it('previews only what everyone sees', async () => {
+    renderProfile({
+      ...SARA,
+      displayName: 'Sara K.',
+      headline: 'Python help after class',
+      programme: BCS,
+      semester: '6',
+      visibility: { programme: 'everyone', semester: 'partners', languages: 'everyone', gender: 'only_me' },
+    })
+
+    const preview = screen.getByRole('complementary', { name: 'Preview: how others see you' })
+    expect(await within(preview).findByText(/BS Computer Science/)).toBeInTheDocument()
+    expect(preview).toHaveTextContent('Python help after class')
+    expect(preview).not.toHaveTextContent('Semester 6') // partners only
+  })
+
+  it('says when no programmes have been added yet', async () => {
+    vi.mocked(getProgrammes).mockResolvedValue({ items: [] })
+    renderProfile({ ...SARA, displayName: 'Sara K.' })
+
+    expect(await screen.findByText(/No programmes have been added yet/)).toBeInTheDocument()
+  })
+
+  it('links to the public profile once there is a display name', () => {
+    renderProfile({ ...SARA, displayName: 'Sara K.' })
+    expect(screen.getByRole('link', { name: 'View your public profile' })).toHaveAttribute('href', `/people/${SARA.id}`)
   })
 })

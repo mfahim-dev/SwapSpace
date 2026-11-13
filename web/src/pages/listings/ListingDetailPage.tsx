@@ -184,7 +184,12 @@ function ListingView({ listing, meta, flash, backTo, onArchived, onRefresh }: Li
                 {initials(listing.owner.displayName, 'S')}
               </span>
               <div>
-                <p className="owner-card__name">{listing.owner.displayName ?? 'SwapSpace member'}</p>
+                <p className="owner-card__name">
+                  {/* The name opens their profile (study details they chose to share). */}
+                  <Link to={`/people/${listing.owner.id}`} className="owner-card__link">
+                    {listing.owner.displayName ?? 'SwapSpace member'}
+                  </Link>
+                </p>
                 {listing.owner.activeListings !== undefined && !isMine && (
                   <p className="small muted">
                     {listing.owner.activeListings} active {listing.owner.activeListings === 1 ? 'listing' : 'listings'}

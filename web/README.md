@@ -44,7 +44,8 @@ Until step 1 is done, every page shows a "Sign-in isn't configured yet" notice.
 | `/signup/check-email` | "Check your email", resend with cooldown | signed out |
 | `/login` | Log in, resend confirmation, `?next=` return path | signed out |
 | `/auth/confirmed` | Where the confirmation email link lands | everyone |
-| `/profile` | Edit display name and bio, live preview, account details | signed in |
+| `/profile` | Edit name, headline, bio, campus, and study details (programme, semester, languages, gender) each with "who can see it"; registration-number suggestions; live preview of what everyone sees | signed in |
+| `/people/:id` | A student's public profile, filtered by their choices (own page shows who sees each detail) | signed in |
 | `/listings`, `/needs` | Browse with **Listings / Needs** tabs (search and filters carry over): search box, filters (category, type, exchange, "free at certain times" grid, sort), all in the URL; previous results stay visible while loading; Filters toggle on small screens | signed in |
 | `/listings/new` | Post a listing: type cards, fields that follow the API's rules for the type, live preview | signed in (display name needed) |
 | `/listings/:id` | Listing detail: terms, owner, Edit/Archive (only if the API's `viewerCan` allows), archive confirmation, safety tips | signed in |

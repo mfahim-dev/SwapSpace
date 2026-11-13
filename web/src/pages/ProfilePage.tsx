@@ -1,13 +1,24 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { getCampuses } from '../api/campuses'
 import { ApiError } from '../api/client'
 import { updateMe, validationIssues, type MyProfile, type UpdateMyProfileInput } from '../api/me'
+import {
+  getProfileOptions,
+  getProgrammes,
+  labelOf,
+  type DetailField,
+  type ProfileOptions,
+  type Programme,
+  type Visibility,
+} from '../api/profiles'
 import { useAuth } from '../auth/AuthContext'
 import { RequireSignedIn } from '../auth/RequireSignedIn'
 import { ChoiceGroup } from '../components/ui/ChoiceGroup'
 import { Alert, Spinner } from '../components/ui/Feedback'
 import { TextAreaField, TextField } from '../components/ui/FormFields'
 import { Icon } from '../components/ui/Icon'
+import { SelectMenu } from '../components/ui/SelectMenu'
 import { displayEmail, emailName } from '../lib/displayEmail'
 import { formatDate, roleLabel, statusLabel } from '../lib/format'
 import { initials } from '../lib/initials'
@@ -17,20 +28,71 @@ import { useLoader } from '../lib/useLoader'
 // Shown as guidance only. The API enforces the real limits and its messages are shown as-is.
 const NAME_LIMIT = 50
 const BIO_LIMIT = 300
+const HEADLINE_LIMIT = 80
 
 export function ProfilePage() {
   useDocumentTitle('Your profile')
   return <RequireSignedIn>{(profile) => <ProfileEditor profile={profile} />}</RequireSignedIn>
 }
 
-interface FieldErrors {
-  displayName?: string
-  bio?: string
-  campusId?: string
+// The form's own copy of the profile ('' = nothing chosen).
+interface Values {
+  displayName: string
+  headline: string
+  bio: string
+  campusId: string
+  programmeId: string
+  semester: string
+  languages: string[]
+  gender: string
+  visibility: Record<DetailField, Visibility>
 }
 
-// No campus chosen yet ('' in the form). Once chosen it can be changed but not cleared.
-const NO_CAMPUS = ''
+type FieldKey = Exclude<keyof Values, 'visibility'> | `visibility.${DetailField}`
+type FieldErrors = Partial<Record<FieldKey, string>>
+
+// Used only until the API's answer arrives (GET /me always sends the real values).
+const FALLBACK_VISIBILITY: Record<DetailField, Visibility> = {
+  programme: 'everyone',
+  semester: 'everyone',
+  languages: 'everyone',
+  gender: 'only_me',
+}
+
+function valuesOf(p: MyProfile): Values {
+  return {
+    displayName: p.displayName ?? '',
+    headline: p.headline ?? '',
+    bio: p.bio ?? '',
+    campusId: p.campus?.id ?? '',
+    programmeId: p.programme?.id ?? '',
+    semester: p.semester ?? '',
+    languages: p.languages ?? [],
+    gender: p.gender ?? '',
+    visibility: p.visibility ?? FALLBACK_VISIBILITY,
+  }
+}
+
+// Only what actually changed (PATCH semantics). '' clears an optional detail (null).
+function changesBetween(values: Values, saved: Values): UpdateMyProfileInput {
+  const changes: UpdateMyProfileInput = {}
+  const orNull = (v: string) => v || null
+  if (values.displayName !== saved.displayName) changes.displayName = values.displayName
+  if (values.headline !== saved.headline) changes.headline = orNull(values.headline)
+  if (values.bio !== saved.bio) changes.bio = values.bio
+  // Campus is required for a complete profile: it can be changed, not cleared.
+  if (values.campusId && values.campusId !== saved.campusId) changes.campusId = values.campusId
+  if (values.programmeId !== saved.programmeId) changes.programmeId = orNull(values.programmeId)
+  if (values.semester !== saved.semester) changes.semester = orNull(values.semester)
+  if (values.languages.join() !== saved.languages.join()) changes.languages = values.languages
+  if (values.gender !== saved.gender) changes.gender = orNull(values.gender)
+  const visibility: Partial<Record<DetailField, Visibility>> = {}
+  for (const field of Object.keys(values.visibility) as DetailField[]) {
+    if (values.visibility[field] !== saved.visibility[field]) visibility[field] = values.visibility[field]
+  }
+  if (Object.keys(visibility).length > 0) changes.visibility = visibility
+  return changes
+}
 
 type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved' } | { kind: 'error'; message: string }
 
@@ -44,25 +106,70 @@ function Counter({ length, limit, id }: { length: number; limit: number; id: str
   )
 }
 
+// "Who can see your semester": the three choices from the API, as small chips.
+function VisibilityChoice({
+  field,
+  noun,
+  options,
+  value,
+  onChange,
+  error,
+}: {
+  field: DetailField
+  noun: string
+  options: ProfileOptions
+  value: Visibility
+  onChange: (value: Visibility) => void
+  error?: string
+}) {
+  const current = options.visibilities.find((v) => v.value === value)
+  return (
+    <div className="visibility-choice">
+      <ChoiceGroup
+        legend={`Who can see your ${noun}`}
+        name={`visibility-${field}`}
+        hint={current?.description}
+        choices={options.visibilities.map((v) => ({ value: v.value, label: v.label }))}
+        value={value}
+        onChange={(v) => onChange(v as Visibility)}
+        error={error}
+      />
+    </div>
+  )
+}
+
+// "From your registration number: Semester 6 · Use it"
+function Suggestion({ children, onUse }: { children: ReactNode; onUse: () => void }) {
+  return (
+    <p className="suggestion-hint small">
+      <Icon name="info" size={16} />
+      <span>
+        From your registration number: <strong>{children}</strong>
+      </span>
+      <button type="button" className="link-button" onClick={onUse}>
+        Use it
+      </button>
+    </p>
+  )
+}
+
 function ProfileEditor({ profile }: { profile: MyProfile }) {
   const { setProfile } = useAuth()
   // The last version we know is saved. "Unsaved changes" compares against this.
   const [saved, setSaved] = useState(profile)
-  const [displayName, setDisplayName] = useState(profile.displayName ?? '')
-  const [bio, setBio] = useState(profile.bio ?? '')
-  const [campusId, setCampusId] = useState(profile.campus?.id ?? NO_CAMPUS)
-  // The list comes from the API (public, cached for 5 minutes), never hard-coded.
+  const [values, setValues] = useState(() => valuesOf(profile))
+  // Lists and labels come from the API (public, cached for 5 minutes), never hard-coded.
   const campuses = useLoader('campuses', getCampuses)
+  const programmes = useLoader('programmes', getProgrammes)
+  const options = useLoader('profile-options', getProfileOptions)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [save, setSave] = useState<SaveState>({ kind: 'idle' })
   const nameRef = useRef<HTMLInputElement>(null)
+  const headlineRef = useRef<HTMLInputElement>(null)
   const bioRef = useRef<HTMLTextAreaElement>(null)
 
-  // Only send what actually changed (PATCH semantics).
-  const changes: UpdateMyProfileInput = {}
-  if (displayName !== (saved.displayName ?? '')) changes.displayName = displayName
-  if (bio !== (saved.bio ?? '')) changes.bio = bio
-  if (campusId && campusId !== (saved.campus?.id ?? NO_CAMPUS)) changes.campusId = campusId
+  const savedValues = valuesOf(saved)
+  const changes = changesBetween(values, savedValues)
   const dirty = Object.keys(changes).length > 0
 
   // Warn before closing the tab with unsaved edits (user control, error prevention).
@@ -73,10 +180,17 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
 
+  function set<K extends keyof Values>(key: K, value: Values[K]) {
+    setValues((v) => ({ ...v, [key]: value }))
+    if (save.kind === 'saved') setSave({ kind: 'idle' })
+  }
+
+  function setVisibility(field: DetailField, value: Visibility) {
+    set('visibility', { ...values.visibility, [field]: value })
+  }
+
   function resetForm() {
-    setDisplayName(saved.displayName ?? '')
-    setBio(saved.bio ?? '')
-    setCampusId(saved.campus?.id ?? NO_CAMPUS)
+    setValues(savedValues)
     setFieldErrors({})
     setSave({ kind: 'idle' })
   }
@@ -91,23 +205,26 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
       const updated = await updateMe(changes)
       setSaved(updated)
       setProfile(updated) // the header and dashboard show the new name too
-      setDisplayName(updated.displayName ?? '')
-      setBio(updated.bio ?? '')
-      setCampusId(updated.campus?.id ?? NO_CAMPUS)
+      setValues(valuesOf(updated))
       setSave({ kind: 'saved' })
     } catch (err) {
       if (err instanceof ApiError && err.code === 'VALIDATION_ERROR') {
-        // Put each of the API's messages next to its field.
+        // Put each of the API's messages next to its field ("languages.0" -> languages).
         const errors: FieldErrors = {}
         const other: string[] = []
+        const known = new Set<string>([
+          ...Object.keys(values),
+          ...Object.keys(values.visibility).map((f) => `visibility.${f}`),
+        ])
         for (const issue of validationIssues(err.details)) {
-          if (issue.field === 'displayName' || issue.field === 'bio' || issue.field === 'campusId')
-            errors[issue.field] ??= issue.message
+          const field = issue.field?.startsWith('visibility.') ? issue.field : issue.field?.split('.')[0]
+          if (field && known.has(field) && field !== 'visibility') errors[field as FieldKey] ??= issue.message
           else other.push(issue.message)
         }
         setFieldErrors(errors)
         setSave(other.length > 0 ? { kind: 'error', message: other.join(' ') } : { kind: 'idle' })
         if (errors.displayName) nameRef.current?.focus()
+        else if (errors.headline) headlineRef.current?.focus()
         else if (errors.bio) bioRef.current?.focus()
         return
       }
@@ -116,20 +233,28 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
     }
   }
 
-  const previewName = displayName.trim() || null
+  const opts = options.state.status === 'ready' ? options.state.data : null
+  const programmeList = programmes.state.status === 'ready' ? programmes.state.data.items : []
+  const suggested = saved.suggested
+  const loadProblem = options.state.status === 'error' || programmes.state.status === 'error'
 
   return (
     <div className="container page">
-      <div className="page-header">
-        <h1>Your profile</h1>
-        <p className="muted">This is how other students will recognise you on listings and exchanges.</p>
+      <div className="page-header page-header--with-action">
+        <div>
+          <h1>Your profile</h1>
+          <p className="muted">This is how other students will recognise you on listings and exchanges.</p>
+        </div>
+        {saved.displayName && (
+          <Link to={`/people/${saved.id}`} className="button button--secondary">
+            <Icon name="user" size={18} /> View your public profile
+          </Link>
+        )}
       </div>
 
       <div className="profile-layout">
         <div className="profile-main">
-          <section className="card" aria-labelledby="public-heading">
-            <h2 id="public-heading">Public profile</h2>
-
+          <form className="profile-form" onSubmit={(e) => void handleSubmit(e)} noValidate>
             {save.kind === 'saved' && (
               <Alert tone="success" title="Profile saved">
                 <p>Other students will see your changes right away.</p>
@@ -141,7 +266,11 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
               </Alert>
             )}
 
-            <form className="form" onSubmit={(e) => void handleSubmit(e)} noValidate>
+            <section className="card form" aria-labelledby="about-heading">
+              <div>
+                <h2 id="about-heading">About you</h2>
+                <p className="muted small section-intro">Everyone on campus sees this part.</p>
+              </div>
               <TextField
                 ref={nameRef}
                 label="Display name"
@@ -149,13 +278,27 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
                 autoComplete="nickname"
                 placeholder="e.g. Sara K."
                 hint="2–50 characters. Letters, numbers, spaces and . ' - _"
-                aside={<Counter id="name-count" length={displayName.trim().length} limit={NAME_LIMIT} />}
-                value={displayName}
-                onChange={(e) => {
-                  setDisplayName(e.target.value)
-                  if (save.kind === 'saved') setSave({ kind: 'idle' })
-                }}
+                aside={<Counter id="name-count" length={values.displayName.trim().length} limit={NAME_LIMIT} />}
+                value={values.displayName}
+                onChange={(e) => set('displayName', e.target.value)}
                 error={fieldErrors.displayName}
+              />
+              <TextField
+                ref={headlineRef}
+                label="Headline (optional)"
+                name="headline"
+                placeholder="e.g. BS CS · happy to help with Python and databases"
+                hint="One line under your name, like on a CV."
+                aside={
+                  <Counter
+                    id="headline-count"
+                    length={values.headline.trim().length}
+                    limit={opts?.limits.headlineMax ?? HEADLINE_LIMIT}
+                  />
+                }
+                value={values.headline}
+                onChange={(e) => set('headline', e.target.value)}
+                error={fieldErrors.headline}
               />
               <TextAreaField
                 ref={bioRef}
@@ -164,12 +307,11 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
                 rows={4}
                 placeholder="What are you studying? What can you help with?"
                 hint="Don't include your phone number or other contact details. They stay private until you choose to share them in an exchange."
-                aside={<Counter id="bio-count" length={bio.trim().length} limit={BIO_LIMIT} />}
-                value={bio}
-                onChange={(e) => {
-                  setBio(e.target.value)
-                  if (save.kind === 'saved') setSave({ kind: 'idle' })
-                }}
+                aside={
+                  <Counter id="bio-count" length={values.bio.trim().length} limit={opts?.limits.bioMax ?? BIO_LIMIT} />
+                }
+                value={values.bio}
+                onChange={(e) => set('bio', e.target.value)}
                 error={fieldErrors.bio}
               />
               {campuses.state.status === 'ready' && campuses.state.data.items.length > 0 && (
@@ -178,11 +320,8 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
                   hint="Needed before you post or request. Offers from your campus show up a little higher in your suggestions, and when you and another student are on the same campus, suggestions between you say so."
                   name="campus"
                   choices={campuses.state.data.items.map((campus) => ({ value: campus.id, label: campus.name }))}
-                  value={campusId}
-                  onChange={(value) => {
-                    setCampusId(value)
-                    if (save.kind === 'saved') setSave({ kind: 'idle' })
-                  }}
+                  value={values.campusId}
+                  onChange={(value) => set('campusId', value)}
                   error={fieldErrors.campusId}
                 />
               )}
@@ -194,28 +333,169 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
                   </button>
                 </p>
               )}
-              <div className="form-actions">
-                <button type="submit" className="button" disabled={!dirty || save.kind === 'saving'}>
-                  {save.kind === 'saving' ? (
-                    <>
-                      <Spinner /> Saving…
-                    </>
-                  ) : (
-                    'Save changes'
-                  )}
-                </button>
-                <button
-                  type="button"
-                  className="button button--secondary"
-                  onClick={resetForm}
-                  disabled={!dirty || save.kind === 'saving'}
-                >
-                  Discard changes
-                </button>
-                {dirty && save.kind !== 'saving' && <span className="small muted">You have unsaved changes.</span>}
+            </section>
+
+            <section className="card form" aria-labelledby="study-heading">
+              <div>
+                <h2 id="study-heading">Study and languages</h2>
+                <p className="muted small section-intro">
+                  All optional. You choose who sees each one. Exchange partners are students you have an accepted
+                  exchange with.
+                </p>
               </div>
-            </form>
-          </section>
+
+              {loadProblem && (
+                <p className="small muted">
+                  We couldn't load these choices.{' '}
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => {
+                      options.reload()
+                      programmes.reload()
+                    }}
+                  >
+                    Try again
+                  </button>
+                </p>
+              )}
+              {!opts && !loadProblem && (
+                <p className="loading-inline small" role="status">
+                  <Spinner /> Loading…
+                </p>
+              )}
+
+              {opts && (
+                <>
+                  <div className="detail-field">
+                    {programmeList.length > 0 ? (
+                      <SelectMenu
+                        label="Programme"
+                        name="programme"
+                        placeholder="Choose your programme"
+                        options={[
+                          ...programmeList.map((p: Programme) => ({ value: p.id, label: p.name, description: p.code })),
+                          // Offered once something is chosen, so an empty field shows its placeholder.
+                          ...(values.programmeId ? [{ value: '', label: 'Prefer not to say' }] : []),
+                        ]}
+                        value={values.programmeId}
+                        onChange={(v) => set('programmeId', v)}
+                        error={fieldErrors.programmeId}
+                      />
+                    ) : (
+                      <div className="field">
+                        <span className="field__label">Programme</span>
+                        <p className="small muted">No programmes have been added yet. An admin adds the real list.</p>
+                      </div>
+                    )}
+                    {suggested?.programme && !values.programmeId && (
+                      <Suggestion onUse={() => set('programmeId', suggested.programme!.id)}>
+                        {suggested.programme.name}
+                      </Suggestion>
+                    )}
+                    <VisibilityChoice
+                      field="programme"
+                      noun="programme"
+                      options={opts}
+                      value={values.visibility.programme}
+                      onChange={(v) => setVisibility('programme', v)}
+                      error={fieldErrors['visibility.programme']}
+                    />
+                  </div>
+
+                  <div className="detail-field">
+                    <SelectMenu
+                      label="Current semester"
+                      name="semester"
+                      placeholder="Choose your semester"
+                      options={[
+                        ...opts.semesters,
+                        ...(values.semester ? [{ value: '', label: 'Prefer not to say' }] : []),
+                      ]}
+                      value={values.semester}
+                      onChange={(v) => set('semester', v)}
+                      error={fieldErrors.semester}
+                    />
+                    {suggested?.semester && !values.semester && (
+                      <Suggestion onUse={() => set('semester', suggested.semester!)}>
+                        {labelOf(opts.semesters, suggested.semester)}
+                      </Suggestion>
+                    )}
+                    <VisibilityChoice
+                      field="semester"
+                      noun="semester"
+                      options={opts}
+                      value={values.visibility.semester}
+                      onChange={(v) => setVisibility('semester', v)}
+                      error={fieldErrors['visibility.semester']}
+                    />
+                  </div>
+
+                  <div className="detail-field">
+                    <ChoiceGroup
+                      multiple
+                      legend="Languages you speak"
+                      hint={`Helpful for tutoring and meeting up. Choose up to ${opts.limits.languagesMax}.`}
+                      name="languages"
+                      choices={opts.languages}
+                      value={values.languages}
+                      onChange={(v) => set('languages', v)}
+                      error={fieldErrors.languages}
+                    />
+                    <VisibilityChoice
+                      field="languages"
+                      noun="languages"
+                      options={opts}
+                      value={values.visibility.languages}
+                      onChange={(v) => setVisibility('languages', v)}
+                      error={fieldErrors['visibility.languages']}
+                    />
+                  </div>
+
+                  <div className="detail-field">
+                    <ChoiceGroup
+                      legend="Gender"
+                      hint="Private unless you choose otherwise."
+                      name="gender"
+                      choices={[...opts.genders, { value: '', label: 'Prefer not to say' }]}
+                      value={values.gender}
+                      onChange={(v) => set('gender', v)}
+                      error={fieldErrors.gender}
+                    />
+                    <VisibilityChoice
+                      field="gender"
+                      noun="gender"
+                      options={opts}
+                      value={values.visibility.gender}
+                      onChange={(v) => setVisibility('gender', v)}
+                      error={fieldErrors['visibility.gender']}
+                    />
+                  </div>
+                </>
+              )}
+            </section>
+
+            <div className="form-actions profile-form__actions">
+              <button type="submit" className="button" disabled={!dirty || save.kind === 'saving'}>
+                {save.kind === 'saving' ? (
+                  <>
+                    <Spinner /> Saving…
+                  </>
+                ) : (
+                  'Save changes'
+                )}
+              </button>
+              <button
+                type="button"
+                className="button button--secondary"
+                onClick={resetForm}
+                disabled={!dirty || save.kind === 'saving'}
+              >
+                Discard changes
+              </button>
+              {dirty && save.kind !== 'saving' && <span className="small muted">You have unsaved changes.</span>}
+            </div>
+          </form>
 
           <section className="card" aria-labelledby="account-heading">
             <h2 id="account-heading">Account</h2>
@@ -251,28 +531,68 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
           </section>
         </div>
 
-        <aside className="profile-aside" aria-labelledby="preview-heading">
-          <div className="card profile-preview">
-            <h2 id="preview-heading" className="profile-preview__label">
-              Preview: how others see you
-            </h2>
-            <span className="avatar avatar--lg" aria-hidden="true">
-              {initials(previewName, emailName(profile.email))}
-            </span>
-            <p className="profile-preview__name">{previewName ?? <span className="muted">No display name yet</span>}</p>
-            {bio.trim() ? (
-              <p className="profile-preview__bio">{bio.trim()}</p>
-            ) : (
-              <p className="muted small">No bio yet.</p>
-            )}
-            <p className="profile-preview__note small">
-              <Icon name="shield" size={16} />
-              Your contact details stay private. You only share them with someone after an exchange is accepted, and
-              only if you choose to.
-            </p>
-          </div>
-        </aside>
+        <ProfilePreview
+          email={profile.email}
+          values={values}
+          options={opts}
+          programmes={programmeList}
+          campusName={
+            campuses.state.status === 'ready'
+              ? (campuses.state.data.items.find((c) => c.id === values.campusId)?.name ?? null)
+              : (saved.campus?.name ?? null)
+          }
+        />
       </div>
     </div>
+  )
+}
+
+// What EVERY student sees (details shared only with partners or kept private are left out).
+function ProfilePreview({
+  email,
+  values,
+  options,
+  programmes,
+  campusName,
+}: {
+  email: string
+  values: Values
+  options: ProfileOptions | null
+  programmes: Programme[]
+  campusName: string | null
+}) {
+  const name = values.displayName.trim() || null
+  const isPublic = (field: DetailField) => values.visibility[field] === 'everyone'
+  const programme = isPublic('programme') ? programmes.find((p) => p.id === values.programmeId)?.name : null
+  const semester = options && isPublic('semester') ? labelOf(options.semesters, values.semester) : null
+  const languages =
+    options && isPublic('languages') ? values.languages.map((l) => labelOf(options.languages, l)).filter(Boolean) : []
+  const facts = [campusName, programme, semester].filter(Boolean)
+
+  return (
+    <aside className="profile-aside" aria-labelledby="preview-heading">
+      <div className="card profile-preview">
+        <h2 id="preview-heading" className="profile-preview__label">
+          Preview: how others see you
+        </h2>
+        <span className="avatar avatar--lg" aria-hidden="true">
+          {initials(name, emailName(email))}
+        </span>
+        <p className="profile-preview__name">{name ?? <span className="muted">No display name yet</span>}</p>
+        {values.headline.trim() && <p className="profile-preview__headline">{values.headline.trim()}</p>}
+        {facts.length > 0 && <p className="small muted profile-preview__facts">{facts.join(' · ')}</p>}
+        {languages.length > 0 && <p className="small profile-preview__facts">Speaks {languages.join(', ')}</p>}
+        {values.bio.trim() ? (
+          <p className="profile-preview__bio">{values.bio.trim()}</p>
+        ) : (
+          <p className="muted small">No bio yet.</p>
+        )}
+        <p className="profile-preview__note small">
+          <Icon name="shield" size={16} />
+          Your contact details stay private. You only share them with someone after an exchange is accepted, and only if
+          you choose to. Details for exchange partners or only you aren't shown here.
+        </p>
+      </div>
+    </aside>
   )
 }
