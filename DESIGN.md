@@ -540,4 +540,16 @@ Do steps 1–5 before the M7 usability tests, so the tests run on the design tha
 - In the prototype, Join and Log in only show a note; on the site they go to the real routes.
 - The prototype's stage cards are hand-built copies; on the site reuse the real card styles so the stage can't drift from the app.
 
+**2026-11-15, v3 build (branch `feat/design-v3`, steps 1–5 of §13 plus the shared components the other screens use):**
+- **Stepper now has 4 steps from the status only**, as v2 and v3 both specified. The built v2 stepper had drifted to 5 steps (Requested · Accepted · Meeting agreed · Handed over · Completed). Declined / cancelled exchanges show the steps they reached (read from the history), then a crimson ✕ step. Labels come from `/exchange-options`.
+- **Status badges carry their icon** from §6.3 (clock, check, arrow, check-circle, ✕, slashed circle); Declined is now danger, not neutral.
+- **Header (signed out):** the button reads **Join** on screen and "Join with campus email" for assistive technology (the name starts with the visible word). Log in hides under 420px as in the prototype, so the hero fine print also has "Already a member? Log in".
+- **Listing page button** is **Request exchange** (§10), not "Request this".
+- **Auth pages** are one centred card with the brand tile; the v2 side band is gone (the landing explains SwapSpace).
+- **Micro labels:** every v2 `.eyebrow` (small uppercase label) is now the Geist Mono micro label.
+- **Date picker:** today gets the 2px primary ring (`aria-current="date"`), passed in as campus "today".
+- **Initials avatars** keep a 1px border ring, because muted-on-muted disappeared on the bg-alt app background.
+- **Landing:** "How an exchange works" ends with a link to `/help`; exchange-mode chips use the labels and descriptions from `/listing-options` (the prototype's sentences are only the fallback); status badges use `/exchange-options` labels. The optional campus photo panel is left out until a real photo exists.
+- Checked: landing at 1440 (light + dark) and 390; Home, Browse, Listing and Exchange at 1440 and 390 in both themes, with fake data. Contrast pairs are the §2.2 values (not re-measured on screenshots).
+
 **Still-valid decisions carried over from v2 (details in `docs/design-v2.md` §11):** Home is a dashboard answering "what should I do now?"; the header owns Post and Browse owns search; Exchanges is a top-level item with a count; suggestion cards match listing cards and never show a score; availability is chosen with chips and shown as a per-day list; campus is required like the display name; one "Who can see these details" setting for study details; the photo is edited from the avatar's pencil; no photo approval step for the pilot (`PHOTO_REVIEW` off); report, moderation, admin and appeal screens are action-first with plain-words dialogs; card tags line up at the bottom; content width grows on large monitors.

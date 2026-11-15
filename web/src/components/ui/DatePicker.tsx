@@ -22,6 +22,7 @@ interface DatePickerProps {
   error?: string
   placeholder?: string
   inline?: boolean // always open, no toggle button (e.g. inside the meeting editor)
+  today?: string // campus "today" (YYYY-MM-DD), ringed in the calendar
 }
 
 const WEEKDAYS = [
@@ -74,6 +75,7 @@ export function DatePicker({
   error,
   placeholder = 'Choose a date',
   inline = false,
+  today,
 }: DatePickerProps) {
   const id = useId()
   const [open, setOpen] = useState(inline)
@@ -232,6 +234,7 @@ export function DatePicker({
                           tabIndex={date === focusDate ? 0 : -1}
                           aria-label={formatCampusDateLong(date)}
                           aria-pressed={selected}
+                          aria-current={date === today ? 'date' : undefined}
                           aria-disabled={outside || undefined}
                           onClick={() => choose(date)}
                           onKeyDown={(event) => onDayKey(event, date)}

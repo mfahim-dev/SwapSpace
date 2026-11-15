@@ -172,7 +172,8 @@ describe('ExchangePage', () => {
       screen.getByText('You accepted. Agree where and when to meet').closest('[role="status"]'),
     ).toBeInTheDocument()
     const reached = progress.querySelectorAll('.stepper__step--reached')
-    expect([...reached].map((step) => step.textContent)).toEqual(['Accepted (done)'])
+    expect([...reached].map((step) => step.textContent)).toEqual(['Accepted (current step)'])
+    expect(progress.querySelector('[aria-current="step"]')).toHaveTextContent('Accepted')
   })
 
   it('requires a reason to cancel, and sends the chosen one', async () => {

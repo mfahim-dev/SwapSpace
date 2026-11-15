@@ -213,7 +213,7 @@ function ExchangeView({ exchange, meta, profile, flash, onUpdated, onStale }: Ex
         </div>
       </header>
 
-      <Stepper exchange={exchange} />
+      <Stepper exchange={exchange} options={meta.exchange} />
 
       {/* Always in the page (empty when quiet), so screen readers announce each change. */}
       <div role="status" className={announcement ? 'status-line status-line--success exchange-status-line' : undefined}>

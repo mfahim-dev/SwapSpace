@@ -314,6 +314,7 @@ function RequestForm({ meta, profile, listing, mine }: RequestFormProps) {
               hint={`Up to ${limits.lendMaxDays} days from today. You can agree a different date with ${ownerName} later.`}
               value={returnDueOn}
               min={addDays(today, 1)}
+              today={today}
               max={addDays(today, limits.lendMaxDays)}
               error={errors.returnDueOn}
               onChange={(value) => {

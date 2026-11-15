@@ -347,7 +347,7 @@ function ListingView({ listing, meta, flash, backTo, onArchived, onRefresh }: Li
   )
 }
 
-// "Request this", or a link to the request I already have open for this listing
+// "Request exchange" (DESIGN.md §10 wording), or a link to the request I already have open for this listing
 // (the API allows one open request per student per listing).
 function RequestAction({ listingId }: { listingId: string }) {
   const { state } = useLoader(`open-request:${listingId}`, () =>
@@ -368,7 +368,7 @@ function RequestAction({ listingId }: { listingId: string }) {
     <div className="owner-card__actions">
       <Link to={`/listings/${listingId}/request`} className="button button--lg button--block">
         <Icon name="swap" size={18} />
-        Request this
+        Request exchange
       </Link>
       <p className="small muted">Nothing about you is shared until they accept.</p>
     </div>

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { getExchangeSummary } from '../api/exchanges'
 import { useAuth } from '../auth/AuthContext'
@@ -8,10 +9,32 @@ import { emailName } from '../lib/displayEmail'
 import { initials } from '../lib/initials'
 import { useLoader } from '../lib/useLoader'
 
-// Header (DESIGN.md §9): logo · text links in the middle · actions on the right.
-// Below 768px the links move to a second row (CSS), so nothing overflows and every link
-// keeps its full name. (Phone-specific layouts are deferred, DESIGN.md §4.)
+// Header (DESIGN.md v3 §6.10): sticky and blurred; brand tile · links · actions on the right.
+// Its bottom line appears after 8px of scroll. Below 768px the signed-in links move to a
+// second row (CSS), so nothing overflows and every link keeps its full name.
+function useScrolled(offset = 8) {
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => {
+    let frame = 0
+    const check = () => {
+      frame = 0
+      setScrolled(window.scrollY > offset)
+    }
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(check)
+    }
+    check()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      if (frame) cancelAnimationFrame(frame)
+    }
+  }, [offset])
+  return scrolled
+}
+
 export function SiteHeader() {
+  const scrolled = useScrolled()
   const { session, account, signOut } = useAuth()
   const { pathname } = useLocation()
   const profile = account.status === 'ready' ? account.profile : null
@@ -19,7 +42,7 @@ export function SiteHeader() {
   const userId = session.status === 'signedIn' ? session.userId : null
 
   return (
-    <header className="site-header">
+    <header className={`site-header${scrolled ? ' is-scrolled' : ''}`}>
       <div className="container site-header__inner">
         <Link to="/" className="brand" aria-label="SwapSpace home">
           <LogoMark />
@@ -57,8 +80,13 @@ export function SiteHeader() {
           </nav>
         )}
         {session.status === 'signedOut' && pathname === '/' && (
-          <nav className="site-nav" aria-label="Main">
+          <nav className="site-nav site-nav--sections" aria-label="Sections">
             <ul className="site-nav__links">
+              <li>
+                <a href="#what" className="nav-link">
+                  What you can exchange
+                </a>
+              </li>
               <li>
                 <a href="#how" className="nav-link">
                   How it works
@@ -66,7 +94,7 @@ export function SiteHeader() {
               </li>
               <li>
                 <a href="#trust" className="nav-link">
-                  Trust and safety
+                  Trust
                 </a>
               </li>
             </ul>
@@ -101,13 +129,14 @@ export function SiteHeader() {
           {session.status === 'signedOut' && (
             <>
               {pathname !== '/login' && (
-                <Link to="/login" className="button button--ghost button--sm">
+                <Link to="/login" className="site-header__login">
                   Log in
                 </Link>
               )}
               {pathname !== '/signup' && (
-                <Link to="/signup" className="button button--sm">
-                  Join with campus email
+                // Short on screen; the full name starts with the visible word (voice control).
+                <Link to="/signup" className="button button--sm" aria-label="Join with campus email">
+                  Join
                 </Link>
               )}
             </>

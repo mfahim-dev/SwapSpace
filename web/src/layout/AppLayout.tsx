@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Outlet, useLocation } from 'react-router'
+import { useAuth } from '../auth/AuthContext'
 import { SiteFooter } from './SiteFooter'
 import { SiteHeader } from './SiteHeader'
 
@@ -10,6 +11,15 @@ export function AppLayout() {
   const { pathname, hash } = useLocation()
   const mainRef = useRef<HTMLElement>(null)
   const firstRender = useRef(true)
+  const { session } = useAuth()
+
+  // Signed-in screens sit on the alternate background with cards on surface; the landing,
+  // auth pages and Help stay on the plain background (DESIGN.md v3 §4.4).
+  const appSurface = session.status === 'signedIn' && !pathname.startsWith('/help')
+  useEffect(() => {
+    document.body.classList.toggle('app-surface', appSurface)
+    return () => document.body.classList.remove('app-surface')
+  }, [appSurface])
 
   useEffect(() => {
     if (firstRender.current) {

@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { renderWithAuth, SARA, SIGNED_IN } from '../test/renderWithAuth'
 import { HomePage } from './HomePage'
@@ -6,14 +7,27 @@ import { HomePage } from './HomePage'
 describe('HomePage', () => {
   it('shows the landing page to visitors', () => {
     renderWithAuth(<HomePage />)
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Share what you know. Exchange what you need.')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('What you need is already on campus.')
     // Everything past this page needs a campus account, so the hero actions are joining and
     // learning more, not links that would bounce a visitor to a login.
     expect(screen.getAllByRole('link', { name: 'Join with campus email' })[0]).toHaveAttribute('href', '/signup')
     expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login')
-    // Honest trust copy (DESIGN.md §7.7), and no illustration pretending to be a photo.
-    expect(screen.getByText(/signals, not guarantees/)).toBeInTheDocument()
-    expect(screen.getByText('Example of an exchange on SwapSpace')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /See how it works/ })).toHaveAttribute('href', '#how')
+    // Honest trust copy (DESIGN.md §8.7); the tagline moved to the closing panel.
+    expect(screen.getByText(/signal, not a safety guarantee/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: /Share what you know/ })).toBeInTheDocument()
+    // The product stage is one labelled picture; its sample cards are hidden from screen readers.
+    expect(screen.getByRole('img', { name: /Sample screen/ })).toBeInTheDocument()
+    expect(screen.getByText('Sample data, shown the way it looks in the app.')).toBeInTheDocument()
+  })
+
+  it('lets visitors pick an exchange mode on the landing and reads its meaning', async () => {
+    const user = userEvent.setup()
+    renderWithAuth(<HomePage />)
+    const lend = screen.getByRole('button', { name: 'Lend' })
+    await user.click(lend)
+    expect(lend).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Swap' })).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('asks new users to finish their profile', () => {

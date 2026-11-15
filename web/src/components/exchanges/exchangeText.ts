@@ -70,19 +70,22 @@ const EVENT_ICONS: Record<string, IconName> = {
 
 export const eventIcon = (type: string): IconName => EVENT_ICONS[type] ?? 'info'
 
-export const STEPS = ['Requested', 'Accepted', 'Meeting agreed', 'Handed over', 'Completed'] as const
+// The stepper (DESIGN.md §6.8): Pending → Accepted → In progress → Completed, derived ONLY
+// from the status. Labels come from the API (GET /exchange-options); these are the fallback.
+export const STEP_STATUSES = ['pending', 'accepted', 'in_progress', 'completed'] as const
+export const STEPS = ['Pending', 'Accepted', 'In progress', 'Completed'] as const
 
-export function stepIndex(exchange: Exchange): number {
-  switch (exchange.status) {
-    case 'pending':
-      return 0
-    case 'accepted':
-      return exchange.meeting?.confirmedAt ? 2 : 1
-    case 'in_progress':
-      return 3
-    case 'completed':
-      return 4
-    default:
-      return -1 // ended without completing
+export function stepIndex(exchange: Pick<Exchange, 'status'>): number {
+  return (STEP_STATUSES as readonly string[]).indexOf(exchange.status) // -1 = ended without completing
+}
+
+// For an exchange that ended without completing (declined, cancelled): the furthest step it
+// reached before ending, read from its history (0 = it never got past Pending).
+export function reachedBeforeEnd(exchange: Pick<Exchange, 'events'>): number {
+  let reached = 0
+  for (const event of exchange.events ?? []) {
+    const index = (STEP_STATUSES as readonly string[]).indexOf(event.toStatus)
+    if (index > reached && index < STEP_STATUSES.length - 1) reached = index
   }
+  return reached
 }

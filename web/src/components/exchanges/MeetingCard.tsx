@@ -340,6 +340,7 @@ function MeetingEditor({
             label={inPerson ? 'Day' : 'Day (optional)'}
             value={date}
             min={today}
+            today={today}
             max={lastDay}
             error={errors.date}
             hint={
