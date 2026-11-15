@@ -11,6 +11,7 @@
     "test:watch": "vitest",
     "db:generate": "prisma generate",
     "account:set": "tsx scripts/set-account.ts",
+    "account:relink": "tsx scripts/relink-account.ts",
     "postinstall": "prisma generate",
     "spots": "tsx scripts/campus-spots.ts",
     "contacts:purge": "tsx scripts/purge-contacts.ts",

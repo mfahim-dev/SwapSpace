@@ -51,6 +51,7 @@ The API checks the token's signature (ES256, keys from `<SUPABASE_URL>/auth/v1/.
 | `npx prisma migrate dev --name <name>` | Create and apply a migration |
 | `npm run account:set -- --email <email> --role admin` | Change a user's role (`member`/`moderator`/`admin`) |
 | `npm run account:set -- --email <email> --status suspended` | Suspend (or `active` to reinstate) a user |
+| `npm run account:relink -- --email <email>` | Recovery: the sign-in was deleted in the Supabase dashboard and the student signed up again (`409 EMAIL_IN_USE`). Re-creates the sign-in with the profile's id and asks for a new password; needs `SUPABASE_SECRET_KEY` |
 | `npm run storage:setup` | Create the private Supabase Storage bucket for profile photos (once; safe to repeat) |
 | `npm run contacts:purge` | Delete shared contacts of cancelled/rejected exchanges and of ones completed over 7 days ago (run daily) |
 | `npm run spots -- list` | Campus meeting places (`add --name "..." [--description "..."] [--order n]`, `hide --name`, `show --name`). Real places only |
@@ -70,7 +71,7 @@ src/
   schemas/         Zod schemas: what each endpoint accepts
   middleware/      requireAuth, requireRole, 404, central error handler
   utils/           AppError, parseInput (Zod -> 400 VALIDATION_ERROR)
-scripts/           developer commands (account:set, spots, contacts:purge)
+scripts/           developer commands (account:set, account:relink, spots, contacts:purge)
 tests/             API tests
 ```
 
