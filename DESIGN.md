@@ -275,12 +275,14 @@ Pill shape, Geist 600, never wrap (`white-space: nowrap`), min heights: default 
 
 | Status | Label | Style | Icon |
 |---|---|---|---|
-| pending | Pending | warning bg/text | clock |
-| accepted | Accepted | info bg/text | check |
-| in_progress | In progress | brand fill, on-brand | arrow-right |
-| completed | Completed | success bg/text | check-circle |
-| rejected | Declined | danger bg/text | x |
-| cancelled | Cancelled | muted bg/text | slashed circle |
+| pending | Pending | warning tint (amber) | clock |
+| accepted | Accepted | info tint (blue) | check |
+| in_progress | In progress | info tint (blue) | arrow-right |
+| completed | Completed | neutral tint | check-circle |
+| rejected | Declined | danger tint (crimson) | x |
+| cancelled | Cancelled | neutral tint | slashed circle |
+
+Status badges are always soft tints (user decision 2026-11-16): solid blue is only for primary buttons. The icon tells same-coloured statuses apart.
 
 - **Kind badge** on suggestions: Mutual match = offer tint (`--color-primary-soft` + primary text) + swap icon; Relevant suggestion = neutral badge + lightbulb. Kind badge and type tag sit on one row.
 - **Role / state badges** (Super admin = brand fill; Moderator, Admin = neutral; Suspended, Hidden = danger / muted) keep their v2 meaning with v3 tokens.
@@ -581,5 +583,14 @@ Do steps 1–5 before the M7 usability tests, so the tests run on the design tha
 - **Filters:** compact wrapping chips (36px, 44px on touch screens) with a filled blue selected state. The heading shows how many filters are on, and "Clear all" appears only when a filter or search is active.
 - **Sort** moved to the results header, right-aligned next to the count, and is hidden when there are no results.
 - **Phones (under 768px):** a "Filters" button opens a bottom sheet (native modal dialog) with a sticky "Show N listings" button; the search is full width. From 768px the sidebar shows (15rem, 16rem from 1024px).
+
+**2026-11-16, Exchanges list and Exchange page (user request):**
+- **One primary action per screen.** When the "Your move" card has a primary button, the Meeting card's buttons and the Contact card's default Share button are secondary (`primaryElsewhere`). A form the student opens on purpose (the meeting editor, Change contact) keeps its primary submit. Checked: every exchange state shows exactly one primary button.
+- **Exchanges list:** Open | Past stays the pill switch; All / Received / Sent are link chips (`.filter-chip`, the same look as Browse's filter chips, current one filled blue).
+- **Status badges** are all soft tints (table above).
+- **Safety text once:** the "Meeting safely" box in the right rail; the Meeting card shows only the allowed time window.
+- **"You wrote"** is a small label above the quote. **"Already handed over? Mark as handed over"** replaces "Mark it". Cancel still opens the confirm dialog that states the consequence (reason required, contact details removed for both, can't be undone).
+- **Layout:** the right rail is sticky from 1024px. Below 1024px a compact person + listing row sits under the stepper (asked for below 768px; 768–1023 also has the rail at the bottom of the page, so it shows there too). The cards keep the order Your move, Meeting, Contact, Request, History.
+- **Rows:** "Your move" is a 3px brand bar inset from the row's corners (the 4px left border curled). The row icon is the card art as a 48px thumbnail. Exchange responses don't include the listing's category, so it shows the type's icon: same colours and variation, but not the category picture. Adding `listing.category.slug` to the exchange response would fix that (an API change, not made).
 
 **Still-valid decisions carried over from v2 (details in `docs/design-v2.md` §11):** Home is a dashboard answering "what should I do now?"; the header owns Post and Browse owns search; Exchanges is a top-level item with a count; suggestion cards match listing cards and never show a score; availability is chosen with chips and shown as a per-day list; campus is required like the display name; one "Who can see these details" setting for study details; the photo is edited from the avatar's pencil; no photo approval step for the pilot (`PHOTO_REVIEW` off); report, moderation, admin and appeal screens are action-first with plain-words dialogs; card tags line up at the bottom; content width grows on large monitors.

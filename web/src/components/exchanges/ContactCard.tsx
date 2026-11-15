@@ -20,9 +20,10 @@ interface ContactCardProps {
   meta: ExchangeMeta
   profile: MyProfile
   onUpdated: (exchange: Exchange, announcement: string) => void
+  primaryElsewhere?: boolean // the "Your move" card has the screen's primary button
 }
 
-export function ContactCard({ exchange, meta, profile, onUpdated }: ContactCardProps) {
+export function ContactCard({ exchange, meta, profile, onUpdated, primaryElsewhere = false }: ContactCardProps) {
   const contacts = exchange.contacts
   const { viewerCan } = exchange
   const [editing, setEditing] = useState(false)
@@ -94,6 +95,7 @@ export function ContactCard({ exchange, meta, profile, onUpdated }: ContactCardP
             profile={profile}
             current={contacts.mine}
             otherName={other}
+            quiet={primaryElsewhere && !contacts.mine}
             onCancel={contacts.mine ? () => setEditing(false) : undefined}
             onSaved={(updated) => {
               setEditing(false)
@@ -243,9 +245,11 @@ function ShareForm({
   profile,
   current,
   otherName,
+  quiet = false,
   onCancel,
   onSaved,
 }: {
+  quiet?: boolean // shown by default under a "Your move" card: a secondary button
   exchange: Exchange
   profile: MyProfile
   current: SharedContacts | null
@@ -349,7 +353,7 @@ function ShareForm({
         />
       )}
       <div className="exchange-card__actions">
-        <button type="submit" className="button" disabled={saving}>
+        <button type="submit" className={quiet ? 'button button--secondary' : 'button'} disabled={saving}>
           {saving ? (
             <>
               <Spinner /> Sharing…

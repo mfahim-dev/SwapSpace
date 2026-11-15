@@ -176,6 +176,47 @@ describe('ExchangePage', () => {
     expect(progress.querySelector('[aria-current="step"]')).toHaveTextContent('Accepted')
   })
 
+  it('has one primary button per screen: the cards below the "Your move" card use secondary ones', async () => {
+    renderExchange(
+      makeExchange({
+        status: 'accepted',
+        acceptedAt: '2026-11-08T10:00:00.000Z',
+        nextStep: { who: 'you', code: 'plan_meeting', label: 'Agree where and when to meet' },
+        viewerCan: can({ cancel: true, proposeMeeting: true, start: true, shareContact: true }),
+      }),
+    )
+    const plan = await screen.findByRole('link', { name: /Plan the meeting/ })
+    expect(plan).toHaveClass('button')
+    expect(plan).not.toHaveClass('button--secondary')
+    expect(screen.getByRole('button', { name: /Suggest a time and place/ })).toHaveClass('button--secondary')
+    // The quiet link says exactly what it does, and the meeting card keeps only the time window.
+    expect(screen.getByRole('button', { name: 'Already handed over? Mark as handed over' })).toBeInTheDocument()
+    expect(screen.getByText(/In person: between 08:00 and 20:45, campus time/)).toBeInTheDocument()
+  })
+
+  it('cancelling asks first and says what will happen', async () => {
+    const user = userEvent.setup()
+    renderExchange(
+      makeExchange({
+        status: 'accepted',
+        acceptedAt: '2026-11-08T10:00:00.000Z',
+        nextStep: { who: 'you', code: 'plan_meeting', label: 'Agree where and when to meet' },
+        viewerCan: can({ cancel: true, proposeMeeting: true }),
+      }),
+    )
+    await user.click(await screen.findByRole('button', { name: 'Cancel this exchange' }))
+    const dialog = screen.getByRole('dialog', { name: 'Cancel this exchange?' })
+    expect(dialog).toHaveTextContent(/contact details are removed for both of you/)
+    expect(dialog).toHaveTextContent(/can't be undone/)
+    expect(vi.mocked(changeExchangeStatus)).not.toHaveBeenCalled()
+  })
+
+  it('labels the note "You wrote" above the quote', async () => {
+    renderExchange()
+    const label = await screen.findByText('You wrote')
+    expect(label.nextElementSibling?.tagName).toBe('BLOCKQUOTE')
+  })
+
   it('requires a reason to cancel, and sends the chosen one', async () => {
     const user = userEvent.setup()
     renderExchange(

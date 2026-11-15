@@ -1728,6 +1728,29 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
   opacity: 0.1;
   transform: rotate(var(--art-tilt, -10deg));
 }
+/* Thumbnail: the same art as a small square (list rows, the exchange's listing link). */
+.post-art--thumb {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+}
+.post-art--thumb .post-art__icon { width: 22px; height: 22px; left: 50%; top: 50%; }
+.post-art--thumb .post-art__ghost { right: -30%; bottom: -30%; width: 90%; }
+
+/* Exchange page on phones and tablets: who and what in one row under the progress (the side
+   column with the full card is at the end of the page there). */
+.exchange-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-4); margin: calc(var(--space-4) * -1) 0 var(--space-6); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+.exchange-summary a { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--touch-target); min-width: 0; color: var(--color-text); font-weight: 600; text-decoration: none; }
+.exchange-summary a > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline; text-decoration-color: var(--color-border-strong); text-underline-offset: 0.2em; }
+.exchange-summary .post-art--thumb { width: 2.25rem; height: 2.25rem; }
+.exchange-summary .post-art--thumb .post-art__icon { width: 18px; height: 18px; }
+@media (min-width: 64rem) {
+  .exchange-summary { display: none; }
+}
 .listing-card__body { display: flex; flex-direction: column; gap: var(--space-3); flex: 1; padding: var(--space-6); }
 .listing-card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .listing-card__category { font-size: var(--text-sm); color: var(--color-text-muted); }
@@ -2384,6 +2407,30 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 
 /* Exchanges page toolbar: Open | Past, then All / Received / Sent */
 .list-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-6); }
+/* Filter chips as links (Exchanges: All / Received / Sent). Same look as Browse's filter chips:
+   36px (44px on touch), the current one filled blue. */
+.filter-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.95rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out),
+    color var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.filter-chip:hover { border-color: var(--color-text); color: var(--color-text); }
+.filter-chip:active { transform: scale(0.97); }
+.filter-chip[aria-current='page'] { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-on-brand); }
+@media (pointer: coarse) {
+  .filter-chip { min-height: var(--touch-target); }
+}
 .list-toolbar .segmented { margin: 0; }
 .tabs--compact { margin: 0; border-bottom: 0; gap: var(--space-4); }
 .is-refreshing { opacity: 0.6; transition: opacity 150ms ease; }
@@ -2402,7 +2449,18 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
   border-radius: var(--radius-lg);
 }
 .exchange-row:hover { border-color: var(--color-border-strong); box-shadow: var(--shadow-lift); transform: translateY(-4px); }
-.exchange-row--your-move { border-left: 4px solid var(--color-brand); padding-left: calc(var(--space-5) - 3px); }
+/* "Your move": a 3px brand bar inset from the row's rounded corners (a thick left border
+   curled around them). */
+.exchange-row--your-move::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: var(--space-3);
+  bottom: var(--space-3);
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--color-brand);
+}
 .exchange-row:has(.exchange-row__link:focus-visible) { outline: 3px solid var(--color-focus); outline-offset: 3px; }
 .exchange-row__icon {
   display: inline-grid;
@@ -2578,6 +2636,7 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 
 /* The request: the note in the requester's words, then the terms */
 .request-note { margin: 0; display: grid; gap: var(--space-2); }
+.request-note__label { font-size: var(--text-sm); font-weight: 600; color: var(--color-text-muted); }
 .request-note blockquote {
   margin: 0;
   padding: var(--space-1) 0 var(--space-1) var(--space-4);

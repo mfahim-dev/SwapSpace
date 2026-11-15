@@ -24,7 +24,7 @@ import {
   type ExchangeMeta,
 } from '../../components/exchanges/exchangeText'
 import { MeetingCard } from '../../components/exchanges/MeetingCard'
-import { typeIcon } from '../../components/listings/listingDisplay'
+import { PostArt } from '../../components/listings/PostArt'
 import { ReportAction } from '../../components/reports/ReportAction'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { Alert, LoadingScreen, Spinner } from '../../components/ui/Feedback'
@@ -175,6 +175,15 @@ function ExchangeView({ exchange, meta, profile, flash, onUpdated, onStale }: Ex
   }
 
   const ended = exchange.status === 'rejected' || exchange.status === 'cancelled'
+  // One primary action per screen (DESIGN.md §6.1): when the "Your move" card shows a primary
+  // button, the buttons in the cards below are secondary. Which buttons exist is still the API's
+  // call (viewerCan, nextStep); this only decides how they look.
+  const nextHasPrimary =
+    !ended &&
+    (viewerCan.accept ||
+      viewerCan.confirm ||
+      MEETING_STEPS.includes(nextStep.code) ||
+      (viewerCan.start && nextStep.code === 'hand_over'))
   const endEvent = ended
     ? [...(exchange.events ?? [])]
         .reverse()
@@ -214,6 +223,19 @@ function ExchangeView({ exchange, meta, profile, flash, onUpdated, onStale }: Ex
       </header>
 
       <Stepper exchange={exchange} options={meta.exchange} />
+
+      {/* Phones: who and what, in one compact row under the progress (the side column with the
+          full card moves to the end of the page there). Hidden from 768px by CSS. */}
+      <div className="exchange-summary">
+        <Link to={`/people/${other.id}`} className="exchange-summary__person">
+          <Avatar name={other.displayName} fallback={'S'} photoUrl={other.photoUrl} size="sm" />
+          <span>{otherName}</span>
+        </Link>
+        <Link to={`/listings/${exchange.listing.id}`} className="exchange-summary__listing">
+          <PostArt kind="offer" size="thumb" seed={exchange.listing.id} type={exchange.listing.type} />
+          <span>{exchange.viewerRole === 'owner' ? 'Your listing' : 'View listing'}</span>
+        </Link>
+      </div>
 
       {/* Always in the page (empty when quiet), so screen readers announce each change. */}
       <div role="status" className={announcement ? 'status-line status-line--success exchange-status-line' : undefined}>
@@ -307,7 +329,7 @@ function ExchangeView({ exchange, meta, profile, flash, onUpdated, onStale }: Ex
             <div className="quiet-actions">
               {viewerCan.start && nextStep.code !== 'hand_over' && (
                 <button type="button" className="link-button" onClick={() => openDialog('start')}>
-                  Already handed over? Mark it
+                  Already handed over? Mark as handed over
                 </button>
               )}
               {viewerCan.cancel && (
@@ -318,8 +340,20 @@ function ExchangeView({ exchange, meta, profile, flash, onUpdated, onStale }: Ex
             </div>
           )}
 
-          <MeetingCard exchange={exchange} meta={meta} onUpdated={updated} onStale={onStale} />
-          <ContactCard exchange={exchange} meta={meta} profile={profile} onUpdated={updated} />
+          <MeetingCard
+            exchange={exchange}
+            meta={meta}
+            onUpdated={updated}
+            onStale={onStale}
+            primaryElsewhere={nextHasPrimary}
+          />
+          <ContactCard
+            exchange={exchange}
+            meta={meta}
+            profile={profile}
+            onUpdated={updated}
+            primaryElsewhere={nextHasPrimary}
+          />
           <RequestDetails exchange={exchange} meta={meta} />
           <History exchange={exchange} meta={meta} />
         </div>
@@ -338,9 +372,7 @@ function ExchangeView({ exchange, meta, profile, flash, onUpdated, onStale }: Ex
               </p>
             </div>
             <Link to={`/listings/${exchange.listing.id}`} className="listing-link">
-              <span className="listing-link__icon" aria-hidden="true">
-                <Icon name={typeIcon(exchange.listing.type)} size={18} />
-              </span>
+              <PostArt kind="offer" size="thumb" seed={exchange.listing.id} type={exchange.listing.type} />
               <span>
                 <span className="listing-link__title">{exchange.listing.title}</span>
                 <span className="small muted">{exchange.viewerRole === 'owner' ? 'Your listing' : 'View listing'}</span>
@@ -549,8 +581,8 @@ function RequestDetails({ exchange, meta }: { exchange: Exchange; meta: Exchange
         <Icon name="swap" size={20} /> The request
       </h2>
       <figure className="request-note">
+        <figcaption className="request-note__label">{asker} wrote</figcaption>
         <blockquote>{exchange.note}</blockquote>
-        <figcaption className="small muted">{asker} wrote</figcaption>
       </figure>
       <dl className="detail-list detail-list--compact">
         <div>

@@ -3,7 +3,7 @@ import type { Exchange } from '../../api/exchanges'
 import { labelFor, type ListingOptions } from '../../api/listings'
 import { relativeDay } from '../../lib/campusTime'
 import { Icon } from '../ui/Icon'
-import { typeIcon } from '../listings/listingDisplay'
+import { PostArt } from '../listings/PostArt'
 import { ExchangeStatusBadge } from './exchangeDisplay'
 import { directionText, type ExchangeMeta } from './exchangeText'
 
@@ -17,9 +17,9 @@ export function ExchangeRow({ exchange, meta }: { exchange: Exchange; meta: Exch
 
   return (
     <li className={`exchange-row${yourMove ? ' exchange-row--your-move' : ''}`}>
-      <span className="exchange-row__icon" aria-hidden="true">
-        <Icon name={typeIcon(exchange.listing.type)} size={20} />
-      </span>
+      {/* The same art as the listing's card (decorative). The exchange doesn't carry the
+          listing's category, so the icon is the type's; the colours and variation match. */}
+      <PostArt kind="offer" size="thumb" seed={exchange.listing.id} type={exchange.listing.type} />
       <div className="exchange-row__main">
         <p className="exchange-row__title">
           <Link to={`/exchanges/${exchange.id}`} className="exchange-row__link">

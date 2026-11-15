@@ -47,9 +47,10 @@ interface PostArtProps {
   seed: string // the post's id (or its title for samples that have no id)
   categorySlug?: string
   type: string // listing type, or a need's first desired type: the icon when the category has none
+  size?: 'card' | 'thumb' // thumb: the small square in list rows (Exchanges, Home)
 }
 
-export function PostArt({ kind, seed, categorySlug, type }: PostArtProps) {
+export function PostArt({ kind, seed, categorySlug, type, size = 'card' }: PostArtProps) {
   const h = hash(seed || 'swapspace')
   const style = {
     '--art-angle': `${h % 360}deg`, // any direction, fixed per post
@@ -64,9 +65,17 @@ export function PostArt({ kind, seed, categorySlug, type }: PostArtProps) {
   const ghost = categoryIcon(categorySlug, type)
   const icon: IconName = type === 'digital_resource' ? 'file' : ghost
   return (
-    <div className={`listing-card__media post-art post-art--${kind}`} style={style} aria-hidden="true">
-      <Icon name={ghost} size={160} strokeWidth={1.25} className="post-art__ghost" />
-      <Icon name={icon} size={56} strokeWidth={1.5} className="post-art__icon" />
+    <div
+      className={
+        size === 'thumb'
+          ? `post-art post-art--thumb post-art--${kind}`
+          : `listing-card__media post-art post-art--${kind}`
+      }
+      style={style}
+      aria-hidden="true"
+    >
+      <Icon name={ghost} size={size === 'thumb' ? 64 : 160} strokeWidth={1.25} className="post-art__ghost" />
+      <Icon name={icon} size={size === 'thumb' ? 22 : 56} strokeWidth={1.75} className="post-art__icon" />
     </div>
   )
 }
