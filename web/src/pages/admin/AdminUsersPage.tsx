@@ -10,6 +10,7 @@ import { Spinner } from '../../components/ui/Feedback'
 import { FormDialog } from '../../components/ui/FormDialog'
 import { Icon } from '../../components/ui/Icon'
 import { Pagination } from '../../components/ui/Pagination'
+import { Avatar } from '../../components/ui/Avatar'
 import { Segmented } from '../../components/ui/Segmented'
 import { EmptyState, ErrorState } from '../../components/ui/StateMessage'
 import { displayEmail } from '../../lib/displayEmail'
@@ -80,24 +81,29 @@ function Users({ profile, options }: { profile: MyProfile; options: ReportOption
     <div className="container page">
       <AdminHeader intro="Accounts on SwapSpace. Every change needs a reason and is recorded with your name." />
 
-      <form className="admin-search" role="search" onSubmit={submitSearch}>
+      {/* The same pill search field as Browse. */}
+      <form className="search-box" role="search" onSubmit={submitSearch}>
         <label className="visually-hidden" htmlFor="admin-user-search">
           Search accounts
         </label>
-        <input
-          id="admin-user-search"
-          className="input"
-          type="search"
-          placeholder="Registration number, email or name"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        <button type="submit" className="button button--secondary">
-          <Icon name="search" size={18} /> Search
+        <div className="search-box__field">
+          <Icon name="search" size={20} className="search-box__icon" />
+          <input
+            id="admin-user-search"
+            className="input search-box__input"
+            type="search"
+            placeholder="Registration number, email or name"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </div>
+        <button type="submit" className="button">
+          Search
         </button>
       </form>
 
-      <div className="admin-filters">
+      {/* Same pattern as Exchanges: the pill switch for the role, link chips for the status. */}
+      <div className="list-toolbar">
         <Segmented
           label="Role"
           items={ROLE_FILTERS.map((f) => ({
@@ -106,14 +112,18 @@ function Users({ profile, options }: { profile: MyProfile; options: ReportOption
             current: f.value === role,
           }))}
         />
-        <Segmented
-          label="Status"
-          items={STATUS_FILTERS.map((f) => ({
-            label: f.label,
-            to: hrefFor({ q, role, status: f.value }),
-            current: f.value === status,
-          }))}
-        />
+        <nav className="filter-chips" aria-label="Status">
+          {STATUS_FILTERS.map((f) => (
+            <Link
+              key={f.value}
+              to={hrefFor({ q, role, status: f.value })}
+              className="filter-chip"
+              aria-current={f.value === status ? 'page' : undefined}
+            >
+              {f.label}
+            </Link>
+          ))}
+        </nav>
       </div>
 
       {/* Always in the page, so screen readers announce each change. */}
@@ -221,6 +231,7 @@ function AccountCard({ user, isMe, roleLabel, superAdminLabel, onAction }: Accou
   const any = can.changeRole || can.suspend || can.reinstate || can.makeSuperAdmin
   return (
     <article className="card admin-row">
+      <Avatar name={user.displayName} className="admin-row__lead" />
       <div className="admin-row__main">
         <h2 className="admin-row__title">
           {user.displayName ?? <span className="muted">No name yet</span>}

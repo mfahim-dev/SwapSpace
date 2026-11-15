@@ -144,7 +144,7 @@ function CaseView({ kase, meta, onUpdated, onStale }: CaseViewProps) {
             <h1 className="exchange-header__title">{name}</h1>
             <div className="exchange-header__meta">
               <span className={`badge badge--${kase.status === 'open' ? 'warning' : 'neutral'}`}>
-                <span className="badge__dot" />
+                <Icon name={kase.status === 'open' ? 'clock' : 'checkCircle'} size={14} />
                 {kase.status === 'open'
                   ? `Open · ${kase.openReportCount} ${kase.openReportCount === 1 ? 'report' : 'reports'}`
                   : 'Closed'}

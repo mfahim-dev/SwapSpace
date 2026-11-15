@@ -1401,6 +1401,8 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 /* The profile form spans two cards with one save bar under them. */
 .profile-form { display: grid; gap: var(--space-6); }
 .section-intro { margin: var(--space-1) 0 0; }
+.detail-section-title + .section-intro { margin-top: calc(var(--space-1) - var(--space-3)); }
+.section-head .detail-section-title + .section-intro { margin-top: var(--space-1); }
 /* Study and languages: programme + semester side by side, each "who can see it" a small
    pill in its label row (like professional profile forms). */
 .details-grid { display: grid; gap: var(--space-5) var(--space-6); }
@@ -1950,7 +1952,10 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .detail-header { display: grid; gap: var(--space-3); }
 .detail-header__title { margin: 0; font-size: var(--text-2xl); overflow-wrap: anywhere; }
 .detail-header p { margin: 0; color: var(--color-text-muted); }
-.detail-section-title { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); font-size: var(--text-xl); }
+/* One heading style for every card on a detail page (listing, need, exchange, profile,
+   person, report case): 19px with the icon in primary (DESIGN.md §3.2 card title). */
+.detail-section-title { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); font-size: var(--text-lg); letter-spacing: -0.02em; }
+.detail-section-title svg { color: var(--color-primary); flex: none; }
 .detail-description { margin: 0; white-space: pre-line; overflow-wrap: anywhere; font-size: var(--text-read); line-height: 1.65; max-width: 68ch; }
 /* Plain text: these are facts, not choices, so nothing here may look clickable. */
 .mode-list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
@@ -1995,7 +2000,7 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .photo-card { display: grid; gap: var(--space-4); }
 .photo-card__top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5); }
 .photo-card__text { flex: 1 1 14rem; min-width: 0; }
-.photo-card__text h2 { margin-bottom: var(--space-2); }
+.photo-card__text h2 { margin-bottom: var(--space-2); font-size: var(--text-lg); letter-spacing: -0.02em; }
 .photo-card__text p { margin: 0; }
 .photo-card__status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .photo-card__pending { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-4); border: 1.5px dashed var(--color-border-strong); border-radius: var(--radius-md); }
@@ -2950,13 +2955,37 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .report-dialog .alert { margin-top: var(--space-4); }
 
 /* --- Moderation (MOD-01 queue, MOD-02 case) --------------------------- */
-.moderation-filters { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); margin-bottom: var(--space-6); }
+/* Row icon (DESIGN.md §6.4): 48px tile, radius 12, muted surface, the icon in primary.
+   Used by the staff list rows so they read like the exchange rows. */
+.row-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  flex: none;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  color: var(--color-primary);
+}
 .case-list { display: grid; gap: var(--space-3); margin: 0 0 var(--space-6); padding: 0; list-style: none; }
-.case-row { position: relative; display: grid; gap: var(--space-2); }
+/* Same grid as .exchange-row: icon, text, and the side column on the right from 40rem. */
+.case-row { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2) var(--space-4); align-items: start; padding: var(--space-4) var(--space-5); }
 .case-row:hover { border-color: var(--color-border-strong); box-shadow: var(--shadow-lift); transform: translateY(-4px); }
-.case-row__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.case-row__title { margin: 0; font-size: var(--text-lg); overflow-wrap: anywhere; }
+.case-row__main { display: grid; gap: var(--space-1); min-width: 0; }
+.case-row__facts { font-size: var(--text-sm); color: var(--color-text-muted); }
+.case-row__reasons { margin-top: var(--space-2) !important; }
+.case-row__side { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.case-row__reports { font-size: var(--text-sm); font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (min-width: 40rem) {
+  .case-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .case-row__side { grid-column: 3; grid-row: 1; flex-direction: column; align-items: flex-end; }
+}
+.case-row__title { margin: 0; font-size: var(--text-read); font-weight: 600; letter-spacing: -0.015em; overflow-wrap: anywhere; }
 .case-row__link { color: var(--color-text); text-decoration: none; }
+/* A title that is a link but not a stretched card link (cards with their own buttons):
+   text colour like every other card title, underlined on hover. */
+.title-link { color: var(--color-text); text-decoration: none; }
+.title-link:hover { color: var(--color-text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
 /* The title link covers the whole card, so the row is one big target (one link per row). */
 .case-row__link::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .case-row__link:focus-visible { outline: none; }
@@ -2977,7 +3006,13 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
-.appeal-card { display: grid; gap: var(--space-3); }
+.appeal-card { display: grid; gap: var(--space-4); }
+.appeal-card__head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2) var(--space-4); align-items: start; }
+.appeal-card__status { grid-column: 2; justify-self: start; }
+@media (min-width: 40rem) {
+  .appeal-card__head { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .appeal-card__status { grid-column: 3; grid-row: 1; justify-self: end; }
+}
 .appeal-card p { margin: 0; }
 .appeal-card__facts { display: grid; gap: var(--space-2); margin: 0; }
 .appeal-card__facts dt { font-size: var(--text-sm); font-weight: 600; color: var(--color-text-muted); }
@@ -2996,20 +3031,19 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .report-dialog .dialog__body { margin: 0 0 var(--space-4); }
 
 /* --- Admin (ADM-01–03, audit log) --------------------------------------- */
-.admin-search { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
-.admin-search .input { flex: 1 1 16rem; min-width: 0; }
-.admin-filters { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-6); }
-/* Four filters don't fit in one row on a phone: let them wrap inside the control instead of
+/* Four roles don't fit in one row on a phone: the switch wraps inside itself instead of
    pushing the page sideways. */
-.admin-filters .segmented { flex-wrap: wrap; max-width: 100%; margin: 0; }
+.list-toolbar .segmented { flex-wrap: wrap; max-width: 100%; }
 .admin-toolbar { display: flex; justify-content: flex-end; margin-bottom: var(--space-4); }
 .admin-audit-filter { max-width: 22rem; margin-bottom: var(--space-6); }
 .admin-list { display: grid; gap: var(--space-3); margin: 0 0 var(--space-6); padding: 0; list-style: none; }
 .admin-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3) var(--space-6); }
-.admin-row--hidden { background: var(--color-surface-muted); }
-.admin-row__main { display: grid; gap: var(--space-1); flex: 999 1 18rem; min-width: 0; }
+/* Hidden reference rows: dashed border like an archived post card (the badge says why). */
+.admin-row--hidden { border-style: dashed; border-color: var(--color-border-strong); }
+.admin-row__lead { flex: none; }
+.admin-row__main { display: grid; gap: var(--space-1); flex: 999 1 12rem; min-width: 0; }
 .admin-row__main p { margin: 0; }
-.admin-row__title { margin: 0; font-size: 1.125rem; overflow-wrap: anywhere; }
+.admin-row__title { margin: 0; font-size: var(--text-read); font-weight: 600; letter-spacing: -0.015em; overflow-wrap: anywhere; }
 .admin-row__email { color: var(--color-text-muted); overflow-wrap: anywhere; }
 .admin-row__description { overflow-wrap: anywhere; }
 .admin-row__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-1); }

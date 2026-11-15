@@ -6,6 +6,7 @@ import { useDocumentTitle } from '../../lib/useDocumentTitle'
 // ADM-05 Programmes: the degree programmes students pick on their profile. Added by admins
 // from the university's real list (never invented, never seeded).
 const config: ReferenceConfig<AdminProgramme> = {
+  icon: 'book',
   noun: 'programme',
   loadKey: 'admin-programmes',
   load: listProgrammes,

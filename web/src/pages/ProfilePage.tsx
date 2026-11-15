@@ -374,7 +374,9 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
 
             <section className="card form" aria-labelledby="about-heading">
               <div>
-                <h2 id="about-heading">About you</h2>
+                <h2 id="about-heading" className="detail-section-title">
+                  <Icon name="user" size={20} /> About you
+                </h2>
                 <p className="muted small section-intro">Everyone on campus sees this part.</p>
               </div>
               <TextField
@@ -444,7 +446,9 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
             <section className="card form" aria-labelledby="study-heading">
               <div className="section-head">
                 <div>
-                  <h2 id="study-heading">Study and languages</h2>
+                  <h2 id="study-heading" className="detail-section-title">
+                    <Icon name="book" size={20} /> Study and languages
+                  </h2>
                   <p className="muted small section-intro">
                     All optional. One setting covers all four; your photo has its own.
                   </p>
@@ -584,7 +588,9 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
           </form>
 
           <section className="card" aria-labelledby="account-heading">
-            <h2 id="account-heading">Account</h2>
+            <h2 id="account-heading" className="detail-section-title">
+              <Icon name="lock" size={20} /> Account
+            </h2>
             <dl className="detail-list">
               <div>
                 <dt>Email</dt>

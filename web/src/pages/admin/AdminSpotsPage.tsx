@@ -5,6 +5,7 @@ import { useDocumentTitle } from '../../lib/useDocumentTitle'
 
 // ADM-03 Campus spots: the real, public places students meet. Never invented.
 const config: ReferenceConfig<AdminSpot> = {
+  icon: 'mapPin',
   noun: 'campus spot',
   loadKey: 'admin-spots',
   load: listSpots,

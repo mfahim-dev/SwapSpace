@@ -3,6 +3,7 @@ import { listAudit, type AuditItem } from '../../api/admin'
 import type { ReportOptions } from '../../api/reports'
 import { AdminHeader, RequireAdmin } from '../../components/admin/AdminShell'
 import { Spinner } from '../../components/ui/Feedback'
+import { Icon } from '../../components/ui/Icon'
 import { Pagination } from '../../components/ui/Pagination'
 import { SelectMenu } from '../../components/ui/SelectMenu'
 import { EmptyState, ErrorState } from '../../components/ui/StateMessage'
@@ -104,6 +105,9 @@ function AuditEntry({ item }: { item: AuditItem }) {
   const changes = changeLines(item.details)
   return (
     <article className="card admin-row audit-entry">
+      <span className="row-icon admin-row__lead" aria-hidden="true">
+        <Icon name="clock" size={22} />
+      </span>
       <div className="admin-row__main">
         <p className="audit-entry__what">
           <strong>{item.actionLabel}</strong>

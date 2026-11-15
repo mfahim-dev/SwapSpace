@@ -593,4 +593,18 @@ Do steps 1–5 before the M7 usability tests, so the tests run on the design tha
 - **Layout:** the right rail is sticky from 1024px. Below 1024px a compact person + listing row sits under the stepper (asked for below 768px; 768–1023 also has the rail at the bottom of the page, so it shows there too). The cards keep the order Your move, Meeting, Contact, Request, History.
 - **Rows:** "Your move" is a 3px brand bar inset from the row's corners (the 4px left border curled). The row icon is the card art as a 48px thumbnail. Exchange responses don't include the listing's category, so it shows the type's icon: same colours and variation, but not the category picture. Adding `listing.category.slug` to the exchange response would fix that (an API change, not made).
 
+**2026-11-16, the rest of the app (step 6, branch `feat/design-v3-screens`, user request: "full consistency"):** the remaining screens now use the same patterns as the exchange path.
+- **One list toolbar:** every list page has a pill switch on the left and link chips on the right (`.list-toolbar`, `.filter-chips`), like Exchanges:
+  - My posts: Listings | Needs, with Active / Archived chips (the underline tabs are gone);
+  - Moderation: status, with All / Listings / Needs / People chips;
+  - Admin Accounts: role, with status chips.
+  Underline tabs are now only used for section navigation (the Moderation and Admin headers).
+- **One row shape for staff lists:** a 48px icon tile (`.row-icon`) or avatar, a 17px/600 title, a muted facts line, and the status on the right. This covers moderation cases, appeals, admin accounts, categories, campus spots, programmes and the audit log. A case shows its report count on the right; the reasons stay as tags.
+- **Titles are text colour, never blue links.** Appeals and photos use `.title-link`, which is underlined on hover.
+- **One heading style inside cards:** `.detail-section-title` is now 19px with an icon in primary, the same as the Exchange page cards. It is used on the listing, need, profile, public profile and report case pages.
+- **Hidden reference rows** have a dashed border, like an archived post, instead of a muted fill that made the "Hidden" badge disappear.
+- **Admin Accounts search** is the same pill field as Browse.
+- **The report case status badge** has an icon (clock / check-circle) like the exchange status badges.
+- Checked at 1366 in light and dark and at 390, with the fake-session preview page.
+
 **Still-valid decisions carried over from v2 (details in `docs/design-v2.md` §11):** Home is a dashboard answering "what should I do now?"; the header owns Post and Browse owns search; Exchanges is a top-level item with a count; suggestion cards match listing cards and never show a score; availability is chosen with chips and shown as a per-day list; campus is required like the display name; one "Who can see these details" setting for study details; the photo is edited from the avatar's pencil; no photo approval step for the pilot (`PHOTO_REVIEW` off); report, moderation, admin and appeal screens are action-first with plain-words dialogs; card tags line up at the bottom; content width grows on large monitors.

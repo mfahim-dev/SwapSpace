@@ -48,7 +48,8 @@ describe('ModerationPage (MOD-01)', () => {
     const row = link.closest('article')!
     expect(row).toHaveTextContent('By Ali Raza')
     expect(row).toHaveTextContent('Asking for money ×2')
-    expect(row).toHaveTextContent('2 reports · Waiting since')
+    expect(row).toHaveTextContent('Waiting since')
+    expect(row).toHaveTextContent('2 reports')
     expect(listMock).toHaveBeenCalledWith({ status: 'open', targetType: undefined, page: 1 })
   })
 

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Spinner } from '../ui/Feedback'
 import { FormDialog } from '../ui/FormDialog'
 import { TextAreaField, TextField } from '../ui/FormFields'
-import { Icon } from '../ui/Icon'
+import { Icon, type IconName } from '../ui/Icon'
 import { EmptyState, ErrorState } from '../ui/StateMessage'
 import { errorMessage } from '../../lib/errorMessage'
 import { fieldErrorsOf } from '../../lib/fieldErrors'
@@ -31,6 +31,7 @@ export interface ReferenceInput {
 
 export interface ReferenceConfig<T extends ReferenceItem> {
   noun: string // "category", "campus spot"
+  icon: IconName // shown in each row's icon tile
   loadKey: string
   load: () => Promise<{ items: T[] }>
   create: (input: ReferenceInput & { name: string }) => Promise<T>
@@ -103,6 +104,9 @@ export function ReferenceAdmin<T extends ReferenceItem>({ config }: { config: Re
             {state.data.items.map((item) => (
               <li key={item.id}>
                 <article className={`card admin-row${item.isActive ? '' : ' admin-row--hidden'}`}>
+                  <span className="row-icon admin-row__lead" aria-hidden="true">
+                    <Icon name={config.icon} size={22} />
+                  </span>
                   <div className="admin-row__main">
                     <h2 className="admin-row__title">{item.name}</h2>
                     {config.hasSlug && config.slugOf && (
