@@ -4,7 +4,8 @@ import { getExchangeSummary } from '../api/exchanges'
 import { useAuth } from '../auth/AuthContext'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { UserMenu } from './UserMenu'
-import { Icon, LogoMark } from '../components/ui/Icon'
+import { BrandLockup, BrandMark } from '../components/ui/BrandLogo'
+import { Icon } from '../components/ui/Icon'
 import { emailName } from '../lib/displayEmail'
 import { initials } from '../lib/initials'
 import { useLoader } from '../lib/useLoader'
@@ -45,8 +46,9 @@ export function SiteHeader() {
     <header className={`site-header${scrolled ? ' is-scrolled' : ''}`}>
       <div className="container site-header__inner">
         <Link to="/" className="brand" aria-label="SwapSpace home">
-          <LogoMark />
-          <span className="brand__name">SwapSpace</span>
+          {/* The full lockup; on small phones only the mark, so Post and the avatar still fit. */}
+          <BrandLockup className="brand__lockup" alt="SwapSpace" />
+          <BrandMark className="brand__compact" alt="SwapSpace" />
         </Link>
 
         {session.status === 'signedIn' && (
