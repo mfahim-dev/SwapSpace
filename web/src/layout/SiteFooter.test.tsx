@@ -9,7 +9,7 @@ describe('SiteFooter', () => {
 
     const help = screen.getByRole('navigation', { name: 'Help' })
     expect(within(help).getByRole('link', { name: 'How an exchange works' })).toHaveAttribute('href', '/help')
-    expect(within(help).getByRole('link', { name: 'System status' })).toHaveAttribute('href', '/status')
+    expect(within(help).queryByRole('link', { name: 'System status' })).not.toBeInTheDocument()
     const trust = screen.getByRole('navigation', { name: 'Trust and safety' })
     expect(within(trust).getByRole('link', { name: 'How to report' })).toHaveAttribute('href', '/help#report-heading')
     expect(screen.getByText(/a signal, not a safety guarantee/)).toBeInTheDocument()

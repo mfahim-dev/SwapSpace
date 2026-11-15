@@ -45,8 +45,8 @@ describe('AdminAuditPage', () => {
 
     expect(await screen.findByText('Changed the role')).toBeInTheDocument()
     expect(screen.getByText('Role: member → moderator')).toBeInTheDocument()
-    expect(screen.getByText('Reason: Appointed for the pilot')).toBeInTheDocument()
-    expect(screen.getByText('Note: Agreed with the department for the pilot.')).toBeInTheDocument()
+    expect(screen.getByText('Reason: Appointed as staff')).toBeInTheDocument()
+    expect(screen.getByText('Note: Agreed with the department.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'SQL notes' })).toHaveAttribute('href', '/listings/listing-1')
     expect(screen.getByText('Status: active → archived')).toBeInTheDocument()
     expect(listAudit).toHaveBeenCalledWith({ action: undefined, page: 1 })

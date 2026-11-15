@@ -90,7 +90,7 @@ export const REINSTATE_REASONS = {
 
 // Why an admin changed someone's role.
 export const ROLE_REASONS = {
-  appointed: "Appointed for the pilot",
+  appointed: "Appointed as staff",
   stepped_down: "Stepped down",
   access_removed: "Access removed",
   other: "Another reason",

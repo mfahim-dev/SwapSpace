@@ -77,7 +77,7 @@ describe('AdminUsersPage (ADM-01)', () => {
     expect(updateMock).not.toHaveBeenCalled()
 
     await user.click(within(dialog).getByRole('radio', { name: 'Moderator' }))
-    await fillReasonAndNote(dialog, user, 'Appointed for the pilot')
+    await fillReasonAndNote(dialog, user, 'Appointed as staff')
     await user.click(within(dialog).getByRole('button', { name: 'Change role' }))
 
     expect(updateMock).toHaveBeenCalledWith('kamal-1', { role: 'moderator', reason: 'appointed', note: NOTE })
