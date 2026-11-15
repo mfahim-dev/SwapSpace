@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { SiteFooter } from './SiteFooter'
 import { SiteHeader } from './SiteHeader'
+import { WelcomeTour } from '../components/tour/WelcomeTour'
 
 // Header + page + footer. On every page change, keyboard and screen-reader focus moves
 // to the start of the new content (otherwise it stays on the link that was clicked,
@@ -53,6 +54,8 @@ export function AppLayout() {
         <Outlet />
       </main>
       <SiteFooter />
+      {/* First sign-in (and "Take the tour" in the account menu). */}
+      <WelcomeTour />
     </>
   )
 }

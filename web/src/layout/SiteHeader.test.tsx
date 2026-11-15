@@ -17,6 +17,20 @@ describe('SiteHeader', () => {
     expect(screen.getByRole('link', { name: 'Post a listing or need' })).toHaveAttribute('href', '/post')
   })
 
+  it('puts Post, the light/dark switch and the account menu in that order, and the tour in the menu', async () => {
+    renderWithAuth(<SiteHeader />, { session: SIGNED_IN, account: { status: 'ready', profile: SARA } })
+
+    const post = screen.getByRole('link', { name: 'Post a listing or need' })
+    const theme = screen.getByRole('button', { name: /^Switch to (dark|light) theme$/ })
+    const account = screen.getByRole('button', { name: 'Your account' })
+    expect(post.compareDocumentPosition(theme) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(theme.compareDocumentPosition(account) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    await userEvent.click(account)
+    expect(screen.getByRole('menuitem', { name: 'Take the tour' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: /mode$/ })).not.toBeInTheDocument()
+  })
+
   it.each([
     ['/listings', 'Browse listings and needs'],
     ['/needs', 'Browse listings and needs'],

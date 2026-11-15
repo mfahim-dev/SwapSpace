@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
-import { applyTheme, currentTheme, type Theme } from '../lib/theme'
 import { displayEmail } from '../lib/displayEmail'
 import { setSearchShortcutEnabled, useSearchShortcutEnabled } from '../lib/searchShortcut'
+import { openWelcomeTour } from '../lib/welcomeTour'
 import { Icon } from '../components/ui/Icon'
 import { Avatar } from '../components/ui/Avatar'
 
-// The account menu behind the avatar: profile, theme and log out in one place, so the
-// header shows only Post + the avatar instead of four separate controls.
+// The account menu behind the avatar: profile, staff areas, the tour, the "/" switch and log
+// out. The light/dark switch sits in the header itself, next to the avatar (user request
+// 2026-11-16), so it is one click away on every screen.
 //
 // It follows the WAI-ARIA menu-button pattern: the avatar is a button with
 // aria-haspopup/aria-expanded; the popup is a role="menu" of role="menuitem"s. Keyboard:
@@ -33,12 +34,10 @@ export function UserMenu({
   onSignOut,
 }: UserMenuProps) {
   const [open, setOpen] = useState(false)
-  const [theme, setTheme] = useState<Theme>(currentTheme)
   const searchShortcut = useSearchShortcutEnabled()
   const rootRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
-  const nextTheme: Theme = theme === 'dark' ? 'light' : 'dark'
 
   const items = () =>
     Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"]') ?? [])
@@ -93,11 +92,6 @@ export function UserMenu({
     }
   }
 
-  function switchTheme() {
-    applyTheme(nextTheme)
-    setTheme(nextTheme)
-  }
-
   return (
     <div className="user-menu" ref={rootRef}>
       <button
@@ -138,9 +132,17 @@ export function UserMenu({
                 Admin
               </Link>
             )}
-            <button type="button" role="menuitem" className="user-menu__item" onClick={switchTheme}>
-              <Icon name={nextTheme === 'dark' ? 'moon' : 'sun'} size={18} />
-              Switch to {nextTheme} mode
+            <button
+              type="button"
+              role="menuitem"
+              className="user-menu__item"
+              onClick={() => {
+                close(false)
+                openWelcomeTour()
+              }}
+            >
+              <Icon name="lightbulb" size={18} />
+              Take the tour
             </button>
             {/* WCAG 2.1.4: a single-key shortcut ("/" on Browse) must be possible to turn off. */}
             <button

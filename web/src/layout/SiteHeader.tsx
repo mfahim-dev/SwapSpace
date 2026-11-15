@@ -115,6 +115,8 @@ export function SiteHeader() {
               Post
             </Link>
           )}
+          {/* Signed in, left to right: Post, light/dark, avatar (the account menu). */}
+          {session.status === 'signedIn' && <ThemeToggle />}
           {session.status === 'signedIn' && (
             <UserMenu
               name={profile?.displayName ?? emailName(session.email)}
