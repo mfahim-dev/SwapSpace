@@ -176,7 +176,7 @@ function Hero({ statusLabels }: { statusLabels: string[] }) {
       <div className="lp-wrap lp-hero__copy">
         <p className="lp-chip">
           <span className="lp-chip__dots" aria-hidden="true" />
-          Campus pilot · COMSATS Abbottabad
+          Campus only · COMSATS Abbottabad
         </p>
         <h1 id="hero-heading" className="lp-hero__title">
           <span className="lp-line">

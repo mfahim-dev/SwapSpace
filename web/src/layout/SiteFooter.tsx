@@ -22,8 +22,8 @@ export function SiteFooter() {
             </p>
             <p className="site-footer__tagline">Share what you know. Exchange what you need.</p>
             <p>
-              SwapSpace is a campus pilot. Being a campus member is a signal, not a safety guarantee, so meet at a
-              listed campus spot.
+              SwapSpace is for COMSATS Abbottabad students. Being a campus member is a signal, not a safety
+              guarantee, so meet at a listed campus spot.
             </p>
           </div>
 
@@ -40,9 +40,6 @@ export function SiteFooter() {
               </li>
               <li>
                 <Link to="/help#change-heading">Changing your mind</Link>
-              </li>
-              <li>
-                <Link to="/status">System status</Link>
               </li>
             </ul>
           </nav>
@@ -69,7 +66,7 @@ export function SiteFooter() {
         </div>
 
         <div className="site-footer__bottom">
-          <p>© {YEAR} SwapSpace · A student pilot for one campus</p>
+          <p>© {YEAR} SwapSpace · For COMSATS Abbottabad students</p>
           <p>No money, no ads. Campus email only.</p>
         </div>
       </div>

@@ -445,7 +445,7 @@ Behaviour, data and states are unchanged from v2 unless a row says otherwise. "v
 ### 11.1 Landing (PUB-01), rebuilt from the prototype
 Top to bottom:
 1. **Header** (signed-out version, §6.10).
-2. **Hero:** small chip "Campus pilot · COMSATS Abbottabad" with a coral and a blue dot; h1 with "need" in `--color-need-solid` and "on campus." in `--color-primary`; lead; **Join with campus email** (primary large) + **See how it works** (link with arrow, scrolls to the steps); fine print.
+2. **Hero:** small chip "Campus only · COMSATS Abbottabad" with a coral and a blue dot; h1 with "need" in `--color-need-solid` and "on campus." in `--color-primary`; lead; **Join with campus email** (primary large) + **See how it works** (link with arrow, scrolls to the steps); fine print.
 3. **Product stage** (§6.11) with the entrance and the status loop.
 4. **Statement:** "A calculator in a drawer. Notes from last semester. Two free hours and a good grasp of Python. Someone on campus needs exactly that." Faint words light up on scroll; without JavaScript the last sentence is in text colour.
 5. **What you can exchange** (`--color-bg-alt`): eyebrow, h2 "Things, notes and know-how.", lead, then five tiles in a 12-column grid: Physical items (7 columns, three sample items), Skill or help (5, brand fill, chip marquee), Digital notes (4, the rights tick), Exchange modes (4, five chips with a one-line meaning), Suggestions (4, need-solid fill, reason + ✓ chips, "No scores. Nothing is ever sent for you."). Below 1000px: items, skills and suggestions full width, notes and modes side by side; below 640px all full width.

@@ -64,7 +64,7 @@ export const MODERATION_OPTIONS: ReportOptions = {
       { code: 'appeal_accepted', label: 'Appeal accepted' },
     ],
     roleReasons: [
-      { code: 'appointed', label: 'Appointed for the pilot' },
+      { code: 'appointed', label: 'Appointed as staff' },
       { code: 'stepped_down', label: 'Stepped down' },
     ],
     roles: [
