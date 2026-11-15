@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
-import { LogoMark } from '../components/ui/Icon'
+import { BrandLockup } from '../components/ui/BrandLogo'
 
 // The footer: who we are and the safety line on the left; help and trust links in two short
 // columns; a bottom bar with the pilot note. It doesn't repeat the header's navigation, and
@@ -18,8 +18,7 @@ export function SiteFooter() {
         <div className="site-footer__grid">
           <div className="site-footer__about">
             <p className="brand">
-              <LogoMark size={26} />
-              <span>SwapSpace</span>
+              <BrandLockup />
             </p>
             <p className="site-footer__tagline">Share what you know. Exchange what you need.</p>
             <p>

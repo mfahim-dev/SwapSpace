@@ -27,10 +27,11 @@ export function ExchangeMetaGate({ children }: { children: (meta: ExchangeMeta) 
 // One style per status, the same everywhere (HCI: consistency; DESIGN.md §6.3). Always icon +
 // the API's word. Declined is crimson danger, never the coral Need colour.
 const STATUS_STYLES: Record<string, { tone: string; icon: IconName }> = {
+  // All soft tints (user decision 2026-11-16): solid blue is only for primary buttons.
   pending: { tone: 'warning', icon: 'clock' },
   accepted: { tone: 'info', icon: 'check' },
-  in_progress: { tone: 'brand', icon: 'arrowRight' },
-  completed: { tone: 'success', icon: 'checkCircle' },
+  in_progress: { tone: 'info', icon: 'arrowRight' },
+  completed: { tone: 'neutral', icon: 'checkCircle' },
   rejected: { tone: 'danger', icon: 'x' },
   cancelled: { tone: 'neutral', icon: 'ban' },
 }
@@ -115,15 +116,15 @@ export function StepperView({ current, label = 'Progress', labels = STEPS, ended
             </span>
             <span className="stepper__label">
               {step}
-              <span className="visually-hidden">
-                {state === 'done'
-                  ? ' (done)'
-                  : state === 'current'
-                    ? ' (current step)'
-                    : state === 'todo'
-                      ? ' (to do)'
-                      : ''}
-              </span>
+              {/* The space sits outside the hidden span, so screen readers say "Pending (done)". */}
+              {state !== 'ended' && (
+                <>
+                  {' '}
+                  <span className="visually-hidden">
+                    {state === 'done' ? '(done)' : state === 'current' ? '(current step)' : '(to do)'}
+                  </span>
+                </>
+              )}
             </span>
           </li>
         )

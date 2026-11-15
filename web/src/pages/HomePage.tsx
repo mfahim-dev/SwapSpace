@@ -51,7 +51,7 @@ function Dashboard({ profile }: { profile: MyProfile }) {
             name={profile.displayName}
             fallback={emailName(profile.email)}
             photoUrl={profile.photo?.url}
-            size="lg"
+            size="xl"
           />
         </EditableAvatar>
         <div className="home-welcome__text">
@@ -256,7 +256,7 @@ function NewOnCampus({ meta }: { meta: ExchangeMeta }) {
       )}
       {state.status === 'ready' &&
         (state.data.items.length > 0 ? (
-          <ul className="listing-grid">
+          <ul className="listing-grid listing-grid--browse">
             {state.data.items.map((listing) => (
               <li key={listing.id}>
                 <ListingCard listing={listing} options={meta.options} href={`/listings/${listing.id}`} />

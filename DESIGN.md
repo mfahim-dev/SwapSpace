@@ -275,14 +275,16 @@ Pill shape, Geist 600, never wrap (`white-space: nowrap`), min heights: default 
 
 | Status | Label | Style | Icon |
 |---|---|---|---|
-| pending | Pending | warning bg/text | clock |
-| accepted | Accepted | info bg/text | check |
-| in_progress | In progress | brand fill, on-brand | arrow-right |
-| completed | Completed | success bg/text | check-circle |
-| rejected | Declined | danger bg/text | x |
-| cancelled | Cancelled | muted bg/text | slashed circle |
+| pending | Pending | warning tint (amber) | clock |
+| accepted | Accepted | info tint (blue) | check |
+| in_progress | In progress | info tint (blue) | arrow-right |
+| completed | Completed | neutral tint | check-circle |
+| rejected | Declined | danger tint (crimson) | x |
+| cancelled | Cancelled | neutral tint | slashed circle |
 
-- **Kind badge** on suggestions: Mutual match = success badge + swap icon; Relevant suggestion = neutral badge + lightbulb.
+Status badges are always soft tints (user decision 2026-11-16): solid blue is only for primary buttons. The icon tells same-coloured statuses apart.
+
+- **Kind badge** on suggestions: Mutual match = offer tint (`--color-primary-soft` + primary text) + swap icon; Relevant suggestion = neutral badge + lightbulb. Kind badge and type tag sit on one row.
 - **Role / state badges** (Super admin = brand fill; Moderator, Admin = neutral; Suspended, Hidden = danger / muted) keep their v2 meaning with v3 tokens.
 - **Count badge:** 22px pill, brand fill; its `aria-label` says what it counts ("2 need your action").
 
@@ -290,7 +292,7 @@ Pill shape, Geist 600, never wrap (`white-space: nowrap`), min heights: default 
 - **Card:** `--color-surface`, 1px `--color-border`, radius 20, padding 20–24. Clickable card: the title is the link and the whole card takes hover (lift 4px + `--shadow-lift` + border `--color-border-strong`) and focus. Text is clamped with an ellipsis (title 3 lines, description 2–3), never cut mid-word.
 - **Listing card:** starts with the 132px media panel (§7), then type tag, title, description, tags pushed to the bottom so they line up across a row, one-line footer (long names end in "…", the date never wraps).
 - **Need card:** no media panel; the coral "Need" pill sits above the title.
-- **Suggestion card:** same grid, media panel and title style as a listing card; kind badge; the API's reason in a need-soft box; at most 3 ✓ chips (primary-soft) + "+N more"; "Why this suggestion?" opens the SUG-02 dialog; actions at the bottom: Request exchange, Not useful. No score anywhere.
+- **Suggestion card:** same grid, media frame and title style as a listing card; kind badge and type (one row when they fit); the need-soft box (in mixed lists such as Home: "Matches your need", the need's title on one line cut with "…", and **Open** on its own line; under a need's own heading: the API's reason sentence); then **Request exchange** with two quiet 14px links on one row below it, "Why this suggestion?" (opens SUG-02 with every reason) and "Not useful". No "why" chips on the card (user decision 2026-11-16, to keep it near listing-card height at Browse width). No score anywhere.
 - **Row** (exchanges, action rows): a card with a 44–48 icon tile (radius 12, `--color-surface-muted`), text block, trailing badge or action.
 - **Overview tile** (Home): a card with icon tile, big count (32px, 620, tabular), label and sub-label. "Your move" uses the selected style when the count is above 0.
 - **What's next panel:** radius 28, padding 28–32, `--color-primary-soft` background, "Your move" / "Their move" label in primary, title 21–24px, then exactly the buttons `viewerCan` allows.
@@ -553,5 +555,42 @@ Do steps 1–5 before the M7 usability tests, so the tests run on the design tha
 - **Landing:** "How an exchange works" ends with a link to `/help`; exchange-mode chips use the labels and descriptions from `/listing-options` (the prototype's sentences are only the fallback); status badges use `/exchange-options` labels. The optional campus photo panel is left out until a real photo exists.
 - **User feedback (same day):** the theme switch is now one quick 200ms page cross-fade (View Transitions) instead of a 450ms per-element fade; in-page links scroll smoothly as in the prototype (§5.3); the stage status loop starts when 10% of the stage is on screen (at 25% it looked frozen on a laptop's first screen).
 - Checked: landing at 1440 (light + dark) and 390; Home, Browse, Listing and Exchange at 1440 and 390 in both themes, with fake data. Contrast pairs are the §2.2 values (not re-measured on screenshots).
+
+**2026-11-16, logo and Home polish (branch `feat/brand-home-polish`, user request):**
+- **New logo** (`web/public/brand/`): the lockup in the header and footer (28px; `lockup.svg` / `lockup-dark.svg` chosen by the theme attribute in CSS), the mark alone under 400px and on the auth card, and `favicon.svg` as the tab icon. The logo's own gradients are the brand mark, an accepted exception to §1's "no gradients" (they appear nowhere else).
+- **Mutual match** uses the blue offer tint, not green; v3 has no green accent for kinds.
+- **Home grids** (Suggested for you, New on campus, and the Suggestions page) use auto-fill columns at least 21rem wide: 3 on a desktop, 2 on a tablet, 1 on a phone. The old 17rem grid made 4 columns for 3 cards, so they were squeezed to 277px and suggestion cards grew to 770px tall.
+- **Spacing:** 32px between Home sections, 24px inside cards. The welcome avatar is 72px, and its initials sit on a surface circle with a strong ring so the avatar shows on the muted page.
+- **Screen-reader fix:** visually hidden text never starts with a space inside its span (the space goes outside), or names run together ("Openyour need", "2waiting for you").
+
+**2026-11-16, card art (user request):**
+- **Listings have no photos yet:** no image column, no `listing_images` table, no upload route. So every card shows **category art** in a fixed 16:10 frame (the frame a photo will use later, so card height won't change).
+- The art: one line icon per category (13 starter slugs; unknown ones fall back to the type icon), 56px and slightly off-centre, a faint larger copy behind it, and a soft two-stop gradient from tokens (blue tint for offers, coral for needs).
+- Angle, tint strength and icon position come from the post id, so a post always looks the same. It is decorative: `aria-hidden`, no text.
+- **Need cards now have the frame too** (coral), replacing §6.4's "no media panel", at the user's request.
+- The art gradient is a second accepted exception to §1's "no gradient card backgrounds", next to the logo.
+- **Home grids use Browse's rule again** (16rem minimum, 20px gap), so Home cards are the same width as Browse cards (about 280px). At that width a suggestion's kind badge and type can wrap to two rows instead of being cut.
+
+**2026-11-16, compact suggestion card (user decision):** the "why" chips left the card (all reasons stay in "Why this suggestion?"), and that link plus "Not useful" became one quiet row under Request exchange. At Browse width (277px) a suggestion card is 619px tall, against 821px before and 529px for a listing card.
+
+**2026-11-16, Browse and card header (user request):**
+- **One card structure** for listing, need and suggestion cards:
+  - the type sits on the art as a small overlay badge (top-left, a pill on a translucent surface with blur), with status top-right and a suggestion's kind bottom-left;
+  - the category is a one-line eyebrow above the title, cut with "…".
+  - The overlay blur is a small accepted exception to §1's "glass only in the header and dialog backdrop".
+- **Card footer:** your own posts say "You" with a small "Your post" tag. Other names are cut with "…", and the date reads "11 Nov" (`<time>`) and never wraps.
+- **Art:** the gradient angle can be any direction (fixed per post id). Digital notes show a document icon in front of the category's faint icon, so notes and skills in the same category look different.
+- **Filters:** compact wrapping chips (36px, 44px on touch screens) with a filled blue selected state. The heading shows how many filters are on, and "Clear all" appears only when a filter or search is active.
+- **Sort** moved to the results header, right-aligned next to the count, and is hidden when there are no results.
+- **Phones (under 768px):** a "Filters" button opens a bottom sheet (native modal dialog) with a sticky "Show N listings" button; the search is full width. From 768px the sidebar shows (15rem, 16rem from 1024px).
+
+**2026-11-16, Exchanges list and Exchange page (user request):**
+- **One primary action per screen.** When the "Your move" card has a primary button, the Meeting card's buttons and the Contact card's default Share button are secondary (`primaryElsewhere`). A form the student opens on purpose (the meeting editor, Change contact) keeps its primary submit. Checked: every exchange state shows exactly one primary button.
+- **Exchanges list:** Open | Past stays the pill switch; All / Received / Sent are link chips (`.filter-chip`, the same look as Browse's filter chips, current one filled blue).
+- **Status badges** are all soft tints (table above).
+- **Safety text once:** the "Meeting safely" box in the right rail; the Meeting card shows only the allowed time window.
+- **"You wrote"** is a small label above the quote. **"Already handed over? Mark as handed over"** replaces "Mark it". Cancel still opens the confirm dialog that states the consequence (reason required, contact details removed for both, can't be undone).
+- **Layout:** the right rail is sticky from 1024px. Below 1024px a compact person + listing row sits under the stepper (asked for below 768px; 768–1023 also has the rail at the bottom of the page, so it shows there too). The cards keep the order Your move, Meeting, Contact, Request, History.
+- **Rows:** "Your move" is a 3px brand bar inset from the row's corners (the 4px left border curled). The row icon is the card art as a 48px thumbnail. Exchange responses don't include the listing's category, so it shows the type's icon: same colours and variation, but not the category picture. Adding `listing.category.slug` to the exchange response would fix that (an API change, not made).
 
 **Still-valid decisions carried over from v2 (details in `docs/design-v2.md` §11):** Home is a dashboard answering "what should I do now?"; the header owns Post and Browse owns search; Exchanges is a top-level item with a count; suggestion cards match listing cards and never show a score; availability is chosen with chips and shown as a per-day list; campus is required like the display name; one "Who can see these details" setting for study details; the photo is edited from the avatar's pencil; no photo approval step for the pilot (`PHOTO_REVIEW` off); report, moderation, admin and appeal screens are action-first with plain-words dialogs; card tags line up at the bottom; content width grows on large monitors.

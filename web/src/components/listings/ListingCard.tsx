@@ -1,15 +1,18 @@
 import { Link } from 'react-router'
 import { labelFor, type Listing, type ListingOptions } from '../../api/listings'
-import { formatShortDate } from '../../lib/format'
 import { Icon } from '../ui/Icon'
-import { mediaSurface, statusBadge, typeIcon } from './listingDisplay'
-import { Avatar } from '../ui/Avatar'
+import { statusBadge, typeIcon } from './listingDisplay'
+import { PostArt } from './PostArt'
+import { CardFooter } from './CardFooter'
 
 // The fields a card needs. The create form's live preview passes a draft with the same shape.
 export type ListingCardData = Pick<
   Listing,
   'type' | 'title' | 'description' | 'exchangeModes' | 'condition' | 'status' | 'owner' | 'createdAt'
-> & { category: { name: string } | null }
+> & {
+  id?: string // seeds the card art; drafts and samples have none (the title is used instead)
+  category: { name: string; slug?: string } | null
+}
 
 interface ListingCardProps {
   listing: ListingCardData
@@ -35,20 +38,21 @@ export function ListingCard({
     <article
       className={`card listing-card${href ? ' card--interactive' : ''}${archived ? ' listing-card--archived' : ''}`}
     >
-      {/* Media panel (DESIGN.md §6, 2026-11-10): one 132px panel on every listing card, so a
-          grid keeps one rhythm. The owner's own photo goes here once listing photos exist;
-          until then the fallback: a soft surface with the type icon. Decorative only (the
-          type pill below names the type), so hidden from screen readers. */}
-      <ListingMedia type={listing.type} />
+      {/* Media (DESIGN.md §6.4, §7): a fixed 16:10 frame on every card. The art is decorative;
+          the type badge on it is real text (screen readers read it before the title). */}
+      <div className="listing-card__media-wrap">
+        <ListingMedia type={listing.type} seed={listing.id ?? listing.title} categorySlug={listing.category?.slug} />
+        <span className="media-badge">
+          <Icon name={typeIcon(listing.type)} size={14} />
+          {listing.type ? labelFor(options.types, listing.type) : 'Type not chosen yet'}
+        </span>
+        {archived && <span className={`media-badge media-badge--end media-badge--${badge.tone}`}>{badge.label}</span>}
+      </div>
       <div className="listing-card__body">
-        <div className="listing-card__meta">
-          <span className={`type-pill type-pill--${listing.type}`}>
-            <Icon name={typeIcon(listing.type)} size={14} />
-            {listing.type ? labelFor(options.types, listing.type) : 'Type not chosen yet'}
-          </span>
-          <span className="listing-card__category">{listing.category?.name ?? 'No category yet'}</span>
-          {archived && <span className={`badge badge--${badge.tone} listing-card__status`}>{badge.label}</span>}
-        </div>
+        {/* The category: one line above the title, cut with "…" (full name on hover). */}
+        <p className="listing-card__category" title={listing.category?.name}>
+          {listing.category?.name ?? 'No category yet'}
+        </p>
 
         <Heading className="listing-card__title">
           {/* "Stretched link": the whole card is clickable, but only the title is the link,
@@ -77,25 +81,13 @@ export function ListingCard({
           </ul>
         )}
 
-        <div className="listing-card__footer">
-          {showOwner && (
-            <span className="listing-card__owner">
-              <Avatar name={listing.owner.displayName} fallback={'S'} photoUrl={listing.owner.photoUrl} size="sm" />
-              <span className="listing-card__owner-name">{listing.owner.displayName ?? 'SwapSpace member'}</span>
-            </span>
-          )}
-          <span className="small muted">Posted {formatShortDate(listing.createdAt)}</span>
-        </div>
+        <CardFooter owner={listing.owner} createdAt={listing.createdAt} showOwner={showOwner} />
       </div>
     </article>
   )
 }
 
-// The card media panel on its own, shared with the suggestion card so both look the same.
-export function ListingMedia({ type }: { type: string }) {
-  return (
-    <div className={`listing-card__media listing-card__media--${mediaSurface(type)}`} aria-hidden="true">
-      <Icon name={typeIcon(type)} size={44} strokeWidth={1.5} />
-    </div>
-  )
+// The card media on its own, shared with the suggestion card so both look the same.
+export function ListingMedia({ type, seed, categorySlug }: { type: string; seed: string; categorySlug?: string }) {
+  return <PostArt kind="offer" seed={seed} categorySlug={categorySlug} type={type} />
 }

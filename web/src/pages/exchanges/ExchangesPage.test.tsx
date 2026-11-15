@@ -58,6 +58,8 @@ describe('ExchangesPage', () => {
     expect(await screen.findByText('2 open exchanges')).toBeInTheDocument()
     expect(screen.getByText('Your move:')).toBeInTheDocument()
     expect(screen.getByText('Confirm the suggested meeting')).toBeInTheDocument()
+    // Status badges are soft tints, never the solid blue of primary buttons.
+    expect(screen.getAllByText('Accepted')[0]!.closest('.badge')).toHaveClass('badge--info')
     // Each row links to its exchange.
     expect(screen.getByRole('link', { name: 'Casio fx-991ES calculator' })).toHaveAttribute('href', '/exchanges/x1')
   })
@@ -75,6 +77,22 @@ describe('ExchangesPage', () => {
     expect(vi.mocked(listExchanges)).toHaveBeenCalledWith(
       expect.objectContaining({ role: 'sent', status: ['completed', 'rejected', 'cancelled'] }),
     )
+  })
+
+  it('uses the pill switch for Open | Past and filter chips for All / Received / Sent', async () => {
+    vi.mocked(listExchanges).mockResolvedValue(page([]))
+    renderWithAuth(<ExchangesPage />, {
+      path: '/exchanges',
+      route: '/exchanges?view=past&role=sent',
+      session: SIGNED_IN,
+      account: { status: 'ready', profile: undefined } as never,
+    })
+    await screen.findByText('Nothing here yet')
+    const chips = screen.getByRole('navigation', { name: 'Sent or received' })
+    expect(within(chips).getByRole('link', { name: 'Sent' })).toHaveAttribute('aria-current', 'page')
+    expect(within(chips).getByRole('link', { name: 'Sent' })).toHaveClass('filter-chip')
+    expect(within(chips).getByRole('link', { name: 'All' })).toHaveAttribute('href', '/exchanges?view=past')
+    expect(screen.getByRole('link', { name: 'Past' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('shows an empty state for open exchanges', async () => {

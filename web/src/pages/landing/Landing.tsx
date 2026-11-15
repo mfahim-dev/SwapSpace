@@ -313,7 +313,7 @@ function Stage({ statusLabels }: { statusLabels: string[] }) {
             </div>
             <div className="lp-card__body">
               <div className="lp-card__tags">
-                <span className="badge badge--success">
+                <span className="badge badge--offer">
                   <Icon name="swap" size={14} />
                   Mutual match
                 </span>

@@ -236,7 +236,23 @@ html { scroll-behavior: smooth; }
   letter-spacing: -0.03em;
 }
 .brand:hover { color: var(--color-text); }
-.brand__mark { flex: none; color: var(--color-brand); }
+
+/* Brand logo (components/ui/BrandLogo.tsx): the light or dark file, chosen by the theme. */
+.brand-logo { display: inline-flex; flex: none; }
+.brand-logo img { display: block; max-width: none; }
+.brand-logo__dark { display: none !important; }
+:root[data-theme='dark'] .brand-logo__light { display: none !important; }
+:root[data-theme='dark'] .brand-logo__dark { display: block !important; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .brand-logo__light { display: none !important; }
+  :root:not([data-theme]) .brand-logo__dark { display: block !important; }
+}
+.brand__compact { display: none; }
+/* Small phones: only the mark, so brand + Post + avatar stay on one row. */
+@media (max-width: 24.99rem) {
+  .brand__lockup { display: none; }
+  .brand__compact { display: inline-flex; }
+}
 
 .site-nav {
   order: 3;
@@ -275,7 +291,6 @@ html { scroll-behavior: smooth; }
   .site-header__inner { column-gap: var(--space-2); }
   .site-header__actions { gap: var(--space-1); }
   .site-header__actions .button { padding-inline: var(--space-3); }
-  .brand { font-size: 1.125rem; gap: var(--space-1); }
   .avatar-button { padding-right: 0.125rem; }
   .site-nav__links { gap: var(--space-1); flex-wrap: nowrap; }
   .nav-link { padding-inline: var(--space-1); font-size: var(--text-secondary); }
@@ -663,6 +678,8 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .badge--danger { background: var(--color-danger-bg); color: var(--color-danger-text); }
 .badge--info { background: var(--color-info-bg); color: var(--color-info-text); }
 .badge--brand { background: var(--color-brand); color: var(--color-on-brand); }
+/* Offer tint: blue text on the blue tint (Mutual match). v3 has no green accent for kinds. */
+.badge--offer { background: var(--color-primary-soft); color: var(--color-primary-soft-text); }
 .badge--neutral { background: var(--color-surface-muted); color: var(--color-text-muted); }
 .badge__dot { width: 0.4rem; height: 0.4rem; border-radius: 50%; background: currentColor; }
 
@@ -1260,15 +1277,17 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .home-welcome {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  margin-bottom: var(--space-7);
+  gap: var(--space-5);
+  margin-bottom: var(--space-8);
 }
+/* Initials sit on a surface circle with a ring, so the avatar is visible on the muted page. */
+.home-welcome .avatar:not(.avatar--photo) { background: var(--color-surface); box-shadow: inset 0 0 0 1px var(--color-border-strong); }
 .home-welcome__text { min-width: 0; }
 /* Smaller than before: the greeting shouldn't dominate the page. */
-.home-welcome h1 { margin: 0; font-size: clamp(1.75rem, 1.35rem + 1.3vw, 2.375rem); line-height: 1.08; overflow-wrap: anywhere; }
-.home-welcome p { margin: 0.15rem 0 0; font-size: var(--text-sm); color: var(--color-text-muted); overflow-wrap: anywhere; }
+.home-welcome h1 { margin: 0; font-size: clamp(1.75rem, 1.35rem + 1.3vw, 2.5rem); line-height: 1.08; letter-spacing: -0.04em; overflow-wrap: anywhere; }
+.home-welcome p { margin: var(--space-1) 0 0; font-size: var(--text-secondary); color: var(--color-text-muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
-.home-sections { display: grid; gap: var(--space-10); }
+.home-sections { display: grid; gap: var(--space-8); }
 
 /* Overview: three status tiles (your move + waiting = all open exchanges, so no overlap). */
 .stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
@@ -1654,23 +1673,135 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 /* (hover lift comes from .card--interactive) */
 .listing-card--archived { border-style: dashed; border-color: var(--color-border-strong); }
 /* A real photo goes on top once item photos exist (DESIGN.md §6); no placeholder strip. */
-/* Media panel: 132px, full width, photo (cover) or the fallback icon on a soft surface.
-   Icon contrast measured 2026-11-10: 10.1-10.5 light, 8.1-8.2 dark (DESIGN.md §6). */
+/* Card media (DESIGN.md §6.4, §7): a fixed 16:10 frame on every listing, need and
+   suggestion card, the same height with or without a photo. Until listings have photos it
+   holds the category art (components/listings/PostArt.tsx). The card's overflow: hidden
+   gives it the card's top corners. */
 .listing-card__media {
+  position: relative;
   display: grid;
   place-items: center;
   flex: none;
-  height: 132px;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface-muted);
   color: var(--color-primary);
 }
-.listing-card__media svg { stroke-width: 1.5; }
-.listing-card__media--soft { background: var(--color-primary-soft); }
 .listing-card__media img { width: 100%; height: 100%; object-fit: cover; }
-.listing-card__body { display: flex; flex-direction: column; gap: var(--space-3); flex: 1; padding: var(--space-5); }
+.listing-card__media--soft { background: var(--color-primary-soft); }
+
+/* Category art: a soft two-stop gradient from the tokens (blue tint for offers, coral tint
+   for needs), angle and strength fixed per post (PostArt sets the custom properties); one
+   large line icon a little off-centre, and a faint bigger copy behind it. Decorative. */
+.post-art {
+  --art-solid: var(--color-primary);
+  --art-soft: var(--color-primary-soft);
+  --art-ink: var(--color-primary);
+  background: linear-gradient(
+    var(--art-angle, 160deg),
+    color-mix(in srgb, var(--art-solid) var(--art-strength, 8%), var(--art-soft)),
+    color-mix(in srgb, var(--art-soft) 40%, var(--color-surface))
+  );
+  color: var(--art-ink);
+}
+.post-art--need {
+  --art-solid: var(--color-need-solid);
+  --art-soft: var(--color-need-soft);
+  --art-ink: var(--color-need);
+}
+.post-art__icon {
+  position: absolute;
+  left: var(--art-x, 44%);
+  top: var(--art-y, 50%);
+  width: 56px;
+  height: 56px;
+  transform: translate(-50%, -50%);
+}
+.post-art__ghost {
+  position: absolute;
+  right: -8%;
+  bottom: -22%;
+  width: 62%;
+  height: auto;
+  aspect-ratio: 1;
+  opacity: 0.1;
+  transform: rotate(var(--art-tilt, -10deg));
+}
+/* Thumbnail: the same art as a small square (list rows, the exchange's listing link). */
+.post-art--thumb {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+}
+.post-art--thumb .post-art__icon { width: 22px; height: 22px; left: 50%; top: 50%; }
+.post-art--thumb .post-art__ghost { right: -30%; bottom: -30%; width: 90%; }
+
+/* Exchange page on phones and tablets: who and what in one row under the progress (the side
+   column with the full card is at the end of the page there). */
+.exchange-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-4); margin: calc(var(--space-4) * -1) 0 var(--space-6); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+.exchange-summary a { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--touch-target); min-width: 0; color: var(--color-text); font-weight: 600; text-decoration: none; }
+.exchange-summary a > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline; text-decoration-color: var(--color-border-strong); text-underline-offset: 0.2em; }
+.exchange-summary .post-art--thumb { width: 2.25rem; height: 2.25rem; }
+.exchange-summary .post-art--thumb .post-art__icon { width: 18px; height: 18px; }
+@media (min-width: 64rem) {
+  .exchange-summary { display: none; }
+}
+.listing-card__body { display: flex; flex-direction: column; gap: var(--space-3); flex: 1; padding: var(--space-6); }
 .listing-card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .listing-card__category { font-size: var(--text-sm); color: var(--color-text-muted); }
+/* The category as a one-line eyebrow above the title, cut with "…" (full name in title=). */
+.listing-card__body > .listing-card__category {
+  margin: 0 0 calc(var(--space-1) * -1);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The media frame plus the badges on it (type top-left, status top-right, suggestion kind
+   bottom-left). Small pills on a translucent surface so they read on any art or photo; not
+   clickable (the card's title link sits underneath). */
+.listing-card__media-wrap { position: relative; flex: none; }
+.media-badge {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: calc(100% - 2 * var(--space-3));
+  padding: 0.3125rem 0.65rem;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-surface) 86%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.media-badge > svg { flex: none; }
+.media-badge--end { left: auto; right: var(--space-3); }
+.media-badge--bottom { top: auto; bottom: var(--space-3); }
+.media-badge--need { color: var(--color-need); }
+.media-badge--offer { color: var(--color-primary); }
+.media-badge--neutral { color: var(--color-text-muted); }
+.media-badge--danger { color: var(--color-danger); }
+.media-badge--success { color: var(--color-success-text); }
+.media-badge--warning { color: var(--color-warning-text); }
 .listing-card__status { margin-left: auto; }
 .listing-card__title {
   margin: 0;
@@ -1716,7 +1847,10 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 /* One-line footer in every card (a long name is cut with "…", the date keeps its place), so
    the tags above it line up too. With no owner shown (My posts) the date stays on the left. */
 .listing-card__footer { flex-wrap: nowrap; }
-.listing-card__owner + .small { margin-left: auto; white-space: nowrap; }
+.listing-card__date { flex: none; margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.listing-card__footer { gap: var(--space-3); }
+/* Your own post: "You" + a small tag (never clickable, so tag style). */
+.tag--mine { flex: none; padding: 0.125rem 0.5rem; border-color: transparent; background: var(--color-primary-soft); color: var(--color-primary-soft-text); font-size: var(--text-xs); }
 .listing-card__owner-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .listing-card__owner { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); font-weight: 600; min-width: 0; }
 
@@ -2100,6 +2234,9 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
    Browse
    ===================================================================== */
 .search-box { position: relative; display: flex; gap: var(--space-2); margin-bottom: var(--space-6); max-width: 46rem; }
+@media (max-width: 47.99rem) {
+  .search-box { max-width: none; margin-bottom: var(--space-4); }
+}
 .search-box__icon { position: absolute; left: var(--space-4); top: 50%; transform: translateY(-50%); color: var(--color-text-muted); pointer-events: none; }
 /* Pill search field, 56 high (DESIGN.md §6.5). */
 .search-box__input { flex: 1; min-width: 0; padding-left: 3rem; min-height: 3.5rem; border-radius: var(--radius-pill); }
@@ -2130,19 +2267,47 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
   .search-box__input--hinted { padding-right: var(--space-4); }
 }
 
-.browse-layout { display: grid; gap: var(--space-8); align-items: start; }
+/* Browse (DESIGN.md §11 BRW-01): a filter sidebar from 768px; below it a "Filters" button
+   opens a bottom sheet (.filters-sheet) and the results start under the search. */
+.browse-layout { display: grid; gap: var(--space-6) var(--space-8); align-items: start; }
+@media (min-width: 48rem) {
+  .browse-layout { grid-template-columns: 15rem minmax(0, 1fr); }
+  .browse-layout__filters { position: sticky; top: calc(var(--header-height) + var(--space-4)); max-height: calc(100vh - var(--header-height) - var(--space-8)); overflow-y: auto; padding-right: var(--space-1); }
+}
 @media (min-width: 64rem) {
   .browse-layout { grid-template-columns: 16rem minmax(0, 1fr); }
-  .browse-layout__filters { position: sticky; top: calc(var(--header-height) + var(--space-4)); max-height: calc(100vh - var(--header-height) - var(--space-8)); overflow-y: auto; }
 }
-.browse-filters-toggle { width: 100%; }
-@media (min-width: 64rem) { .browse-filters-toggle { display: none; } }
-/* The filter rail sits on the page (no card frame on wide screens) */
+.browse-layout--phone { gap: var(--space-4); }
+.browse-filters-toggle { justify-self: start; }
+.browse-filters-toggle .count-badge { margin-left: var(--space-1); }
+/* The filter rail sits on the page (no card frame). */
 .browse-filters { display: grid; gap: var(--space-6); padding: 0; border: 0; background: none; }
-@media (max-width: 63.99rem) {
-  .browse-filters:not(.is-open) { display: none; }
-  .browse-filters { margin-top: var(--space-3); padding: var(--space-5); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+/* Type and Exchange: compact chips that wrap (36px; 44px on touch screens). */
+.browse-filters .choice-group__options { gap: var(--space-2); }
+.browse-filters .choice__box { min-height: 2.25rem; padding: 0.25rem 0.85rem; font-size: var(--text-sm); gap: 0.35rem; }
+@media (pointer: coarse) {
+  .browse-filters .choice__box { min-height: var(--touch-target); }
 }
+
+/* Phone bottom sheet: a native modal <dialog> pinned to the bottom, its own scroll area and a
+   sticky "Show N listings" button. */
+.dialog.filters-sheet {
+  display: none;
+  width: 100vw;
+  max-width: 100vw;
+  max-height: 88dvh;
+  margin: auto 0 0;
+  padding: 0;
+  overflow: hidden;
+  border-bottom: 0;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+}
+.dialog.filters-sheet[open] { display: flex; flex-direction: column; animation: sheet-up var(--dur-slow) var(--ease-out); }
+@keyframes sheet-up { from { transform: translateY(32px); opacity: 0; } }
+.filters-sheet__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-5) var(--space-5) var(--space-3); border-bottom: 1px solid var(--color-border); }
+.filters-sheet__title { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: 1.25rem; letter-spacing: -0.02em; }
+.filters-sheet__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-5); }
+.filters-sheet__foot { padding: var(--space-3) var(--space-5) calc(var(--space-4) + env(safe-area-inset-bottom)); border-top: 1px solid var(--color-border); background: var(--color-surface); }
 .browse-filters .choice-group legend,
 .browse-filters .field__label {
   font-family: var(--font-mono);
@@ -2172,6 +2337,7 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 
 .results-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-4); margin-bottom: var(--space-4); }
 .results-bar .results-count { margin: 0; }
+.results-bar__sort { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: auto; }
 .listing-grid--browse { grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); }
 .listing-grid.is-stale { opacity: 0.55; transition: opacity var(--dur-base) var(--ease-out); }
 
@@ -2228,7 +2394,7 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
   place-items: center;
   min-width: 1.375rem;
   height: 1.375rem;
-  margin-left: var(--space-2);
+  margin-left: var(--space-1); /* plus the space before it, which screen readers need */
   padding: 0 0.375rem;
   border-radius: var(--radius-pill);
   background: var(--color-brand);
@@ -2241,6 +2407,30 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 
 /* Exchanges page toolbar: Open | Past, then All / Received / Sent */
 .list-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-6); }
+/* Filter chips as links (Exchanges: All / Received / Sent). Same look as Browse's filter chips:
+   36px (44px on touch), the current one filled blue. */
+.filter-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.95rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out),
+    color var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.filter-chip:hover { border-color: var(--color-text); color: var(--color-text); }
+.filter-chip:active { transform: scale(0.97); }
+.filter-chip[aria-current='page'] { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-on-brand); }
+@media (pointer: coarse) {
+  .filter-chip { min-height: var(--touch-target); }
+}
 .list-toolbar .segmented { margin: 0; }
 .tabs--compact { margin: 0; border-bottom: 0; gap: var(--space-4); }
 .is-refreshing { opacity: 0.6; transition: opacity 150ms ease; }
@@ -2259,7 +2449,18 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
   border-radius: var(--radius-lg);
 }
 .exchange-row:hover { border-color: var(--color-border-strong); box-shadow: var(--shadow-lift); transform: translateY(-4px); }
-.exchange-row--your-move { border-left: 4px solid var(--color-brand); padding-left: calc(var(--space-5) - 3px); }
+/* "Your move": a 3px brand bar inset from the row's rounded corners (a thick left border
+   curled around them). */
+.exchange-row--your-move::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: var(--space-3);
+  bottom: var(--space-3);
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--color-brand);
+}
 .exchange-row:has(.exchange-row__link:focus-visible) { outline: 3px solid var(--color-focus); outline-offset: 3px; }
 .exchange-row__icon {
   display: inline-grid;
@@ -2435,6 +2636,7 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 
 /* The request: the note in the requester's words, then the terms */
 .request-note { margin: 0; display: grid; gap: var(--space-2); }
+.request-note__label { font-size: var(--text-sm); font-weight: 600; color: var(--color-text-muted); }
 .request-note blockquote {
   margin: 0;
   padding: var(--space-1) 0 var(--space-1) var(--space-4);
@@ -2569,13 +2771,37 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 /* Whole-card link like listing cards; the buttons and links inside stay clickable above it. */
 .suggestion-card { position: relative; }
 .suggestion-card__reason a,
-.suggestion-card__why,
 .suggestion-card__actions { position: relative; z-index: 1; }
 .suggestion-card__owner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; font-weight: 600; }
 .suggestion-card__owner .muted { font-weight: 400; }
 .suggestion-card__reason { display: flex; gap: var(--space-2); align-items: flex-start; margin: 0; padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-need-soft); color: var(--color-text); font-size: var(--text-secondary); overflow-wrap: anywhere; }
 .suggestion-card__reason-icon { flex: none; margin-top: 0.15rem; color: var(--color-need); }
 .suggestion-card__reason a { color: var(--color-text); font-weight: 600; }
+/* Kind badge + type on one row; the type label gives way with "…" before anything wraps. */
+/* Kind badge + type on one row when the card is wide enough; at Browse width (about 280px)
+   the type moves to a second row instead of being cut, so no words are lost. */
+.suggestion-card__badges { row-gap: var(--space-2); }
+.suggestion-card__badges > * { white-space: nowrap; }
+/* Home: "Matches your need" + the need's title on one line + Open on its own line. */
+.suggestion-card__reason--need { padding: var(--space-3) var(--space-4); }
+.suggestion-card__reason-text { display: grid; gap: 0.125rem; min-width: 0; flex: 1; }
+.suggestion-card__reason-text p { margin: 0; }
+.suggestion-card__reason-label { font-size: var(--text-sm); color: var(--color-text-muted); }
+.suggestion-card__need-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.suggestion-card__reason .suggestion-card__need-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  justify-self: start;
+  min-height: var(--touch-target);
+  margin-block: calc(var(--space-2) * -1) calc(var(--space-3) * -1);
+  color: var(--color-need);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.suggestion-card__need-link svg { transition: transform var(--dur-base) var(--ease-out); }
+.suggestion-card__need-link:hover svg { transform: translateX(3px); }
 .tag--fit { border-color: var(--color-border); background: var(--color-primary-soft); color: var(--color-primary-soft-text); }
 .tag--fit svg { flex: none; }
 
@@ -2583,9 +2809,13 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .check-list li { display: flex; gap: var(--space-2); align-items: flex-start; }
 .check-list svg { flex: none; margin-top: 0.15rem; color: var(--color-primary); }
 
-.suggestion-card__why { justify-self: start; align-self: flex-start; min-height: var(--touch-target); font-weight: 600; font-size: var(--text-secondary); }
 /* Actions sit at the bottom, so they line up across a row of equal-height cards. */
-.suggestion-card__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: auto; padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
+.suggestion-card__actions { display: grid; justify-items: start; gap: var(--space-1); margin-top: auto; padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
+/* "Why this suggestion?" · "Not useful": quiet 14px links on one row (44px tall targets). */
+.suggestion-card__links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-3); width: 100%; }
+.suggestion-card__links .link-button { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--touch-target); font-size: var(--text-sm); font-weight: 500; white-space: nowrap; }
+.suggestion-card__dismiss { color: var(--color-text-muted); }
+.suggestion-card__dismiss:hover { color: var(--color-text); }
 
 /* Inline status line with Undo (DESIGN.md §5 "Toast/status line"). Empty = takes no space. */
 .status-line:empty { display: none; }

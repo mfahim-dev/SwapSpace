@@ -10,20 +10,26 @@ interface BrowseFiltersProps {
   meta: ListingMeta
   filters: Filters
   typeLegend?: string // "Type" for listings, "Looking for" for needs
-  open: boolean // only matters below the desktop breakpoint (CSS shows it always on desktop)
+  activeCount: number // filters switched on, shown next to the heading
+  canClear: boolean // a filter or a search is active
+  inSheet?: boolean // inside the phone bottom sheet: the sheet has its own title
   onChange: (changes: Partial<Filters>) => void
   onClear: () => void
 }
 
-// Used only if an older API doesn't send `sorts` yet.
-const FALLBACK_SORTS = [
-  { value: 'newest', label: 'Newest first' },
-  { value: 'oldest', label: 'Oldest first' },
-]
-
 // The filter panel of the browse page. Every control changes the URL straight away
 // (the page reloads results); all labels and rules come from the API.
-export function BrowseFilters({ id, meta, filters, typeLegend = 'Type', open, onChange, onClear }: BrowseFiltersProps) {
+export function BrowseFilters({
+  id,
+  meta,
+  filters,
+  typeLegend = 'Type',
+  activeCount,
+  canClear,
+  inSheet = false,
+  onChange,
+  onClear,
+}: BrowseFiltersProps) {
   const { options, categories } = meta
 
   // Only show exchange modes that fit the chosen types (from the API's rules), so nobody
@@ -40,15 +46,25 @@ export function BrowseFilters({ id, meta, filters, typeLegend = 'Type', open, on
   }
 
   return (
-    <aside id={id} className={`browse-filters card${open ? ' is-open' : ''}`} aria-label="Filters">
-      <div className="browse-filters__head">
-        <h2 className="browse-filters__title">
-          <Icon name="filter" size={18} /> Filters
-        </h2>
-        <button type="button" className="link-button small" onClick={onClear}>
-          Clear all
-        </button>
-      </div>
+    <aside id={id} className={`browse-filters${inSheet ? ' browse-filters--sheet' : ''}`} aria-label="Filters">
+      {!inSheet && (
+        <div className="browse-filters__head">
+          <h2 className="browse-filters__title">
+            <Icon name="filter" size={18} /> Filters
+            {activeCount > 0 && (
+              <span className="count-badge" aria-label={`${activeCount} on`}>
+                {activeCount}
+              </span>
+            )}
+          </h2>
+          {/* Only when there is something to clear. */}
+          {canClear && (
+            <button type="button" className="link-button small" onClick={onClear}>
+              Clear all
+            </button>
+          )}
+        </div>
+      )}
 
       <SelectMenu
         label="Category"
@@ -93,14 +109,6 @@ export function BrowseFilters({ id, meta, filters, typeLegend = 'Type', open, on
           onChange={(availability) => onChange({ availability })}
         />
       </details>
-
-      <SelectMenu
-        label="Sort"
-        placeholder="Newest first"
-        options={options.sorts ?? FALLBACK_SORTS}
-        value={filters.sort}
-        onChange={(sort) => onChange({ sort })}
-      />
     </aside>
   )
 }
