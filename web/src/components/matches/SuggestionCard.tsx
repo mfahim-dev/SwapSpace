@@ -42,26 +42,31 @@ export function SuggestionCard({
 
   return (
     <article className="card card--interactive listing-card suggestion-card">
-      <ListingMedia type={listing.type} seed={listing.id} categorySlug={listing.category.slug} />
-      <div className="listing-card__body">
-        <div className="listing-card__meta suggestion-card__badges">
-          {/* Icon + words + colour, so the difference never relies on colour alone. */}
-          {mutual ? (
-            <span className="badge badge--offer">
-              <Icon name="swap" size={14} />
-              Mutual match
-            </span>
-          ) : (
-            <span className="badge badge--neutral">
-              <Icon name="lightbulb" size={14} />
-              Relevant suggestion
-            </span>
-          )}
-          <span className={`type-pill type-pill--${listing.type}`}>
-            <Icon name={typeIcon(listing.type)} size={14} />
-            {labelFor(options.types, listing.type)}
+      {/* Same structure as listing cards: type on the art (top), what kind of suggestion it
+          is on the art (bottom), the category above the title. */}
+      <div className="listing-card__media-wrap">
+        <ListingMedia type={listing.type} seed={listing.id} categorySlug={listing.category.slug} />
+        <span className="media-badge">
+          <Icon name={typeIcon(listing.type)} size={14} />
+          {labelFor(options.types, listing.type)}
+        </span>
+        {/* Icon + words + colour, so the difference never relies on colour alone. */}
+        {mutual ? (
+          <span className="media-badge media-badge--bottom media-badge--offer">
+            <Icon name="swap" size={14} />
+            Mutual match
           </span>
-        </div>
+        ) : (
+          <span className="media-badge media-badge--bottom">
+            <Icon name="lightbulb" size={14} />
+            Relevant suggestion
+          </span>
+        )}
+      </div>
+      <div className="listing-card__body">
+        <p className="listing-card__category" title={listing.category.name}>
+          {listing.category.name}
+        </p>
 
         <Heading className="listing-card__title">
           {/* Stretched link like listing cards: the whole card opens the listing; the buttons

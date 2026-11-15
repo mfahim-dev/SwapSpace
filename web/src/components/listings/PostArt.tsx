@@ -52,16 +52,20 @@ interface PostArtProps {
 export function PostArt({ kind, seed, categorySlug, type }: PostArtProps) {
   const h = hash(seed || 'swapspace')
   const style = {
-    '--art-angle': `${120 + (h % 100)}deg`, // 120–219°
+    '--art-angle': `${h % 360}deg`, // any direction, fixed per post
     '--art-strength': `${4 + ((h >>> 7) % 13)}%`, // 4–16% of the solid colour mixed into the tint
     '--art-x': `${40 + ((h >>> 13) % 9)}%`, // icon a little left of centre…
     '--art-y': `${44 + ((h >>> 17) % 9)}%`, // …and a little above or below it
     '--art-tilt': `${-14 + ((h >>> 21) % 10)}deg`, // the faint copy behind leans a little
   } as CSSProperties
-  const icon = categoryIcon(categorySlug, type)
+  // The faint copy behind always shows the category. In front: the category icon too, except
+  // for digital notes, which show a document, so "Notes" and "Skill or help" in the same
+  // category never look alike.
+  const ghost = categoryIcon(categorySlug, type)
+  const icon: IconName = type === 'digital_resource' ? 'file' : ghost
   return (
     <div className={`listing-card__media post-art post-art--${kind}`} style={style} aria-hidden="true">
-      <Icon name={icon} size={160} strokeWidth={1.25} className="post-art__ghost" />
+      <Icon name={ghost} size={160} strokeWidth={1.25} className="post-art__ghost" />
       <Icon name={icon} size={56} strokeWidth={1.5} className="post-art__icon" />
     </div>
   )

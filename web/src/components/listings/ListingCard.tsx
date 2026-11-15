@@ -1,10 +1,9 @@
 import { Link } from 'react-router'
 import { labelFor, type Listing, type ListingOptions } from '../../api/listings'
-import { formatShortDate } from '../../lib/format'
 import { Icon } from '../ui/Icon'
 import { statusBadge, typeIcon } from './listingDisplay'
 import { PostArt } from './PostArt'
-import { Avatar } from '../ui/Avatar'
+import { CardFooter } from './CardFooter'
 
 // The fields a card needs. The create form's live preview passes a draft with the same shape.
 export type ListingCardData = Pick<
@@ -39,19 +38,21 @@ export function ListingCard({
     <article
       className={`card listing-card${href ? ' card--interactive' : ''}${archived ? ' listing-card--archived' : ''}`}
     >
-      {/* Media (DESIGN.md §6.4, §7): a fixed 16:10 frame on every card, so a grid keeps one
-          rhythm. Listings have no photos yet, so it shows the category art (PostArt);
-          decorative only, the text below says what the post is. */}
-      <ListingMedia type={listing.type} seed={listing.id ?? listing.title} categorySlug={listing.category?.slug} />
+      {/* Media (DESIGN.md §6.4, §7): a fixed 16:10 frame on every card. The art is decorative;
+          the type badge on it is real text (screen readers read it before the title). */}
+      <div className="listing-card__media-wrap">
+        <ListingMedia type={listing.type} seed={listing.id ?? listing.title} categorySlug={listing.category?.slug} />
+        <span className="media-badge">
+          <Icon name={typeIcon(listing.type)} size={14} />
+          {listing.type ? labelFor(options.types, listing.type) : 'Type not chosen yet'}
+        </span>
+        {archived && <span className={`media-badge media-badge--end media-badge--${badge.tone}`}>{badge.label}</span>}
+      </div>
       <div className="listing-card__body">
-        <div className="listing-card__meta">
-          <span className={`type-pill type-pill--${listing.type}`}>
-            <Icon name={typeIcon(listing.type)} size={14} />
-            {listing.type ? labelFor(options.types, listing.type) : 'Type not chosen yet'}
-          </span>
-          <span className="listing-card__category">{listing.category?.name ?? 'No category yet'}</span>
-          {archived && <span className={`badge badge--${badge.tone} listing-card__status`}>{badge.label}</span>}
-        </div>
+        {/* The category: one line above the title, cut with "…" (full name on hover). */}
+        <p className="listing-card__category" title={listing.category?.name}>
+          {listing.category?.name ?? 'No category yet'}
+        </p>
 
         <Heading className="listing-card__title">
           {/* "Stretched link": the whole card is clickable, but only the title is the link,
@@ -80,15 +81,7 @@ export function ListingCard({
           </ul>
         )}
 
-        <div className="listing-card__footer">
-          {showOwner && (
-            <span className="listing-card__owner">
-              <Avatar name={listing.owner.displayName} fallback={'S'} photoUrl={listing.owner.photoUrl} size="sm" />
-              <span className="listing-card__owner-name">{listing.owner.displayName ?? 'SwapSpace member'}</span>
-            </span>
-          )}
-          <span className="small muted">Posted {formatShortDate(listing.createdAt)}</span>
-        </div>
+        <CardFooter owner={listing.owner} createdAt={listing.createdAt} showOwner={showOwner} />
       </div>
     </article>
   )

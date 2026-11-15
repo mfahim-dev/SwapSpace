@@ -571,4 +571,15 @@ Do steps 1–5 before the M7 usability tests, so the tests run on the design tha
 
 **2026-11-16, compact suggestion card (user decision):** the "why" chips left the card (all reasons stay in "Why this suggestion?"), and that link plus "Not useful" became one quiet row under Request exchange. At Browse width (277px) a suggestion card is 619px tall, against 821px before and 529px for a listing card.
 
+**2026-11-16, Browse and card header (user request):**
+- **One card structure** for listing, need and suggestion cards:
+  - the type sits on the art as a small overlay badge (top-left, a pill on a translucent surface with blur), with status top-right and a suggestion's kind bottom-left;
+  - the category is a one-line eyebrow above the title, cut with "…".
+  - The overlay blur is a small accepted exception to §1's "glass only in the header and dialog backdrop".
+- **Card footer:** your own posts say "You" with a small "Your post" tag. Other names are cut with "…", and the date reads "11 Nov" (`<time>`) and never wraps.
+- **Art:** the gradient angle can be any direction (fixed per post id). Digital notes show a document icon in front of the category's faint icon, so notes and skills in the same category look different.
+- **Filters:** compact wrapping chips (36px, 44px on touch screens) with a filled blue selected state. The heading shows how many filters are on, and "Clear all" appears only when a filter or search is active.
+- **Sort** moved to the results header, right-aligned next to the count, and is hidden when there are no results.
+- **Phones (under 768px):** a "Filters" button opens a bottom sheet (native modal dialog) with a sticky "Show N listings" button; the search is full width. From 768px the sidebar shows (15rem, 16rem from 1024px).
+
 **Still-valid decisions carried over from v2 (details in `docs/design-v2.md` §11):** Home is a dashboard answering "what should I do now?"; the header owns Post and Browse owns search; Exchanges is a top-level item with a count; suggestion cards match listing cards and never show a score; availability is chosen with chips and shown as a per-day list; campus is required like the display name; one "Who can see these details" setting for study details; the photo is edited from the avatar's pencil; no photo approval step for the pilot (`PHOTO_REVIEW` off); report, moderation, admin and appeal screens are action-first with plain-words dialogs; card tags line up at the bottom; content width grows on large monitors.

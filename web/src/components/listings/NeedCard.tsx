@@ -2,10 +2,9 @@ import { Link } from 'react-router'
 import { PostArt } from './PostArt'
 import { labelFor, type ListingOptions } from '../../api/listings'
 import type { Need } from '../../api/needs'
-import { formatShortDate } from '../../lib/format'
 import { Icon } from '../ui/Icon'
 import { statusBadge, typeIcon } from './listingDisplay'
-import { Avatar } from '../ui/Avatar'
+import { CardFooter } from './CardFooter'
 
 // The fields a card needs. The need form's live preview passes a draft of the same shape.
 export type NeedCardData = Pick<
@@ -42,22 +41,24 @@ export function NeedCard({
     <article
       className={`card listing-card${href ? ' card--interactive' : ''}${closed ? ' listing-card--archived' : ''}`}
     >
-      {/* Same 16:10 frame as listing cards, in the coral need tint (decorative). */}
-      <PostArt
-        kind="need"
-        seed={need.id ?? need.title}
-        categorySlug={need.category?.slug}
-        type={need.desiredTypes[0] ?? 'physical_resource'}
-      />
+      {/* Same 16:10 frame and structure as listing cards, in the coral need tint. */}
+      <div className="listing-card__media-wrap">
+        <PostArt
+          kind="need"
+          seed={need.id ?? need.title}
+          categorySlug={need.category?.slug}
+          type={need.desiredTypes[0] ?? 'physical_resource'}
+        />
+        <span className="media-badge media-badge--need">
+          <Icon name="search" size={14} />
+          Need
+        </span>
+        {closed && <span className={`media-badge media-badge--end media-badge--${badge.tone}`}>{badge.label}</span>}
+      </div>
       <div className="listing-card__body">
-        <div className="listing-card__meta">
-          <span className="type-pill type-pill--need">
-            <Icon name="search" size={14} />
-            Need
-          </span>
-          <span className="listing-card__category">{need.category?.name ?? 'No category yet'}</span>
-          {closed && <span className={`badge badge--${badge.tone} listing-card__status`}>{badge.label}</span>}
-        </div>
+        <p className="listing-card__category" title={need.category?.name}>
+          {need.category?.name ?? 'No category yet'}
+        </p>
 
         <Heading className="listing-card__title">
           {href ? (
@@ -87,15 +88,7 @@ export function NeedCard({
           </ul>
         )}
 
-        <div className="listing-card__footer">
-          {showOwner && (
-            <span className="listing-card__owner">
-              <Avatar name={need.owner.displayName} fallback={'S'} photoUrl={need.owner.photoUrl} size="sm" />
-              <span className="listing-card__owner-name">{need.owner.displayName ?? 'SwapSpace member'}</span>
-            </span>
-          )}
-          <span className="small muted">Posted {formatShortDate(need.createdAt)}</span>
-        </div>
+        <CardFooter owner={need.owner} createdAt={need.createdAt} showOwner={showOwner} />
       </div>
     </article>
   )
