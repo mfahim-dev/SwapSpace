@@ -883,7 +883,8 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 /* =====================================================================
    Home (signed in), DESIGN.md §9 HOME-01
    ===================================================================== */
-.page--home { max-width: 70rem; }
+/* Home uses the same width as Browse and the header (it used to stop at 1120px, so on a
+   large monitor it sat in a narrower column than every other page). */
 .home-welcome {
   display: flex;
   align-items: center;
