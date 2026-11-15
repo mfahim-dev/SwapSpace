@@ -2629,7 +2629,6 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 /* Whole-card link like listing cards; the buttons and links inside stay clickable above it. */
 .suggestion-card { position: relative; }
 .suggestion-card__reason a,
-.suggestion-card__why,
 .suggestion-card__actions { position: relative; z-index: 1; }
 .suggestion-card__owner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; font-weight: 600; }
 .suggestion-card__owner .muted { font-weight: 400; }
@@ -2668,9 +2667,13 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .check-list li { display: flex; gap: var(--space-2); align-items: flex-start; }
 .check-list svg { flex: none; margin-top: 0.15rem; color: var(--color-primary); }
 
-.suggestion-card__why { justify-self: start; align-self: flex-start; min-height: var(--touch-target); font-weight: 600; font-size: var(--text-secondary); }
 /* Actions sit at the bottom, so they line up across a row of equal-height cards. */
-.suggestion-card__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: auto; padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
+.suggestion-card__actions { display: grid; justify-items: start; gap: var(--space-1); margin-top: auto; padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
+/* "Why this suggestion?" · "Not useful": quiet 14px links on one row (44px tall targets). */
+.suggestion-card__links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-3); width: 100%; }
+.suggestion-card__links .link-button { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--touch-target); font-size: var(--text-sm); font-weight: 500; white-space: nowrap; }
+.suggestion-card__dismiss { color: var(--color-text-muted); }
+.suggestion-card__dismiss:hover { color: var(--color-text); }
 
 /* Inline status line with Undo (DESIGN.md §5 "Toast/status line"). Empty = takes no space. */
 .status-line:empty { display: none; }

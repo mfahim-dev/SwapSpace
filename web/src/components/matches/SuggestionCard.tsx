@@ -9,8 +9,6 @@ import { Icon } from '../ui/Icon'
 import { suggestionTitleId } from './suggestionIds'
 import { Avatar } from '../ui/Avatar'
 
-const MAX_CHIPS = 3
-
 interface SuggestionCardProps {
   match: Match
   options: ListingOptions
@@ -109,43 +107,33 @@ export function SuggestionCard({
           </p>
         )}
 
-        {/* The strongest three reasons as chips (all of them are in "Why this suggestion?"),
-            so every card stays about the size of a listing card. */}
-        <ul className="tag-list" aria-label="Why it fits">
-          {match.signals.slice(0, MAX_CHIPS).map((signal) => (
-            <li key={signal.code} className="tag tag--with-icon tag--fit">
-              <Icon name="check" size={13} />
-              {signal.label}
-            </li>
-          ))}
-          {match.signals.length > MAX_CHIPS && (
-            <li className="tag tag--quiet">+{match.signals.length - MAX_CHIPS} more</li>
-          )}
-        </ul>
-
-        <button type="button" className="link-button suggestion-card__why" onClick={() => whyRef.current?.showModal()}>
-          Why this suggestion?
-        </button>
-
+        {/* Compact bottom (user decision 2026-11-16): the main action, then two quiet links on
+            one row. The "why" chips moved into the dialog, so the card stays near the size
+            of a listing card at Browse width. */}
         <div className="suggestion-card__actions">
           <Link to={`/listings/${listing.id}/request`} className="button button--sm">
             Request exchange
           </Link>
-          <button
-            type="button"
-            className="button button--ghost button--sm"
-            onClick={onDismiss}
-            disabled={dismissing}
-            aria-label={`Not useful: hide “${listing.title}” from suggestions for “${match.need.title}”`}
-          >
-            {dismissing ? (
-              <>
-                <Spinner /> Hiding…
-              </>
-            ) : (
-              'Not useful'
-            )}
-          </button>
+          <div className="suggestion-card__links">
+            <button type="button" className="link-button" onClick={() => whyRef.current?.showModal()}>
+              Why this suggestion?
+            </button>
+            <button
+              type="button"
+              className="link-button suggestion-card__dismiss"
+              onClick={onDismiss}
+              disabled={dismissing}
+              aria-label={`Not useful: hide “${listing.title}” from suggestions for “${match.need.title}”`}
+            >
+              {dismissing ? (
+                <>
+                  <Spinner /> Hiding…
+                </>
+              ) : (
+                'Not useful'
+              )}
+            </button>
+          </div>
         </div>
       </div>
 

@@ -32,13 +32,10 @@ describe('SuggestionCard (via SuggestionList)', () => {
     const card = (await screen.findByRole('heading', { name: 'SQL help for beginners' })).closest('article')!
     expect(within(card).getByText('Relevant suggestion')).toBeInTheDocument()
     expect(within(card).getByText('Matches your need for “SQL joins help”')).toBeInTheDocument()
-    const chips = within(within(card).getByRole('list', { name: 'Why it fits' })).getAllByRole('listitem')
-    expect(chips.map((chip) => chip.textContent)).toEqual([
-      'Same category',
-      'Type fits',
-      'Exchange mode fits',
-      '+1 more', // the strongest three as chips; every reason is in "Why this suggestion?"
-    ])
+    // Compact card (2026-11-16): no "why" chips on the card; every reason is in the dialog.
+    expect(within(card).queryByRole('list', { name: 'Why it fits' })).not.toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Why this suggestion?' })).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: /^Not useful/ })).toBeInTheDocument()
     expect(card).not.toHaveTextContent('99') // DESIGN.md: no scores
     expect(within(card).getByText(/Ali K\./)).toBeInTheDocument()
   })
