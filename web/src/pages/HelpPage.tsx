@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { loadExchangeOptions, type ExchangeOptions } from '../api/exchanges'
+import { loadExchangeOptions, statusLabel, type ExchangeOptions } from '../api/exchanges'
 import { useAuth } from '../auth/AuthContext'
 import { ExchangeStatusBadge, StepperView } from '../components/exchanges/exchangeDisplay'
 import { Icon } from '../components/ui/Icon'
@@ -29,7 +29,15 @@ export function HelpPage() {
       </div>
 
       <figure className="help-sample card">
-        <StepperView current={1} label="Sample exchange progress" />
+        <StepperView
+          current={1}
+          label="Sample exchange progress"
+          labels={
+            options
+              ? ['pending', 'accepted', 'in_progress', 'completed'].map((s) => statusLabel(options, s))
+              : undefined
+          }
+        />
         <figcaption className="small muted">
           Sample: an accepted request, waiting for the two of you to agree where and when to meet.
         </figcaption>

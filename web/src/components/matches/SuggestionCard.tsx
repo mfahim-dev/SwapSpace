@@ -9,8 +9,6 @@ import { Icon } from '../ui/Icon'
 import { suggestionTitleId } from './suggestionIds'
 import { Avatar } from '../ui/Avatar'
 
-const MAX_CHIPS = 3
-
 interface SuggestionCardProps {
   match: Match
   options: ListingOptions
@@ -44,26 +42,31 @@ export function SuggestionCard({
 
   return (
     <article className="card card--interactive listing-card suggestion-card">
-      <ListingMedia type={listing.type} />
-      <div className="listing-card__body">
-        <div className="listing-card__meta">
-          {/* Icon + words + colour, so the difference never relies on colour alone. */}
-          {mutual ? (
-            <span className="badge badge--success">
-              <Icon name="swap" size={14} />
-              Mutual match
-            </span>
-          ) : (
-            <span className="badge badge--neutral">
-              <Icon name="lightbulb" size={14} />
-              Relevant suggestion
-            </span>
-          )}
-          <span className={`type-pill type-pill--${listing.type}`}>
-            <Icon name={typeIcon(listing.type)} size={14} />
-            {labelFor(options.types, listing.type)}
+      {/* Same structure as listing cards: type on the art (top), what kind of suggestion it
+          is on the art (bottom), the category above the title. */}
+      <div className="listing-card__media-wrap">
+        <ListingMedia type={listing.type} seed={listing.id} categorySlug={listing.category.slug} />
+        <span className="media-badge">
+          <Icon name={typeIcon(listing.type)} size={14} />
+          {labelFor(options.types, listing.type)}
+        </span>
+        {/* Icon + words + colour, so the difference never relies on colour alone. */}
+        {mutual ? (
+          <span className="media-badge media-badge--bottom media-badge--offer">
+            <Icon name="swap" size={14} />
+            Mutual match
           </span>
-        </div>
+        ) : (
+          <span className="media-badge media-badge--bottom">
+            <Icon name="lightbulb" size={14} />
+            Relevant suggestion
+          </span>
+        )}
+      </div>
+      <div className="listing-card__body">
+        <p className="listing-card__category" title={listing.category.name}>
+          {listing.category.name}
+        </p>
 
         <Heading className="listing-card__title">
           {/* Stretched link like listing cards: the whole card opens the listing; the buttons
@@ -83,58 +86,59 @@ export function SuggestionCard({
           {listing.owner.displayName ?? 'SwapSpace member'}
         </p>
 
-        {/* The reason already names the need; mixed lists (Home) add a link to it. Need accent
-            icon = the "your need ⇄ offer" pair (DESIGN.md §2). */}
-        <p className="suggestion-card__reason">
-          <Icon name="search" size={16} className="suggestion-card__reason-icon" />
-          <span>
-            {match.reason}
-            {showNeed && (
-              <>
-                {' · '}
-                <Link to={`/needs/${match.need.id}`}>Open your need</Link>
-              </>
-            )}
-          </span>
-        </p>
+        {/* Why it's here, in the need-amber "your need" box (DESIGN.md §2.3). In mixed lists
+            (Home) the need's title is the point: one short label, the title on one line (cut
+            with "…", full title on hover), and Open on its own line. Under a need's own heading
+            the API's reason sentence is enough. */}
+        {showNeed ? (
+          <div className="suggestion-card__reason suggestion-card__reason--need">
+            <Icon name="search" size={16} className="suggestion-card__reason-icon" />
+            <div className="suggestion-card__reason-text">
+              <p className="suggestion-card__reason-label">Matches your need</p>
+              <p className="suggestion-card__need-title" title={match.need.title}>
+                {match.need.title}
+              </p>
+              <Link to={`/needs/${match.need.id}`} className="suggestion-card__need-link">
+                {/* The space stays outside the hidden span, or screen readers hear "Openyour". */}
+                Open <span className="visually-hidden">your need “{match.need.title}”</span>
+                <Icon name="arrowRight" size={14} />
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <p className="suggestion-card__reason">
+            <Icon name="search" size={16} className="suggestion-card__reason-icon" />
+            <span>{match.reason}</span>
+          </p>
+        )}
 
-        {/* The strongest three reasons as chips (all of them are in "Why this suggestion?"),
-            so every card stays about the size of a listing card. */}
-        <ul className="tag-list" aria-label="Why it fits">
-          {match.signals.slice(0, MAX_CHIPS).map((signal) => (
-            <li key={signal.code} className="tag tag--with-icon tag--fit">
-              <Icon name="check" size={13} />
-              {signal.label}
-            </li>
-          ))}
-          {match.signals.length > MAX_CHIPS && (
-            <li className="tag tag--quiet">+{match.signals.length - MAX_CHIPS} more</li>
-          )}
-        </ul>
-
-        <button type="button" className="link-button suggestion-card__why" onClick={() => whyRef.current?.showModal()}>
-          Why this suggestion?
-        </button>
-
+        {/* Compact bottom (user decision 2026-11-16): the main action, then two quiet links on
+            one row. The "why" chips moved into the dialog, so the card stays near the size
+            of a listing card at Browse width. */}
         <div className="suggestion-card__actions">
           <Link to={`/listings/${listing.id}/request`} className="button button--sm">
             Request exchange
           </Link>
-          <button
-            type="button"
-            className="button button--ghost button--sm"
-            onClick={onDismiss}
-            disabled={dismissing}
-            aria-label={`Not useful: hide “${listing.title}” from suggestions for “${match.need.title}”`}
-          >
-            {dismissing ? (
-              <>
-                <Spinner /> Hiding…
-              </>
-            ) : (
-              'Not useful'
-            )}
-          </button>
+          <div className="suggestion-card__links">
+            <button type="button" className="link-button" onClick={() => whyRef.current?.showModal()}>
+              Why this suggestion?
+            </button>
+            <button
+              type="button"
+              className="link-button suggestion-card__dismiss"
+              onClick={onDismiss}
+              disabled={dismissing}
+              aria-label={`Not useful: hide “${listing.title}” from suggestions for “${match.need.title}”`}
+            >
+              {dismissing ? (
+                <>
+                  <Spinner /> Hiding…
+                </>
+              ) : (
+                'Not useful'
+              )}
+            </button>
+          </div>
         </div>
       </div>
 

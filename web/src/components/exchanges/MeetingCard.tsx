@@ -36,9 +36,13 @@ interface MeetingCardProps {
   meta: ExchangeMeta
   onUpdated: (exchange: Exchange, announcement: string) => void
   onStale: () => void // the plan changed under us: reload the exchange
+  // The "Your move" card already shows the screen's primary button, so these are secondary
+  // (one primary action per screen, DESIGN.md §6.1). A form opened on purpose keeps its own.
+  primaryElsewhere?: boolean
 }
 
-export function MeetingCard({ exchange, meta, onUpdated, onStale }: MeetingCardProps) {
+export function MeetingCard({ exchange, meta, onUpdated, onStale, primaryElsewhere = false }: MeetingCardProps) {
+  const actionClass = primaryElsewhere ? 'button button--secondary' : 'button'
   const { meeting, viewerCan } = exchange
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -81,10 +85,10 @@ export function MeetingCard({ exchange, meta, onUpdated, onStale }: MeetingCardP
         )}
       </div>
 
+      {/* Only the allowed time window here; the safety advice lives once, in "Meeting safely". */}
       <p className="small muted meeting-safety">
-        <Icon name="shield" size={16} /> Meet at the listed campus spot, between{' '}
-        {meta.exchange.limits.meeting.earliestStart} and {meta.exchange.limits.meeting.latestStart} campus time, and
-        check the item before it changes hands.
+        <Icon name="clock" size={16} /> In person: between {meta.exchange.limits.meeting.earliestStart} and{' '}
+        {meta.exchange.limits.meeting.latestStart}, campus time.
       </p>
 
       {error && (
@@ -143,7 +147,7 @@ export function MeetingCard({ exchange, meta, onUpdated, onStale }: MeetingCardP
           {(viewerCan.confirmMeeting || viewerCan.proposeMeeting) && (
             <div className="exchange-card__actions">
               {viewerCan.confirmMeeting && (
-                <button type="button" className="button" onClick={() => void confirm()} disabled={busy}>
+                <button type="button" className={actionClass} onClick={() => void confirm()} disabled={busy}>
                   {busy ? (
                     <>
                       <Spinner /> Confirming…
@@ -172,7 +176,7 @@ export function MeetingCard({ exchange, meta, onUpdated, onStale }: MeetingCardP
         <>
           <p className="muted">No plan yet. Suggest a public place on campus and a time; {other} confirms it.</p>
           <div className="exchange-card__actions">
-            <button type="button" className="button" onClick={() => setEditing(true)}>
+            <button type="button" className={actionClass} onClick={() => setEditing(true)}>
               <Icon name="calendar" size={18} /> Suggest a time and place
             </button>
           </div>
@@ -340,6 +344,7 @@ function MeetingEditor({
             label={inPerson ? 'Day' : 'Day (optional)'}
             value={date}
             min={today}
+            today={today}
             max={lastDay}
             error={errors.date}
             hint={

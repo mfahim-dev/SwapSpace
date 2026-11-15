@@ -123,7 +123,7 @@ function Counter({ length, limit, id }: { length: number; limit: number; id: str
   return (
     <span id={id} className={`small ${over ? 'error-text' : 'muted'}`} aria-live={over ? 'polite' : 'off'}>
       {length}/{limit}
-      {over && <span className="visually-hidden"> characters, too long</span>}
+      {over && <> <span className="visually-hidden">characters, too long</span></>}
     </span>
   )
 }

@@ -65,8 +65,8 @@ describe('ListingDetailPage', () => {
     await screen.findByRole('heading', { level: 1 })
     expect(screen.queryByRole('link', { name: /Edit listing/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Archive/ })).not.toBeInTheDocument()
-    // The request action loads my sent exchanges; without a match it offers "Request this".
-    expect(await screen.findByRole('link', { name: /Request this/ })).toHaveAttribute(
+    // The request action loads my sent exchanges; without a match it offers "Request exchange".
+    expect(await screen.findByRole('link', { name: /Request exchange/ })).toHaveAttribute(
       'href',
       '/listings/3f9a1c7e-5b2d-4e8f-9a6c-0d1e2f3a4b5c/request',
     )

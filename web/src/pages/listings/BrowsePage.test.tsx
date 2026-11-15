@@ -139,14 +139,36 @@ describe('BrowsePage', () => {
     )
   })
 
-  it('clears search and filters in one go', async () => {
+  it('clears search and filters in one go, and offers Clear all only when something is on', async () => {
     const user = userEvent.setup()
-    renderBrowse('/listings?q=calc&type=physical_resource')
+    const { unmount } = renderBrowse('/listings')
+    await screen.findByRole('heading', { name: /Filters/ })
+    expect(screen.queryByRole('button', { name: 'Clear all' })).not.toBeInTheDocument()
+    unmount()
 
-    await user.click((await screen.findAllByRole('button', { name: 'Clear search and filters' }))[0]!)
+    renderBrowse('/listings?q=calc&type=physical_resource')
+    // The heading counts the filters that are on (search doesn't count).
+    expect(await screen.findByRole('heading', { name: /Filters/ })).toHaveTextContent('1')
+    await user.click(screen.getByRole('button', { name: 'Clear all' }))
 
     expect(location()).toBe('/listings')
     expect(screen.getByRole('searchbox', { name: 'Search listings' })).toHaveValue('')
+  })
+
+  it('puts Sort in the results header, next to the count', async () => {
+    renderBrowse('/listings')
+    const count = await screen.findByText(/\d+ listings?$/)
+    const bar = count.closest('.results-bar') as HTMLElement
+    expect(within(bar).getByRole('combobox', { name: /Sort/ })).toBeInTheDocument()
+  })
+
+  it('says "You" and "Your post" on your own posts, and a short date', async () => {
+    getListingsMock.mockResolvedValue(page([makeListing({ createdAt: '2026-11-11T10:00:00.000Z' })])) // owner: Sara
+    renderBrowse('/listings')
+    const card = (await screen.findByRole('link', { name: 'SQL help for beginners' })).closest('article')!
+    expect(within(card).getByText('You')).toBeInTheDocument()
+    expect(within(card).getByText('Your post')).toBeInTheDocument()
+    expect(within(card).getByText('11 Nov')).toHaveAttribute('datetime', '2026-11-11T10:00:00.000Z')
   })
 
   it('says "No listings match" (with a way out) when filters find nothing', async () => {
@@ -185,15 +207,31 @@ describe('BrowsePage', () => {
     expect(await screen.findByRole('button', { name: /Try again/ })).toBeInTheDocument()
   })
 
-  it('has a Filters button for small screens that reports whether the panel is open', async () => {
+  it('on phones, opens the filters in a bottom sheet from a Filters button', async () => {
     const user = userEvent.setup()
-    renderBrowse('/listings?type=skill')
+    const matchMedia = vi.fn((query: string) => ({
+      matches: query.includes('max-width'),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    vi.stubGlobal('matchMedia', matchMedia)
+    try {
+      renderBrowse('/listings?type=skill')
 
-    const toggle = await screen.findByRole('button', { name: /Filters/ })
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(toggle).toHaveTextContent('1') // one filter active
+      const button = await screen.findByRole('button', { name: /^Filters/ })
+      expect(button).toHaveAttribute('aria-haspopup', 'dialog')
+      expect(button).toHaveTextContent('1') // one filter on
+      const sheet = screen.getByRole('dialog', { hidden: true })
+      expect(sheet).not.toHaveAttribute('open')
 
-    await user.click(toggle)
-    expect(screen.getByRole('button', { name: /Hide filters/ })).toHaveAttribute('aria-expanded', 'true')
+      await user.click(button)
+      expect(sheet).toHaveAttribute('open')
+      expect(within(sheet).getByRole('button', { name: 'Clear all' })).toBeInTheDocument()
+      await user.click(within(sheet).getByRole('button', { name: /^Show \d+ listing/ }))
+      expect(sheet).not.toHaveAttribute('open')
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

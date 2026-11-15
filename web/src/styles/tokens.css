@@ -1,13 +1,18 @@
 /*
- * Design tokens: the single source of colours, type, spacing and shape (DESIGN.md §2–§4).
- * Components only ever use these variables, so switching theme = switching these values.
+ * Design tokens: the single source of colours, type, spacing, shape, elevation and motion
+ * (DESIGN.md v3 §2–§5). Components only ever use these variables, so switching theme =
+ * switching these values.
  *
- * Look: paper and forest green, flat surfaces, 1px borders instead of shadows.
- * Two themes, both first-class: light (default) and dark, set on <html data-theme="...">
- * by a tiny script in index.html before the page draws (saved choice, else the OS setting).
+ * Look (v3, 2026-11-15): a neutral white / near-black canvas, very large tight Geist type,
+ * the app's own cards as the pictures. Two signal colours: blue = offers and every action,
+ * coral = needs. Danger is crimson so it never reads as the coral Need label.
  *
- * Every text/background pair is measured against WCAG AA in BOTH themes (text 4.5:1,
- * borders and focus rings 3:1); the numbers are in DESIGN.md §2. Re-measure if you change one.
+ * Two themes, both first-class: light and dark, set on <html data-theme="..."> by a tiny
+ * script in index.html before the page draws (saved choice, else the OS setting). Without
+ * JavaScript the OS setting still applies (the @media block below).
+ *
+ * Every pair is measured against WCAG AA in BOTH themes (text 4.5:1, large text, borders and
+ * focus rings 3:1); the numbers are in DESIGN.md §2.2. Re-measure if you change one.
  */
 
 :root,
@@ -15,122 +20,208 @@
   color-scheme: light;
 
   /* Surfaces */
-  --color-bg: #f7f5ef;
+  --color-bg: #ffffff; /* landing, auth, help */
+  --color-bg-alt: #f4f5f8; /* signed-in app pages, alternate landing sections */
   --color-surface: #ffffff;
-  --color-surface-muted: #efece3;
-  --color-border: #d9d3c3; /* decorative lines */
-  --color-border-strong: #7d857b; /* inputs, chips, outline buttons: 3.8:1 on surface */
+  --color-surface-muted: #f1f2f6;
+  --color-border: #e4e6ec; /* cards, dividers, tags */
+  --color-border-strong: #7e8494; /* inputs, chips, outline buttons: 3.7:1 on surface */
 
   /* Text */
-  --color-text: #1d2420; /* 14.5:1 on bg */
-  --color-text-muted: #566058; /* 6.0:1 on bg, 5.5:1 on muted surface */
-  --color-placeholder: #566058;
+  --color-text: #0b0c10; /* 19.6:1 on bg */
+  --color-text-muted: #5c6070; /* 6.3:1 on bg, 5.6:1 on muted surface */
+  --color-text-faint: #848999; /* display text >= 24px only (3.5:1) */
+  --color-placeholder: #5c6070;
 
-  /* Brand (forest green) */
-  --color-primary: #1e3d31; /* links, active text: 10.9:1 */
-  --color-primary-hover: #142a21;
-  --color-primary-soft: #eef2ea; /* selected cards, owner strip */
-  --color-primary-soft-text: #1e3d31;
-  --color-brand: #1e3d31; /* primary buttons, count badges, pressed chips */
-  --color-brand-hover: #142a21;
-  --color-on-brand: #ffffff; /* 11.9:1 on brand */
+  /* Brand: electric blue (offers and actions) */
+  --color-primary: #1f35ff; /* links, active text: 7.0:1 on bg */
+  --color-primary-hover: #1428d9;
+  --color-primary-soft: #e9ecff; /* selected cards, offer media, What's next */
+  --color-primary-soft-text: #1f35ff;
+  --color-brand: #1f35ff; /* primary buttons, count badges, pressed chips */
+  --color-brand-hover: #1428d9;
+  --color-on-brand: #ffffff; /* 7.0:1 on brand */
   --color-on-primary: #ffffff;
-  --color-focus: #1e3d31;
+  --color-focus: #1f35ff;
 
-  /* "Need" amber accent (offers stay in the brand green; needs get this one accent) */
-  /* "Need" accent: a single calm amber (not a competing red), so offers stay in the brand
-     green and needs are still instantly distinguishable. 5.2:1 on the soft background. */
-  --color-need: #875111;
-  --color-need-soft: #faecd0;
+  /* Need: coral. Text pair 4.7:1; the solid only as a large tile or 40px+ text. */
+  --color-need: #c2330f;
+  --color-need-soft: #ffe8e0;
+  --color-need-solid: #ff5b3a;
+  --color-on-need: #160703;
 
   /* Status */
   --color-success-bg: #dcfce7;
   --color-success-text: #14532d;
   --color-warning-bg: #fef3c7;
-  --color-warning-text: #78350f;
-  --color-danger-bg: #fee2e2;
-  --color-danger-text: #991b1b;
-  --color-danger: #991b1b; /* error text and invalid borders */
-  --color-danger-solid: #b91c1c; /* destructive buttons, white text */
-  --color-info-bg: #e6eef3;
-  --color-info-text: #1f4a66;
+  --color-warning-text: #8a3b0a;
+  --color-danger-bg: #ffe4e6;
+  --color-danger-text: #9f1239;
+  --color-danger: #9f1239; /* error text */
+  --color-danger-solid: #be123c; /* destructive buttons, invalid borders */
+  --color-info-bg: #e9ecff;
+  --color-info-text: #2233b8;
 
-  /* Landing trust band */
-  --color-band: #1e3d31;
-  --color-band-text: #ffffff;
-  --color-band-muted: #c9d6ce;
-  --color-band-edge: transparent;
-  --color-band-icon: #e8b45a;
+  /* Band (always dark) and stage (landing product stage, closing panel) */
+  --color-band: #07080c;
+  --color-band-text: #f4f5f8;
+  --color-band-muted: #a0a5b4;
+  --color-band-card: #12141a;
+  --color-band-edge: #262a33;
+  --color-band-accent: #8c9aff;
+  --color-stage: #07080c;
+  --color-stage-border: transparent;
+  --color-glow-need: #ff5b3a;
+  --color-glow-offer: #2f45ff;
 
-  /* The only shadow (landing photo overlays, open popovers) */
-  --shadow-pop: 0 2px 10px rgb(29 36 32 / 0.08);
-  --backdrop: rgb(29 36 32 / 0.5);
+  /* Glass: only the sticky header and the dialog backdrop */
+  --color-nav-bg: rgb(255 255 255 / 0.76);
+  --color-overlay: rgb(11 12 16 / 0.45);
+  --backdrop: var(--color-overlay);
+
+  /* Elevation: only things that float or lift (resting cards are flat) */
+  --shadow-lift: 0 1px 2px rgb(11 12 16 / 0.06), 0 8px 24px rgb(11 12 16 / 0.08);
+  --shadow-pop: 0 8px 30px rgb(11 12 16 / 0.14);
+  --shadow-dialog: 0 24px 80px rgb(11 12 16 / 0.22);
+  --shadow-stage: 0 30px 80px rgb(0 0 0 / 0.45);
 }
 
+/* Dark values, written once and used twice: for a saved/explicit choice, and for the OS
+   setting when no choice is on <html> (JavaScript off). */
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  /* Page sits clearly darker than cards so surfaces lift off it (wider than before). */
-  --color-bg: #0a0e0c;
-  --color-surface: #171f1b;
-  --color-surface-muted: #212b26;
-  --color-border: #313d36; /* a touch lighter, so card edges are visible on the dark page */
-  --color-border-strong: #727e76; /* 3.9:1 on surface */
+  --color-bg: #050608;
+  --color-bg-alt: #0b0c10;
+  --color-surface: #12141a;
+  --color-surface-muted: #1b1e26;
+  --color-border: #262a33;
+  --color-border-strong: #6b7284; /* 3.8:1 on surface */
 
-  --color-text: #e9eee9; /* 15.7:1 */
-  --color-text-muted: #a5b0a8; /* 7.7:1 on surface */
-  --color-placeholder: #a5b0a8;
+  --color-text: #f4f5f8;
+  --color-text-muted: #a0a5b4;
+  --color-text-faint: #666b7c;
+  --color-placeholder: #a0a5b4;
 
-  --color-primary: #8fd0b0; /* 10.4:1 */
-  --color-primary-hover: #b5e3cb;
-  --color-primary-soft: #1a2e25;
-  --color-primary-soft-text: #8fd0b0;
-  --color-brand: #2e6b52;
-  --color-brand-hover: #377a5f;
-  --color-on-brand: #ffffff; /* 6.3:1 on brand, 5.1:1 on hover */
+  --color-primary: #8c9aff; /* 7.9:1 on bg */
+  --color-primary-hover: #aab4ff;
+  --color-primary-soft: #161a3d;
+  --color-primary-soft-text: #a9b4ff;
+  --color-brand: #3d52ff;
+  --color-brand-hover: #4a5eff; /* 4.8:1 with white */
+  --color-on-brand: #ffffff; /* 5.5:1 */
   --color-on-primary: #ffffff;
-  --color-focus: #8fd0b0;
+  --color-focus: #8c9aff;
 
-  --color-need: #e6b25c; /* amber, 8:1 on its soft background */
-  --color-need-soft: #2c2410;
+  --color-need: #ff9477;
+  --color-need-soft: #2e1610;
+  --color-need-solid: #ff6a4a;
+  --color-on-need: #160703;
 
   --color-success-bg: #0f2a1d;
   --color-success-text: #86efac;
   --color-warning-bg: #2d2209;
   --color-warning-text: #fcd34d;
-  --color-danger-bg: #341317;
-  --color-danger-text: #fca5a5;
-  --color-danger: #fca5a5;
-  --color-danger-solid: #dc2626;
-  --color-info-bg: #14242d;
-  --color-info-text: #a9cfe6;
+  --color-danger-bg: #3a0f1c;
+  --color-danger-text: #fda4af;
+  --color-danger: #fda4af;
+  --color-danger-solid: #e11d48;
+  --color-info-bg: #161a3d;
+  --color-info-text: #a9b4ff;
 
-  --color-band: #16291f;
-  --color-band-text: #e9eee9;
-  --color-band-muted: #b7c7bd;
-  --color-band-edge: #2e6b52; /* the band is close to the page colour, so it gets a 1px edge */
-  --color-band-icon: #e8b45a;
+  --color-band: #0b0c10;
+  --color-band-text: #f4f5f8;
+  --color-band-muted: #a0a5b4;
+  --color-band-card: #14171e;
+  --color-band-edge: #262a33;
+  --color-band-accent: #8c9aff;
+  --color-stage: #0b0d12;
+  --color-stage-border: #262a33;
 
-  --shadow-pop: 0 2px 10px rgb(0 0 0 / 0.4);
-  --backdrop: rgb(0 0 0 / 0.6);
+  --color-nav-bg: rgb(5 6 8 / 0.72);
+  --color-overlay: rgb(0 0 0 / 0.6);
+
+  --shadow-lift: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.45);
+  --shadow-pop: 0 8px 30px rgb(0 0 0 / 0.6);
+  --shadow-dialog: 0 24px 80px rgb(0 0 0 / 0.7);
+  --shadow-stage: 0 30px 80px rgb(0 0 0 / 0.6);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --color-bg: #050608;
+    --color-bg-alt: #0b0c10;
+    --color-surface: #12141a;
+    --color-surface-muted: #1b1e26;
+    --color-border: #262a33;
+    --color-border-strong: #6b7284;
+    --color-text: #f4f5f8;
+    --color-text-muted: #a0a5b4;
+    --color-text-faint: #666b7c;
+    --color-placeholder: #a0a5b4;
+    --color-primary: #8c9aff;
+    --color-primary-hover: #aab4ff;
+    --color-primary-soft: #161a3d;
+    --color-primary-soft-text: #a9b4ff;
+    --color-brand: #3d52ff;
+    --color-brand-hover: #4a5eff;
+    --color-focus: #8c9aff;
+    --color-need: #ff9477;
+    --color-need-soft: #2e1610;
+    --color-need-solid: #ff6a4a;
+    --color-success-bg: #0f2a1d;
+    --color-success-text: #86efac;
+    --color-warning-bg: #2d2209;
+    --color-warning-text: #fcd34d;
+    --color-danger-bg: #3a0f1c;
+    --color-danger-text: #fda4af;
+    --color-danger: #fda4af;
+    --color-danger-solid: #e11d48;
+    --color-info-bg: #161a3d;
+    --color-info-text: #a9b4ff;
+    --color-band: #0b0c10;
+    --color-band-card: #14171e;
+    --color-stage: #0b0d12;
+    --color-stage-border: #262a33;
+    --color-nav-bg: rgb(5 6 8 / 0.72);
+    --color-overlay: rgb(0 0 0 / 0.6);
+    --shadow-lift: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.45);
+    --shadow-pop: 0 8px 30px rgb(0 0 0 / 0.6);
+    --shadow-dialog: 0 24px 80px rgb(0 0 0 / 0.7);
+    --shadow-stage: 0 30px 80px rgb(0 0 0 / 0.6);
+  }
 }
 
 /* Theme-independent tokens */
 :root {
-  /* Type (DESIGN.md §3): Fraunces for headings, Atkinson Hyperlegible Next for everything else */
-  --font-sans: 'Atkinson Hyperlegible Next Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
-  --text-xs: 0.8125rem; /* 13: tags, badges, eyebrows. Nothing smaller. */
+  /* Type (DESIGN.md §3): Geist for everything, Geist Mono for micro labels, numbers, <kbd>. */
+  --font-sans: 'Geist Variable', 'Geist', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue',
+    'Segoe UI', Arial, sans-serif;
+  --font-display: 'Geist Variable', 'Geist', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue',
+    'Segoe UI', Arial, sans-serif;
+  --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --weight-display: 620;
+
+  /* App scale (§3.2) */
+  --text-xs: 0.8125rem; /* 13: tags, badges, micro labels. Nothing smaller. */
   --text-sm: 0.875rem; /* 14: meta, captions */
   --text-secondary: 0.9375rem; /* 15 */
   --text-base: 1rem; /* 16: body and UI, every input */
   --text-read: 1.0625rem; /* 17: descriptions and notes */
   --text-lg: 1.1875rem; /* 19: card titles */
+  --text-card-lg: 1.3125rem; /* 21: large card titles, What's next */
   --text-xl: clamp(1.375rem, 1.2rem + 0.6vw, 1.75rem); /* 22-28: section titles */
-  --text-2xl: clamp(2.25rem, 1.6rem + 2.2vw, 3.25rem); /* 36-52: page titles (DESIGN.md §3, 2026-11-10) */
-  --text-hero: clamp(2.5rem, 1.6rem + 3.6vw, 4rem); /* 40-64: landing only */
+  --text-2xl: clamp(2rem, 1.5rem + 1.8vw, 3rem); /* 32-48: page titles */
 
-  /* Spacing (4px grid) */
+  /* Marketing scale (§3.1): landing and the help page hero */
+  --text-hero: clamp(2.6rem, 1rem + 6.6vw, 6.5rem); /* 42-104 */
+  --text-h2-marketing: clamp(2.2rem, 1.1rem + 4vw, 4.5rem); /* 35-72 */
+  --text-statement: clamp(1.7rem, 0.9rem + 3.3vw, 3.75rem); /* 27-60 */
+  --text-tile: clamp(1.5rem, 1.15rem + 1.2vw, 2.3rem); /* 24-37 */
+  --text-lead: clamp(1.125rem, 1rem + 0.55vw, 1.45rem); /* 18-23 */
+
+  /* Spacing (4px grid, §4.1) */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -145,19 +236,32 @@
   --space-16: 4rem;
   --space-20: 5rem;
   --space-24: 6rem;
+  --gutter: clamp(16px, 4vw, 48px);
 
-  /* Shape */
-  --radius-sm: 0.5rem; /* small inner pieces (calendar days, grid slots) */
-  --radius: 0.75rem; /* buttons, inputs */
-  --radius-lg: 0.875rem; /* cards */
-  --radius-xl: 1.25rem; /* photos, landing panels */
-  --radius-full: 999px; /* chips, tags, badges, avatars */
+  /* Shape (§4.2) */
+  --radius-xs: 7px; /* checkbox */
+  --radius-sm: 12px; /* icon tiles, kbd, small inner items */
+  --radius-md: 14px; /* inputs, textareas, inner panels */
+  --radius: var(--radius-md); /* v2 name, kept */
+  --radius-lg: 20px; /* cards, rows, popovers */
+  --radius-xl: 28px; /* dialogs, What's next, step cards */
+  --radius-2xl: clamp(24px, 3vw, 40px); /* stage, closing panel */
+  --radius-pill: 999px; /* all buttons, chips, tags, badges */
+  --radius-full: var(--radius-pill); /* v2 name, kept */
 
-  /* Layout */
-  /* 1248px up to ~1500px-wide windows, then it grows with the window (82%) up to 1536px, so a
-     1920px monitor isn't one third empty margin. Reading pages keep their own narrower limits. */
+  /* Motion (§5.1). Only transform, opacity and colours are animated. */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-fast: 150ms;
+  --dur-base: 250ms;
+  --dur-slow: 450ms;
+  --dur-reveal: 900ms;
+
+  /* Layout (§4.4) */
+  /* 1248px up to ~1500px-wide windows, then it grows with the window (82%) up to 1536px. */
   --content-width: clamp(78rem, 82vw, 96rem);
+  --landing-width: min(1200px, 100% - 2 * var(--gutter));
   --touch-target: 2.75rem; /* 44px minimum */
   --control-height: 3rem; /* 48px buttons and inputs */
-  --header-height: 4rem;
+  --header-height: 4rem; /* 64px */
 }

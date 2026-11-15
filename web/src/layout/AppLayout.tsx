@@ -1,15 +1,27 @@
 import { useEffect, useRef } from 'react'
 import { Outlet, useLocation } from 'react-router'
+import { useAuth } from '../auth/AuthContext'
 import { SiteFooter } from './SiteFooter'
 import { SiteHeader } from './SiteHeader'
 
 // Header + page + footer. On every page change, keyboard and screen-reader focus moves
 // to the start of the new content (otherwise it stays on the link that was clicked,
 // and a screen-reader user wouldn't know the page changed).
+const prefersReducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+
 export function AppLayout() {
   const { pathname, hash } = useLocation()
   const mainRef = useRef<HTMLElement>(null)
   const firstRender = useRef(true)
+  const { session } = useAuth()
+
+  // Signed-in screens sit on the alternate background with cards on surface; the landing,
+  // auth pages and Help stay on the plain background (DESIGN.md v3 §4.4).
+  const appSurface = session.status === 'signedIn' && !pathname.startsWith('/help')
+  useEffect(() => {
+    document.body.classList.toggle('app-surface', appSurface)
+    return () => document.body.classList.remove('app-surface')
+  }, [appSurface])
 
   useEffect(() => {
     if (firstRender.current) {
@@ -17,7 +29,8 @@ export function AppLayout() {
       return
     }
     mainRef.current?.focus()
-    window.scrollTo?.(0, 0)
+    // A new page starts at the top at once (smooth scrolling is only for in-page links).
+    window.scrollTo?.({ top: 0, left: 0, behavior: 'instant' })
   }, [pathname])
 
   // Links to a section ("/help#report-heading", "/#trust") scroll to it once it's on screen,
@@ -25,7 +38,7 @@ export function AppLayout() {
   useEffect(() => {
     if (!hash) return
     const frame = requestAnimationFrame(() => {
-      document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView?.({ block: 'start' })
+      document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView?.({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
     })
     return () => cancelAnimationFrame(frame)
   }, [pathname, hash])

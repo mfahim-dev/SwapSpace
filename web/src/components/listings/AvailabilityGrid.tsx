@@ -188,8 +188,7 @@ export function AvailabilityView({ options, value }: { options: GridOptions; val
           <span className="availability-days__parts">
             {parts.map((part) => (
               <span key={part.value} className="tag tag--quiet" title={part.description}>
-                {part.label}
-                <span className="visually-hidden"> ({part.description})</span>
+                {part.label} <span className="visually-hidden">({part.description})</span>
               </span>
             ))}
           </span>

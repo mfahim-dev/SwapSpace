@@ -55,7 +55,7 @@ describe('Home: Suggested for you', () => {
     const section = (await screen.findByRole('heading', { name: /Suggested for you/ })).closest('section')!
     expect(within(section).getByText('Optional')).toBeInTheDocument()
     expect(await within(section).findByRole('link', { name: 'SQL help for beginners' })).toBeInTheDocument()
-    expect(within(section).getByRole('link', { name: 'Open your need' })).toHaveAttribute('href', `/needs/${NEED_ID}`)
+    expect(within(section).getByRole('link', { name: /^Open your need/ })).toHaveAttribute('href', `/needs/${NEED_ID}`)
     expect(within(section).getByRole('link', { name: /All suggestions/ })).toHaveAttribute('href', '/suggestions')
     expect(getMatches).toHaveBeenCalledWith({ needId: undefined, page: 1, limit: 3 })
   })

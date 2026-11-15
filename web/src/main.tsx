@@ -1,9 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 // Fonts are served from our own site (no Google request, works offline at the demo).
-// Fraunces (headings, with optical sizes) + Atkinson Hyperlegible Next (body and UI): DESIGN.md §3.
-import '@fontsource-variable/fraunces/opsz.css'
-import '@fontsource-variable/atkinson-hyperlegible-next'
+// Geist for everything, Geist Mono for micro labels, step numbers, the code field and <kbd>
+// (DESIGN.md v3 §3). Variable fonts, so the 620 display weight works.
+import '@fontsource-variable/geist'
+import '@fontsource-variable/geist-mono'
 import './index.css'
 import App from './App.tsx'
 

@@ -77,12 +77,14 @@ function Exchanges({ meta }: { meta: ExchangeMeta }) {
             current: v === view,
           }))}
         />
-        <nav className="tabs tabs--compact" aria-label="Sent or received">
+        {/* Same pattern as Browse: the pill switch for Open | Past, small chips for whose
+            exchanges. They're links (the choice lives in the URL), drawn as chips. */}
+        <nav className="filter-chips" aria-label="Sent or received">
           {ROLES.map((r) => (
             <Link
               key={r.value}
               to={hrefFor(view, r.value)}
-              className="tabs__tab"
+              className="filter-chip"
               aria-current={r.value === role ? 'page' : undefined}
             >
               {r.label}

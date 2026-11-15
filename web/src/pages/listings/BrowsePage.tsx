@@ -18,11 +18,19 @@ import { Spinner } from '../../components/ui/Feedback'
 import { Icon } from '../../components/ui/Icon'
 import { Pagination } from '../../components/ui/Pagination'
 import { Segmented } from '../../components/ui/Segmented'
+import { SelectMenu } from '../../components/ui/SelectMenu'
 import { EmptyState, ErrorState } from '../../components/ui/StateMessage'
 import { activeFilterCount, hasAnyFilter, parseBrowseParams } from '../../lib/browseParams'
 import { useDocumentTitle } from '../../lib/useDocumentTitle'
 import { useSearchShortcutEnabled, useSlashFocuses } from '../../lib/searchShortcut'
 import { useLoader } from '../../lib/useLoader'
+import { useMediaQuery } from '../../lib/useMediaQuery'
+
+// Used only if an older API doesn't send `sorts` yet.
+const FALLBACK_SORTS = [
+  { value: 'newest', label: 'Newest first' },
+  { value: 'oldest', label: 'Oldest first' },
+]
 
 // What differs between browsing offers (listings) and needs; everything else is shared.
 interface BrowseKind<T extends { id: string }> {
@@ -140,9 +148,13 @@ function Browse<T extends { id: string }>({ meta, kind }: { meta: ListingMeta; k
   const filters = parseBrowseParams(params)
   const query = browseQuery(filters)
   const { state, previousData, reload } = useLoader(`browse:${kind.path}:${query}`, () => kind.load(filters))
-  const [filtersOpen, setFiltersOpen] = useState(false)
   const filtersId = useId()
+  const sheetRef = useRef<HTMLDialogElement>(null)
   const activeCount = activeFilterCount(filters)
+  const canClear = hasAnyFilter(filters)
+  // Phones (under 768px): the filters live in a bottom sheet behind a "Filters" button, so the
+  // results start right under the search. Wider: the sidebar.
+  const phone = useMediaQuery('(max-width: 47.99rem)')
 
   // Any filter change starts again at page 1. `replace` keeps the back button useful:
   // it goes back to where you came from, not through every chip you clicked.
@@ -186,29 +198,72 @@ function Browse<T extends { id: string }>({ meta, kind }: { meta: ListingMeta; k
         onSearch={(q) => change({ q: q || undefined }, { replace: false })}
       />
 
-      <div className="browse-layout">
-        <div className="browse-layout__filters">
-          <button
-            type="button"
-            className="button button--secondary browse-filters-toggle"
-            aria-expanded={filtersOpen}
-            aria-controls={filtersId}
-            onClick={() => setFiltersOpen((open) => !open)}
-          >
-            <Icon name="filter" size={18} />
-            {filtersOpen ? 'Hide filters' : 'Filters'}
-            {activeCount > 0 && <span className="badge badge--info">{activeCount}</span>}
-          </button>
-          <BrowseFilters
-            id={filtersId}
-            meta={meta}
-            filters={filters}
-            typeLegend={kind.typeLegend}
-            open={filtersOpen}
-            onChange={(changes) => change(changes)}
-            onClear={clearAll}
-          />
-        </div>
+      <div className={`browse-layout${phone ? ' browse-layout--phone' : ''}`}>
+        {phone ? (
+          <>
+            <button
+              type="button"
+              className="button button--secondary browse-filters-toggle"
+              aria-haspopup="dialog"
+              aria-controls={filtersId}
+              onClick={() => sheetRef.current?.showModal()}
+            >
+              <Icon name="filter" size={18} />
+              Filters
+              {activeCount > 0 && (
+                <span className="count-badge" aria-label={`${activeCount} on`}>
+                  {activeCount}
+                </span>
+              )}
+            </button>
+            {/* Bottom sheet (native modal dialog: focus moves in, Esc closes, focus returns).
+                Every change applies at once, so the results behind are already up to date. */}
+            <dialog ref={sheetRef} className="dialog filters-sheet" aria-labelledby={`${filtersId}-title`}>
+              <div className="filters-sheet__head">
+                <h2 id={`${filtersId}-title`} className="filters-sheet__title">
+                  Filters
+                  {activeCount > 0 && <span className="count-badge">{activeCount}</span>}
+                </h2>
+                {canClear && (
+                  <button type="button" className="link-button small" onClick={clearAll}>
+                    Clear all
+                  </button>
+                )}
+              </div>
+              <div className="filters-sheet__body">
+                <BrowseFilters
+                  id={filtersId}
+                  meta={meta}
+                  filters={filters}
+                  typeLegend={kind.typeLegend}
+                  activeCount={activeCount}
+                  canClear={canClear}
+                  inSheet
+                  onChange={(changes) => change(changes)}
+                  onClear={clearAll}
+                />
+              </div>
+              <div className="filters-sheet__foot">
+                <button type="button" className="button button--block" onClick={() => sheetRef.current?.close()}>
+                  {page ? `Show ${page.total} ${page.total === 1 ? kind.noun[0] : kind.noun[1]}` : 'Show results'}
+                </button>
+              </div>
+            </dialog>
+          </>
+        ) : (
+          <div className="browse-layout__filters">
+            <BrowseFilters
+              id={filtersId}
+              meta={meta}
+              filters={filters}
+              typeLegend={kind.typeLegend}
+              activeCount={activeCount}
+              canClear={canClear}
+              onChange={(changes) => change(changes)}
+              onClear={clearAll}
+            />
+          </div>
+        )}
 
         <section className="browse-results" aria-labelledby="results-heading" aria-busy={loading}>
           <h2 id="results-heading" className="visually-hidden">
@@ -225,15 +280,26 @@ function Browse<T extends { id: string }>({ meta, kind }: { meta: ListingMeta; k
 
           {state.status !== 'error' && page && (
             <>
+              {/* Results header: the count on the left, Sort on the right. */}
               <div className="results-bar">
                 <p className="small muted results-count" role="status">
                   {loading ? 'Updating…' : `${page.total} ${page.total === 1 ? kind.noun[0] : kind.noun[1]}`}
                   {filters.q && !loading && <> for “{filters.q}”</>}
                 </p>
-                {hasAnyFilter(filters) && (
-                  <button type="button" className="link-button small" onClick={clearAll}>
-                    Clear search and filters
-                  </button>
+                {page.items.length > 0 && (
+                  <div className="results-bar__sort">
+                    <span className="small muted" aria-hidden="true">
+                      Sort
+                    </span>
+                    <SelectMenu
+                      label="Sort"
+                      compact
+                      placeholder="Newest first"
+                      options={(meta.options.sorts ?? FALLBACK_SORTS).map((sort) => ({ ...sort, description: null }))}
+                      value={filters.sort}
+                      onChange={(sort) => change({ sort })}
+                    />
+                  </div>
                 )}
               </div>
 
