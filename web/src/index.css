@@ -208,6 +208,24 @@ time, .tabular { font-variant-numeric: tabular-nums; }
 @media (min-width: 48rem) {
   .site-nav { order: 0; flex: 1 1 auto; display: flex; justify-content: center; }
 }
+/* Small phones (under 400px): brand + Post + avatar stay on one row, and the four links on
+   one row below it (they used to take three rows at 360px). */
+@media (max-width: 24.99rem) {
+  .site-header__inner { column-gap: var(--space-2); }
+  .site-header__actions { gap: var(--space-1); }
+  .site-header__actions .button { padding-inline: var(--space-3); }
+  .brand { font-size: 1.125rem; gap: var(--space-1); }
+  .avatar-button { padding-right: 0.125rem; }
+  .site-nav__links { gap: var(--space-1); flex-wrap: nowrap; }
+  .nav-link { padding-inline: var(--space-1); font-size: var(--text-secondary); }
+}
+/* Tablets (768–1023px): brand + four links + Post + avatar only just fit, so the links sit
+   closer together here; otherwise Post and the avatar dropped onto a second row. */
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .site-header__inner { column-gap: var(--space-2); }
+  .site-nav__links { gap: 0; flex-wrap: nowrap; }
+  .nav-link { padding-inline: var(--space-2); }
+}
 
 .site-header__actions {
   display: flex;
@@ -447,7 +465,8 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .button--danger:hover { background: var(--color-danger-solid); color: #fff; filter: brightness(0.92); }
 .button--lg { min-height: 3.5rem; padding-inline: var(--space-6); font-size: var(--text-read); }
 .button--sm { min-height: var(--touch-target); padding-inline: var(--space-4); font-size: var(--text-secondary); }
-.button--block { width: 100%; }
+/* A full-width button may wrap onto two lines instead of sticking out of a narrow card. */
+.button--block { width: 100%; white-space: normal; text-align: center; }
 
 .link-button {
   font: inherit;
@@ -1364,12 +1383,14 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .empty-state__action { margin-top: var(--space-3); }
 
 /* --- Listing / need detail -------------------------------------------- */
-.detail-layout { display: grid; gap: var(--space-8); align-items: start; }
+/* minmax(0, 1fr): a column may be narrower than its widest word or row, so nothing pushes
+   the page sideways on a 360px phone. */
+.detail-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); align-items: start; }
 @media (min-width: 64rem) {
   .detail-layout { grid-template-columns: minmax(0, 1fr) 22rem; }
   .detail-aside { position: sticky; top: calc(var(--header-height) + var(--space-6)); }
 }
-.detail-main, .detail-aside { display: grid; gap: var(--space-6); min-width: 0; }
+.detail-main, .detail-aside { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); min-width: 0; }
 /* Listing page: title, owner card (Request), details, in that order on a phone; on wide
    screens the owner card spans the right-hand column next to the title and details. */
 .detail-layout--action-first { row-gap: var(--space-6); }
@@ -1386,7 +1407,7 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .detail-description { margin: 0; white-space: pre-line; overflow-wrap: anywhere; font-size: var(--text-read); line-height: 1.65; max-width: 68ch; }
 /* Plain text: these are facts, not choices, so nothing here may look clickable. */
 .mode-list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
-.owner-card { display: grid; gap: var(--space-4); }
+.owner-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .owner-card__person { display: flex; align-items: center; gap: var(--space-3); }
 .owner-card__name { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1.375rem; overflow-wrap: anywhere; }
 .owner-card__link { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; text-decoration-color: var(--color-border-strong); }
@@ -1724,6 +1745,8 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 /* Segmented control: Listings | Needs (pressed = brand fill, in a bordered 12px box) */
 .segmented {
   display: inline-flex;
+  flex-wrap: wrap; /* three tabs don't fit one row at 360px */
+  max-width: 100%;
   gap: var(--space-1);
   padding: var(--space-1);
   margin-bottom: var(--space-6);
