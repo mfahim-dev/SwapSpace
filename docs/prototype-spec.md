@@ -674,7 +674,7 @@ No horizontal scrolling at any width. Long titles (80 characters) and names wrap
 
 1. **Figma link** with view access (the Figma connector can read it directly), or exported PNGs per frame.
 2. **Frame names** use the IDs: `EXC-03 Exchange page / accepted / owner / 390 / light`.
-3. **Variables and styles** keep the token names from `design-system.md` (or list what you changed, e.g. a new accent colour).
+3. **Variables and styles** keep the token names from `DESIGN.md` (or list what you changed, e.g. a new accent colour).
 4. **Components** named after the code where they exist (Button, Card, Badge, SelectMenu, AvailabilityGrid, ConfirmDialog) and new ones named clearly (DateTimePicker, StatusStepper, MeetingCard, ContactCard, Timeline, SuggestionCard).
 5. **Notes on frames** for anything not in this document (new fields, changed rules, new copy).
 6. **Which screens are final** and which are still drafts.
