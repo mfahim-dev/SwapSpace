@@ -44,7 +44,7 @@ export function SuggestionCard({
 
   return (
     <article className="card card--interactive listing-card suggestion-card">
-      <ListingMedia type={listing.type} />
+      <ListingMedia type={listing.type} seed={listing.id} categorySlug={listing.category.slug} />
       <div className="listing-card__body">
         <div className="listing-card__meta suggestion-card__badges">
           {/* Icon + words + colour, so the difference never relies on colour alone. */}

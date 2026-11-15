@@ -561,4 +561,12 @@ Do steps 1–5 before the M7 usability tests, so the tests run on the design tha
 - **Spacing:** 32px between Home sections, 24px inside cards. The welcome avatar is 72px, and its initials sit on a surface circle with a strong ring so the avatar shows on the muted page.
 - **Screen-reader fix:** visually hidden text never starts with a space inside its span (the space goes outside), or names run together ("Openyour need", "2waiting for you").
 
+**2026-11-16, card art (user request):**
+- **Listings have no photos yet:** no image column, no `listing_images` table, no upload route. So every card shows **category art** in a fixed 16:10 frame (the frame a photo will use later, so card height won't change).
+- The art: one line icon per category (13 starter slugs; unknown ones fall back to the type icon), 56px and slightly off-centre, a faint larger copy behind it, and a soft two-stop gradient from tokens (blue tint for offers, coral for needs).
+- Angle, tint strength and icon position come from the post id, so a post always looks the same. It is decorative: `aria-hidden`, no text.
+- **Need cards now have the frame too** (coral), replacing §6.4's "no media panel", at the user's request.
+- The art gradient is a second accepted exception to §1's "no gradient card backgrounds", next to the logo.
+- **Home grids use Browse's rule again** (16rem minimum, 20px gap), so Home cards are the same width as Browse cards (about 280px). At that width a suggestion's kind badge and type can wrap to two rows instead of being cut.
+
 **Still-valid decisions carried over from v2 (details in `docs/design-v2.md` §11):** Home is a dashboard answering "what should I do now?"; the header owns Post and Browse owns search; Exchanges is a top-level item with a count; suggestion cards match listing cards and never show a score; availability is chosen with chips and shown as a per-day list; campus is required like the display name; one "Who can see these details" setting for study details; the photo is edited from the avatar's pencil; no photo approval step for the pilot (`PHOTO_REVIEW` off); report, moderation, admin and appeal screens are action-first with plain-words dialogs; card tags line up at the bottom; content width grows on large monitors.

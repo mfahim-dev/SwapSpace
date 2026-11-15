@@ -1673,20 +1673,61 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 /* (hover lift comes from .card--interactive) */
 .listing-card--archived { border-style: dashed; border-color: var(--color-border-strong); }
 /* A real photo goes on top once item photos exist (DESIGN.md §6); no placeholder strip. */
-/* Media panel: 132px, full width, photo (cover) or the fallback icon on a soft surface.
-   Icon contrast measured 2026-11-10: 10.1-10.5 light, 8.1-8.2 dark (DESIGN.md §6). */
+/* Card media (DESIGN.md §6.4, §7): a fixed 16:10 frame on every listing, need and
+   suggestion card, the same height with or without a photo. Until listings have photos it
+   holds the category art (components/listings/PostArt.tsx). The card's overflow: hidden
+   gives it the card's top corners. */
 .listing-card__media {
+  position: relative;
   display: grid;
   place-items: center;
   flex: none;
-  height: 132px;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface-muted);
   color: var(--color-primary);
 }
-.listing-card__media svg { stroke-width: 1.5; }
-.listing-card__media--soft { background: var(--color-primary-soft); }
 .listing-card__media img { width: 100%; height: 100%; object-fit: cover; }
+.listing-card__media--soft { background: var(--color-primary-soft); }
+
+/* Category art: a soft two-stop gradient from the tokens (blue tint for offers, coral tint
+   for needs), angle and strength fixed per post (PostArt sets the custom properties); one
+   large line icon a little off-centre, and a faint bigger copy behind it. Decorative. */
+.post-art {
+  --art-solid: var(--color-primary);
+  --art-soft: var(--color-primary-soft);
+  --art-ink: var(--color-primary);
+  background: linear-gradient(
+    var(--art-angle, 160deg),
+    color-mix(in srgb, var(--art-solid) var(--art-strength, 8%), var(--art-soft)),
+    color-mix(in srgb, var(--art-soft) 40%, var(--color-surface))
+  );
+  color: var(--art-ink);
+}
+.post-art--need {
+  --art-solid: var(--color-need-solid);
+  --art-soft: var(--color-need-soft);
+  --art-ink: var(--color-need);
+}
+.post-art__icon {
+  position: absolute;
+  left: var(--art-x, 44%);
+  top: var(--art-y, 50%);
+  width: 56px;
+  height: 56px;
+  transform: translate(-50%, -50%);
+}
+.post-art__ghost {
+  position: absolute;
+  right: -8%;
+  bottom: -22%;
+  width: 62%;
+  height: auto;
+  aspect-ratio: 1;
+  opacity: 0.1;
+  transform: rotate(var(--art-tilt, -10deg));
+}
 .listing-card__body { display: flex; flex-direction: column; gap: var(--space-3); flex: 1; padding: var(--space-6); }
 .listing-card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .listing-card__category { font-size: var(--text-sm); color: var(--color-text-muted); }
@@ -1790,10 +1831,6 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .tabs__tab { transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-base) var(--ease-out); }
 .tabs__tab[aria-current='page'] { color: var(--color-text); font-weight: 600; border-bottom-color: var(--color-brand); }
 .listing-grid { display: grid; gap: var(--space-5); margin: 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
-/* Home and Suggestions: auto-fill columns at least 21rem wide, so the content width gives
-   3 columns on a desktop, 2 on a tablet and 1 on a phone. Cards keep one width, and a row
-   of 2 or 3 never leaves an empty fourth column. */
-.listing-grid--three { grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: var(--space-6); }
 .results-count { margin: 0 0 var(--space-4); color: var(--color-text-muted); }
 .loading-inline { display: flex; align-items: center; gap: var(--space-3); color: var(--color-text-muted); }
 
@@ -2600,9 +2637,10 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .suggestion-card__reason-icon { flex: none; margin-top: 0.15rem; color: var(--color-need); }
 .suggestion-card__reason a { color: var(--color-text); font-weight: 600; }
 /* Kind badge + type on one row; the type label gives way with "…" before anything wraps. */
-.suggestion-card__badges { flex-wrap: nowrap; min-width: 0; }
-.suggestion-card__badges > * { min-width: 0; }
-.suggestion-card__badges .type-pill { overflow: hidden; text-overflow: ellipsis; }
+/* Kind badge + type on one row when the card is wide enough; at Browse width (about 280px)
+   the type moves to a second row instead of being cut, so no words are lost. */
+.suggestion-card__badges { row-gap: var(--space-2); }
+.suggestion-card__badges > * { white-space: nowrap; }
 /* Home: "Matches your need" + the need's title on one line + Open on its own line. */
 .suggestion-card__reason--need { padding: var(--space-3) var(--space-4); }
 .suggestion-card__reason-text { display: grid; gap: 0.125rem; min-width: 0; flex: 1; }

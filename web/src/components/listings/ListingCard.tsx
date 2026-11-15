@@ -2,14 +2,18 @@ import { Link } from 'react-router'
 import { labelFor, type Listing, type ListingOptions } from '../../api/listings'
 import { formatShortDate } from '../../lib/format'
 import { Icon } from '../ui/Icon'
-import { mediaSurface, statusBadge, typeIcon } from './listingDisplay'
+import { statusBadge, typeIcon } from './listingDisplay'
+import { PostArt } from './PostArt'
 import { Avatar } from '../ui/Avatar'
 
 // The fields a card needs. The create form's live preview passes a draft with the same shape.
 export type ListingCardData = Pick<
   Listing,
   'type' | 'title' | 'description' | 'exchangeModes' | 'condition' | 'status' | 'owner' | 'createdAt'
-> & { category: { name: string } | null }
+> & {
+  id?: string // seeds the card art; drafts and samples have none (the title is used instead)
+  category: { name: string; slug?: string } | null
+}
 
 interface ListingCardProps {
   listing: ListingCardData
@@ -35,11 +39,10 @@ export function ListingCard({
     <article
       className={`card listing-card${href ? ' card--interactive' : ''}${archived ? ' listing-card--archived' : ''}`}
     >
-      {/* Media panel (DESIGN.md §6, 2026-11-10): one 132px panel on every listing card, so a
-          grid keeps one rhythm. The owner's own photo goes here once listing photos exist;
-          until then the fallback: a soft surface with the type icon. Decorative only (the
-          type pill below names the type), so hidden from screen readers. */}
-      <ListingMedia type={listing.type} />
+      {/* Media (DESIGN.md §6.4, §7): a fixed 16:10 frame on every card, so a grid keeps one
+          rhythm. Listings have no photos yet, so it shows the category art (PostArt);
+          decorative only, the text below says what the post is. */}
+      <ListingMedia type={listing.type} seed={listing.id ?? listing.title} categorySlug={listing.category?.slug} />
       <div className="listing-card__body">
         <div className="listing-card__meta">
           <span className={`type-pill type-pill--${listing.type}`}>
@@ -91,11 +94,7 @@ export function ListingCard({
   )
 }
 
-// The card media panel on its own, shared with the suggestion card so both look the same.
-export function ListingMedia({ type }: { type: string }) {
-  return (
-    <div className={`listing-card__media listing-card__media--${mediaSurface(type)}`} aria-hidden="true">
-      <Icon name={typeIcon(type)} size={44} strokeWidth={1.5} />
-    </div>
-  )
+// The card media on its own, shared with the suggestion card so both look the same.
+export function ListingMedia({ type, seed, categorySlug }: { type: string; seed: string; categorySlug?: string }) {
+  return <PostArt kind="offer" seed={seed} categorySlug={categorySlug} type={type} />
 }

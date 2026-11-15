@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { PostArt } from './PostArt'
 import { labelFor, type ListingOptions } from '../../api/listings'
 import type { Need } from '../../api/needs'
 import { formatShortDate } from '../../lib/format'
@@ -11,7 +12,8 @@ export type NeedCardData = Pick<
   Need,
   'title' | 'description' | 'desiredTypes' | 'acceptableModes' | 'status' | 'owner' | 'createdAt'
 > & {
-  category: { name: string } | null
+  id?: string // seeds the card art; samples have none (the title is used instead)
+  category: { name: string; slug?: string } | null
 }
 
 interface NeedCardProps {
@@ -40,6 +42,13 @@ export function NeedCard({
     <article
       className={`card listing-card${href ? ' card--interactive' : ''}${closed ? ' listing-card--archived' : ''}`}
     >
+      {/* Same 16:10 frame as listing cards, in the coral need tint (decorative). */}
+      <PostArt
+        kind="need"
+        seed={need.id ?? need.title}
+        categorySlug={need.category?.slug}
+        type={need.desiredTypes[0] ?? 'physical_resource'}
+      />
       <div className="listing-card__body">
         <div className="listing-card__meta">
           <span className="type-pill type-pill--need">
