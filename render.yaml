@@ -1,0 +1,39 @@
+# Render Blueprint for the SwapSpace API (Express + Prisma).
+# Render reads this file when you create a Blueprint from the GitHub repo.
+# Secrets are marked `sync: false`: Render asks for them in the dashboard; they never live in git.
+services:
+  - type: web
+    name: swapspace-api
+    runtime: node
+    region: singapore # next to the Supabase database (ap-southeast-1)
+    plan: free
+    rootDir: api
+    # NODE_ENV=production makes npm skip devDependencies, but the build needs TypeScript and the
+    # Prisma CLI (postinstall runs `prisma generate`), so include them for the build.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true # every push to main redeploys
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1" # one proxy (Render's) in front of the API; never "true"
+      - key: WEB_ORIGIN
+        value: https://swapspace.page
+      - key: ALLOWED_EMAIL_DOMAINS
+        value: cuiatd.edu.pk
+      - key: SUPPORT_EMAIL
+        value: support@swapspace.page
+      - key: PHOTO_BUCKET
+        value: profile-photos
+      - key: PHOTO_REVIEW
+        value: "off"
+      - key: DATABASE_URL # Supabase pooled connection (port 6543, ?pgbouncer=true)
+        sync: false
+      - key: SUPABASE_URL # https://<project-ref>.supabase.co
+        sync: false
+      - key: SUPABASE_SECRET_KEY # sb_secret_... (server only)
+        sync: false
