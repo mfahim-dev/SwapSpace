@@ -198,11 +198,12 @@ export function Icon({ name, size = 20, label, ...rest }: IconProps) {
 // The SwapSpace mark: two arrows exchanging inside a solid circle in the brand colour
 // (currentColor, set by .brand__mark), so it follows the theme. Flat: no gradient.
 export function LogoMark({ size = 32 }: { size?: number }) {
+  // Brand tile (DESIGN.md §6.10): a brand-blue rounded square with the white swap arrows.
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false" className="brand__mark">
-      <circle cx="16" cy="16" r="16" fill="currentColor" />
+      <rect width="32" height="32" rx="10" fill="currentColor" />
       <path
-        d="M10 12.5h11.5m0 0L18 9m3.5 3.5L18 16M22 19.5H10.5m0 0L14 16m-3.5 3.5L14 23"
+        d="M12.5 7.5 8.5 11.5l4 4M8.5 11.5h15M19.5 24.5l4-4-4-4M23.5 20.5h-15"
         stroke="#fff"
         strokeWidth="2.2"
         strokeLinecap="round"

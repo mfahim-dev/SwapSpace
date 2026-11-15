@@ -9,8 +9,14 @@ export function currentTheme(): Theme {
 
 // Switches theme and remembers the choice for next time. Storage can fail
 // (private browsing, blocked cookies): the switch still works for this visit.
+// Colours cross-fade for a moment (DESIGN.md §5.3, off under reduced motion via CSS), and the
+// browser's own toolbar colour follows the page.
 export function applyTheme(theme: Theme) {
-  document.documentElement.dataset.theme = theme
+  const root = document.documentElement
+  root.classList.add('theme-anim')
+  root.dataset.theme = theme
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#050608' : '#ffffff')
+  window.setTimeout(() => root.classList.remove('theme-anim'), 500)
   try {
     localStorage.setItem(STORAGE_KEY, theme)
   } catch {
