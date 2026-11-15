@@ -82,7 +82,7 @@ export function NeedCard({
           {showOwner && (
             <span className="listing-card__owner">
               <Avatar name={need.owner.displayName} fallback={'S'} photoUrl={need.owner.photoUrl} size="sm" />
-              {need.owner.displayName ?? 'SwapSpace member'}
+              <span className="listing-card__owner-name">{need.owner.displayName ?? 'SwapSpace member'}</span>
             </span>
           )}
           <span className="small muted">Posted {formatShortDate(need.createdAt)}</span>
