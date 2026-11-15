@@ -38,15 +38,20 @@ function MyNeeds({ meta }: { meta: ListingMeta }) {
 
   return (
     <div className="container page">
-      <MyPostsHeader current="needs" />
-
-      <nav className="tabs" aria-label="Need status">
-        {TABS.map((tab) => (
-          <Link key={tab.status} to={hrefFor(tab.status, 1)} className="tabs__tab" aria-current={tab.status === status ? 'page' : undefined}>
-            {tab.label}
-          </Link>
-        ))}
-      </nav>
+      <MyPostsHeader current="needs">
+        <nav className="filter-chips" aria-label="Need status">
+          {TABS.map((tab) => (
+            <Link
+              key={tab.status}
+              to={hrefFor(tab.status, 1)}
+              className="filter-chip"
+              aria-current={tab.status === status ? 'page' : undefined}
+            >
+              {tab.label}
+            </Link>
+          ))}
+        </nav>
+      </MyPostsHeader>
 
       {state.status === 'loading' && (
         <p className="loading-inline" role="status">

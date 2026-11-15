@@ -74,7 +74,7 @@ function AppealsQueue({ options }: { options: ReportOptions }) {
     <div className="container page">
       <ModerationHeader intro="Owners of hidden posts asking for a review. Nobody reviews their own decision, and every decision is recorded with your name." />
 
-      <div className="moderation-filters">
+      <div className="list-toolbar">
         <Segmented
           label="Appeal status"
           items={STATUSES.map((s) => ({ label: s.label, to: hrefFor(s.value, 1), current: s.value === status }))}
@@ -177,19 +177,23 @@ function AppealCard({ appeal, onDecide }: { appeal: AppealRow; onDecide: (outcom
   const href = appeal.target.type === 'listing' ? `/listings/${appeal.target.id}` : `/needs/${appeal.target.id}`
   return (
     <article className="card appeal-card">
-      <div className="case-row__meta">
-        <span className="tag tag--with-icon">
-          <Icon name={words.icon} size={14} />
-          {words.label}
+      {/* Same head as the case rows: icon tile, title + facts, the status on the right. */}
+      <div className="appeal-card__head">
+        <span className="row-icon" aria-hidden="true">
+          <Icon name={words.icon} size={22} />
         </span>
-        <span className={`badge badge--${statusTone(appeal.status)}`}>{appeal.statusLabel}</span>
+        <div className="case-row__main">
+          <h2 className="case-row__title">
+            <Link to={href} className="title-link">
+              {appeal.target.title}
+            </Link>
+          </h2>
+          <p className="case-row__facts">
+            {words.label} · By {ownerName(appeal)} · Asked on {formatDate(appeal.createdAt)}
+          </p>
+        </div>
+        <span className={`badge badge--${statusTone(appeal.status)} appeal-card__status`}>{appeal.statusLabel}</span>
       </div>
-      <h2 className="case-row__title">
-        <Link to={href}>{appeal.target.title}</Link>
-      </h2>
-      <p className="small muted">
-        By {ownerName(appeal)} · Asked on {formatDate(appeal.createdAt)}
-      </p>
 
       <dl className="appeal-card__facts">
         <div>

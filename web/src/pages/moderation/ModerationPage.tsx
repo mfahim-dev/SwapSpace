@@ -82,15 +82,24 @@ function Queue({ options }: { options: ReportOptions }) {
     <div className="container page">
       <ModerationHeader intro="Reports from students, one row per post or person. Reporters are never shown, and every action you take is recorded with your name." />
 
-      <div className="moderation-filters">
+      {/* Same pattern as Exchanges: the pill switch for the status, link chips for the type. */}
+      <div className="list-toolbar">
         <Segmented
           label="Report status"
           items={STATUSES.map((s) => ({ label: statusLabel(s), to: hrefFor(s, type, 1), current: s === status }))}
         />
-        <Segmented
-          label="What was reported"
-          items={TYPES.map((t) => ({ label: t.label, to: hrefFor(status, t.value, 1), current: t.value === type }))}
-        />
+        <nav className="filter-chips" aria-label="What was reported">
+          {TYPES.map((t) => (
+            <Link
+              key={t.value}
+              to={hrefFor(status, t.value, 1)}
+              className="filter-chip"
+              aria-current={t.value === type ? 'page' : undefined}
+            >
+              {t.label}
+            </Link>
+          ))}
+        </nav>
       </div>
 
       {state.status === 'loading' && !data && (
@@ -143,43 +152,44 @@ function CaseRow({ row, open }: { row: ReportCaseRow; open: boolean }) {
   const words = TARGET_WORDS[row.targetType]
   const badge = targetStateBadge(row.target)
   return (
+    // A row like the exchange rows: icon tile, title + facts, and the count on the right.
     <article className="card case-row">
-      <div className="case-row__meta">
-        <span className="tag tag--with-icon">
-          <Icon name={words.icon} size={14} />
+      <span className="row-icon" aria-hidden="true">
+        <Icon name={words.icon} size={22} />
+      </span>
+      <div className="case-row__main">
+        <h2 className="case-row__title">
+          {/* The whole card is clickable through this link (CSS stretches it). */}
+          <Link to={`/moderation/reports/${row.reportId}`} className="case-row__link">
+            {targetName(row.target)}
+          </Link>
+        </h2>
+        <p className="case-row__facts">
           {words.label}
-        </span>
-        {badge && <span className={`badge badge--${badge.tone}`}>{badge.label}</span>}
+          {row.targetType !== 'user' && <> · By {row.target.owner.displayName ?? 'SwapSpace member'}</>}
+          {' · '}
+          {open ? `Waiting since ${formatDate(row.firstReportedAt)}` : `Last report ${formatDate(row.lastReportedAt)}`}
+        </p>
+        <ul className="case-row__reasons" aria-label="Reasons">
+          {row.reasons.map((reason) => (
+            <li key={reason.code} className="tag">
+              {reason.label}
+              {reason.count > 1 && (
+                <span className="case-row__count">
+                  {/* A non-breaking space: a normal one is dropped at the edge of a flex item. */}
+                  {'\u00a0'}×{reason.count}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
       </div>
-      <h2 className="case-row__title">
-        {/* The whole card is clickable through this link (CSS stretches it). */}
-        <Link to={`/moderation/reports/${row.reportId}`} className="case-row__link">
-          {targetName(row.target)}
-        </Link>
-      </h2>
-      {row.targetType !== 'user' && (
-        <p className="small muted">By {row.target.owner.displayName ?? 'SwapSpace member'}</p>
-      )}
-      <ul className="case-row__reasons" aria-label="Reasons">
-        {row.reasons.map((reason) => (
-          <li key={reason.code} className="tag">
-            {reason.label}
-            {reason.count > 1 && (
-              <span className="case-row__count">
-                {/* A non-breaking space: a normal one is dropped at the edge of a flex item. */}
-                {'\u00a0'}×{reason.count}
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
-      <p className="small muted case-row__when">
-        <strong>
+      <div className="case-row__side">
+        {badge && <span className={`badge badge--${badge.tone}`}>{badge.label}</span>}
+        <span className="case-row__reports">
           {row.reportCount} {row.reportCount === 1 ? 'report' : 'reports'}
-        </strong>
-        {' · '}
-        {open ? `Waiting since ${formatDate(row.firstReportedAt)}` : `Last report ${formatDate(row.lastReportedAt)}`}
-      </p>
+        </span>
+      </div>
     </article>
   )
 }

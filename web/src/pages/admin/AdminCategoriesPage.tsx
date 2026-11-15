@@ -5,6 +5,7 @@ import { useDocumentTitle } from '../../lib/useDocumentTitle'
 
 // ADM-02 Categories: the subjects shared by offers and needs.
 const config: ReferenceConfig<AdminCategory> = {
+  icon: 'tag',
   noun: 'category',
   loadKey: 'admin-categories',
   load: listCategories,

@@ -105,12 +105,16 @@ function PersonView({ person }: { person: PublicProfile }) {
       <div className="person-layout">
         <div className="person-main">
           <section className="card" aria-labelledby="person-about">
-            <h2 id="person-about">About</h2>
+            <h2 id="person-about" className="detail-section-title">
+              <Icon name="user" size={20} /> About
+            </h2>
             {person.bio ? <p className="person-bio">{person.bio}</p> : <p className="muted">No bio yet.</p>}
           </section>
 
           <section className="card" aria-labelledby="person-details">
-            <h2 id="person-details">Study and languages</h2>
+            <h2 id="person-details" className="detail-section-title">
+              <Icon name="book" size={20} /> Study and languages
+            </h2>
             {rows.length > 0 ? (
               <dl className="detail-list">
                 {rows.map((row) => (

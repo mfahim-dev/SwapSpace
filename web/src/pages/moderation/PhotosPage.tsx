@@ -125,7 +125,7 @@ function PhotoQueue({ options }: { options: ProfileOptions }) {
         }
       />
 
-      <div className="moderation-filters">
+      <div className="list-toolbar">
         {reviewOn && (
           <Segmented
             label="Photo status"
@@ -265,7 +265,9 @@ function PhotoReviewCard({ photo, seenBy, approving, onApprove, onDecide }: Phot
       </div>
       <div className="photo-review__body">
         <h2 className="case-row__title">
-          <Link to={`/people/${photo.person.id}`}>{name}</Link>
+          <Link to={`/people/${photo.person.id}`} className="title-link">
+            {name}
+          </Link>
         </h2>
         <p className="small muted">
           {displayEmail(photo.person.email)} · Sent {formatDate(photo.submittedAt)}
