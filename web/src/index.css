@@ -96,13 +96,20 @@ time, .tabular { font-variant-numeric: tabular-nums; }
 }
 
 /* Theme switch: colours cross-fade for a moment (class set by lib/theme.ts). */
-/* Theme switch is instant (user feedback 2026-11-15): for one frame every transition is off,
-   so buttons, chips and cards don't each fade on their own (class set by lib/theme.ts). */
+/* While the theme changes, every per-element transition is off for one frame, so buttons,
+   chips and cards don't each fade on their own; the page fades as one (lib/theme.ts). */
 .theme-switching,
 .theme-switching *,
 .theme-switching *::before,
 .theme-switching *::after {
   transition: none !important;
+}
+
+/* The theme fade itself: one quick cross-fade of the whole page (lib/theme.ts). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+  animation-timing-function: var(--ease-out);
 }
 
 /* In-page links ("How it works", "Trust") slide to their section; page changes still start

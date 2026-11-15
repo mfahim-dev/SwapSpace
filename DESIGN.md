@@ -238,7 +238,7 @@ Animate only `transform`, `opacity` and colours. Never animate layout (width, he
 - **Menus and popovers:** fade + 6px rise, `--dur-base`. **Dialogs:** fade + scale from .96, `--dur-slow`; backdrop fades.
 - **Status change cue (kept from v2):** when an exchange's status changes on screen, the newly reached stepper step fills over .2s and the status line appears.
 - **"Not useful":** the card fades and collapses; the status line with Undo appears.
-- **Theme switch:** instant (user feedback 2026-11-15: a 450ms cross-fade felt slow, as if the text lagged). Transitions are off for one frame while the theme changes.
+- **Theme switch:** one quick 200ms cross-fade of the whole page through the browser's View Transitions API, so text and backgrounds change together (user feedback 2026-11-15: the earlier 450ms per-element fade felt slow, as if the text lagged). Per-element transitions are off for that frame. Without View Transitions support, or under reduced motion, it is instant.
 - **In-page links** (header sections, "See how it works", footer links to sections) scroll smoothly to their target (`scroll-behavior: smooth`); a new page always starts at the top instantly. Off under reduced motion.
 - **Loading:** skeleton blocks pulse opacity .6 ↔ 1 (1.2s). Previous results stay visible and dimmed while new ones load.
 - **Not allowed in the app:** scroll-linked effects, parallax, auto-playing loops, page-load choreography, staggered list entrances. They slow down people who use the app every day.
@@ -551,7 +551,7 @@ Do steps 1–5 before the M7 usability tests, so the tests run on the design tha
 - **Date picker:** today gets the 2px primary ring (`aria-current="date"`), passed in as campus "today".
 - **Initials avatars** keep a 1px border ring, because muted-on-muted disappeared on the bg-alt app background.
 - **Landing:** "How an exchange works" ends with a link to `/help`; exchange-mode chips use the labels and descriptions from `/listing-options` (the prototype's sentences are only the fallback); status badges use `/exchange-options` labels. The optional campus photo panel is left out until a real photo exists.
-- **User feedback (same day):** the theme switch is now instant instead of a 450ms cross-fade, and in-page links scroll smoothly as in the prototype (§5.3).
+- **User feedback (same day):** the theme switch is now one quick 200ms page cross-fade (View Transitions) instead of a 450ms per-element fade; in-page links scroll smoothly as in the prototype (§5.3); the stage status loop starts when 10% of the stage is on screen (at 25% it looked frozen on a laptop's first screen).
 - Checked: landing at 1440 (light + dark) and 390; Home, Browse, Listing and Exchange at 1440 and 390 in both themes, with fake data. Contrast pairs are the §2.2 values (not re-measured on screenshots).
 
 **Still-valid decisions carried over from v2 (details in `docs/design-v2.md` §11):** Home is a dashboard answering "what should I do now?"; the header owns Post and Browse owns search; Exchanges is a top-level item with a count; suggestion cards match listing cards and never show a score; availability is chosen with chips and shown as a per-day list; campus is required like the display name; one "Who can see these details" setting for study details; the photo is edited from the avatar's pencil; no photo approval step for the pilot (`PHOTO_REVIEW` off); report, moderation, admin and appeal screens are action-first with plain-words dialogs; card tags line up at the bottom; content width grows on large monitors.

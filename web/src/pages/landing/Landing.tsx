@@ -217,7 +217,9 @@ function Stage({ statusLabels }: { statusLabels: string[] }) {
   const stage = useRef<HTMLDivElement>(null)
   const [step, setStep] = useState(1) // starts from Accepted, as in the prototype
   const [visible, setVisible] = useState(false)
-  useInView(stage, setVisible)
+  // 10%: on a laptop only the top of the stage shows on the first screen, and the loop must
+  // already run there (at 25% it waited for a scroll and looked frozen).
+  useInView(stage, setVisible, 0.1)
   useLoop(visible, 3000, () => setStep((current) => (current + 1) % STAGE_STATES.length))
 
   // Pointer parallax: the cards shift up to 14px with the pointer (hover devices only).
