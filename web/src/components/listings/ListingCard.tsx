@@ -81,7 +81,7 @@ export function ListingCard({
           {showOwner && (
             <span className="listing-card__owner">
               <Avatar name={listing.owner.displayName} fallback={'S'} photoUrl={listing.owner.photoUrl} size="sm" />
-              {listing.owner.displayName ?? 'SwapSpace member'}
+              <span className="listing-card__owner-name">{listing.owner.displayName ?? 'SwapSpace member'}</span>
             </span>
           )}
           <span className="small muted">Posted {formatShortDate(listing.createdAt)}</span>
