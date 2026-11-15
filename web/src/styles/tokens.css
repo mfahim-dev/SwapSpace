@@ -154,7 +154,9 @@
   --radius-full: 999px; /* chips, tags, badges, avatars */
 
   /* Layout */
-  --content-width: 78rem;
+  /* 1248px up to ~1500px-wide windows, then it grows with the window (82%) up to 1536px, so a
+     1920px monitor isn't one third empty margin. Reading pages keep their own narrower limits. */
+  --content-width: clamp(78rem, 82vw, 96rem);
   --touch-target: 2.75rem; /* 44px minimum */
   --control-height: 3rem; /* 48px buttons and inputs */
   --header-height: 4rem;
