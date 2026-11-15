@@ -97,13 +97,21 @@ describe('SuggestionCard (via SuggestionList)', () => {
 
   it('links to the need only in mixed lists like Home (the reason already names it)', async () => {
     renderList({ showNeed: true })
-    expect(await screen.findByRole('link', { name: 'Open your need' })).toHaveAttribute('href', `/needs/${NEED_ID}`)
+    // Visible "Open"; screen readers hear which need it opens.
+    expect(await screen.findByRole('link', { name: 'Open your need “SQL joins help”' })).toHaveAttribute(
+      'href',
+      `/needs/${NEED_ID}`,
+    )
+    // "Matches your need" + the need's title on its own line (cut with "…", full title on hover).
+    expect(screen.getByText('Matches your need')).toBeInTheDocument()
+    expect(screen.getByTitle('SQL joins help')).toHaveClass('suggestion-card__need-title')
   })
 
   it('has no need link where the need is already the context (its own page or group)', async () => {
     renderList()
     await screen.findByText('SQL help for beginners')
-    expect(screen.queryByRole('link', { name: 'Open your need' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^Open your need/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Matches your need for “SQL joins help”')).toBeInTheDocument() // the API's sentence
   })
 })
 

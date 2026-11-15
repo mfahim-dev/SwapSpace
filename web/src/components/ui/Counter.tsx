@@ -4,7 +4,12 @@ export function Counter({ length, limit }: { length: number; limit: number }) {
   return (
     <span className={`small ${over ? 'error-text' : 'muted'}`} aria-live={over ? 'polite' : 'off'}>
       {length}/{limit}
-      {over && <span className="visually-hidden"> characters, too long</span>}
+      {over && (
+        <>
+          {' '}
+          <span className="visually-hidden">characters, too long</span>
+        </>
+      )}
     </span>
   )
 }

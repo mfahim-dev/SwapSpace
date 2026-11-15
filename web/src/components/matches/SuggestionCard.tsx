@@ -46,10 +46,10 @@ export function SuggestionCard({
     <article className="card card--interactive listing-card suggestion-card">
       <ListingMedia type={listing.type} />
       <div className="listing-card__body">
-        <div className="listing-card__meta">
+        <div className="listing-card__meta suggestion-card__badges">
           {/* Icon + words + colour, so the difference never relies on colour alone. */}
           {mutual ? (
-            <span className="badge badge--success">
+            <span className="badge badge--offer">
               <Icon name="swap" size={14} />
               Mutual match
             </span>
@@ -83,20 +83,31 @@ export function SuggestionCard({
           {listing.owner.displayName ?? 'SwapSpace member'}
         </p>
 
-        {/* The reason already names the need; mixed lists (Home) add a link to it. Need accent
-            icon = the "your need ⇄ offer" pair (DESIGN.md §2). */}
-        <p className="suggestion-card__reason">
-          <Icon name="search" size={16} className="suggestion-card__reason-icon" />
-          <span>
-            {match.reason}
-            {showNeed && (
-              <>
-                {' · '}
-                <Link to={`/needs/${match.need.id}`}>Open your need</Link>
-              </>
-            )}
-          </span>
-        </p>
+        {/* Why it's here, in the need-amber "your need" box (DESIGN.md §2.3). In mixed lists
+            (Home) the need's title is the point: one short label, the title on one line (cut
+            with "…", full title on hover), and Open on its own line. Under a need's own heading
+            the API's reason sentence is enough. */}
+        {showNeed ? (
+          <div className="suggestion-card__reason suggestion-card__reason--need">
+            <Icon name="search" size={16} className="suggestion-card__reason-icon" />
+            <div className="suggestion-card__reason-text">
+              <p className="suggestion-card__reason-label">Matches your need</p>
+              <p className="suggestion-card__need-title" title={match.need.title}>
+                {match.need.title}
+              </p>
+              <Link to={`/needs/${match.need.id}`} className="suggestion-card__need-link">
+                {/* The space stays outside the hidden span, or screen readers hear "Openyour". */}
+                Open <span className="visually-hidden">your need “{match.need.title}”</span>
+                <Icon name="arrowRight" size={14} />
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <p className="suggestion-card__reason">
+            <Icon name="search" size={16} className="suggestion-card__reason-icon" />
+            <span>{match.reason}</span>
+          </p>
+        )}
 
         {/* The strongest three reasons as chips (all of them are in "Why this suggestion?"),
             so every card stays about the size of a listing card. */}

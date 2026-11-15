@@ -163,10 +163,12 @@ function ExchangesLink({ pathname, userId }: { pathname: string; userId: string 
     <Link to="/exchanges" className="nav-link" aria-current={pathname.startsWith('/exchanges') ? 'page' : undefined}>
       Exchanges
       {count > 0 && (
-        <span className="nav-badge">
-          {count}
-          <span className="visually-hidden"> waiting for you</span>
-        </span>
+        <>
+          {' '}
+          <span className="nav-badge">
+            {count} <span className="visually-hidden">waiting for you</span>
+          </span>
+        </>
       )}
     </Link>
   )

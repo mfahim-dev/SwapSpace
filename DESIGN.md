@@ -282,7 +282,7 @@ Pill shape, Geist 600, never wrap (`white-space: nowrap`), min heights: default 
 | rejected | Declined | danger bg/text | x |
 | cancelled | Cancelled | muted bg/text | slashed circle |
 
-- **Kind badge** on suggestions: Mutual match = success badge + swap icon; Relevant suggestion = neutral badge + lightbulb.
+- **Kind badge** on suggestions: Mutual match = offer tint (`--color-primary-soft` + primary text) + swap icon; Relevant suggestion = neutral badge + lightbulb. Kind badge and type tag sit on one row.
 - **Role / state badges** (Super admin = brand fill; Moderator, Admin = neutral; Suspended, Hidden = danger / muted) keep their v2 meaning with v3 tokens.
 - **Count badge:** 22px pill, brand fill; its `aria-label` says what it counts ("2 need your action").
 
@@ -290,7 +290,7 @@ Pill shape, Geist 600, never wrap (`white-space: nowrap`), min heights: default 
 - **Card:** `--color-surface`, 1px `--color-border`, radius 20, padding 20–24. Clickable card: the title is the link and the whole card takes hover (lift 4px + `--shadow-lift` + border `--color-border-strong`) and focus. Text is clamped with an ellipsis (title 3 lines, description 2–3), never cut mid-word.
 - **Listing card:** starts with the 132px media panel (§7), then type tag, title, description, tags pushed to the bottom so they line up across a row, one-line footer (long names end in "…", the date never wraps).
 - **Need card:** no media panel; the coral "Need" pill sits above the title.
-- **Suggestion card:** same grid, media panel and title style as a listing card; kind badge; the API's reason in a need-soft box; at most 3 ✓ chips (primary-soft) + "+N more"; "Why this suggestion?" opens the SUG-02 dialog; actions at the bottom: Request exchange, Not useful. No score anywhere.
+- **Suggestion card:** same grid, media panel and title style as a listing card; kind badge; the need-soft box (in mixed lists such as Home: "Matches your need", the need's title on one line cut with "…", and **Open** on its own line; under a need's own heading: the API's reason sentence); at most 3 ✓ chips (primary-soft) + "+N more"; "Why this suggestion?" opens the SUG-02 dialog; actions at the bottom: Request exchange, Not useful. No score anywhere.
 - **Row** (exchanges, action rows): a card with a 44–48 icon tile (radius 12, `--color-surface-muted`), text block, trailing badge or action.
 - **Overview tile** (Home): a card with icon tile, big count (32px, 620, tabular), label and sub-label. "Your move" uses the selected style when the count is above 0.
 - **What's next panel:** radius 28, padding 28–32, `--color-primary-soft` background, "Your move" / "Their move" label in primary, title 21–24px, then exactly the buttons `viewerCan` allows.
@@ -553,5 +553,12 @@ Do steps 1–5 before the M7 usability tests, so the tests run on the design tha
 - **Landing:** "How an exchange works" ends with a link to `/help`; exchange-mode chips use the labels and descriptions from `/listing-options` (the prototype's sentences are only the fallback); status badges use `/exchange-options` labels. The optional campus photo panel is left out until a real photo exists.
 - **User feedback (same day):** the theme switch is now one quick 200ms page cross-fade (View Transitions) instead of a 450ms per-element fade; in-page links scroll smoothly as in the prototype (§5.3); the stage status loop starts when 10% of the stage is on screen (at 25% it looked frozen on a laptop's first screen).
 - Checked: landing at 1440 (light + dark) and 390; Home, Browse, Listing and Exchange at 1440 and 390 in both themes, with fake data. Contrast pairs are the §2.2 values (not re-measured on screenshots).
+
+**2026-11-16, logo and Home polish (branch `feat/brand-home-polish`, user request):**
+- **New logo** (`web/public/brand/`): the lockup in the header and footer (28px; `lockup.svg` / `lockup-dark.svg` chosen by the theme attribute in CSS), the mark alone under 400px and on the auth card, and `favicon.svg` as the tab icon. The logo's own gradients are the brand mark, an accepted exception to §1's "no gradients" (they appear nowhere else).
+- **Mutual match** uses the blue offer tint, not green; v3 has no green accent for kinds.
+- **Home grids** (Suggested for you, New on campus, and the Suggestions page) use auto-fill columns at least 21rem wide: 3 on a desktop, 2 on a tablet, 1 on a phone. The old 17rem grid made 4 columns for 3 cards, so they were squeezed to 277px and suggestion cards grew to 770px tall.
+- **Spacing:** 32px between Home sections, 24px inside cards. The welcome avatar is 72px, and its initials sit on a surface circle with a strong ring so the avatar shows on the muted page.
+- **Screen-reader fix:** visually hidden text never starts with a space inside its span (the space goes outside), or names run together ("Openyour need", "2waiting for you").
 
 **Still-valid decisions carried over from v2 (details in `docs/design-v2.md` §11):** Home is a dashboard answering "what should I do now?"; the header owns Post and Browse owns search; Exchanges is a top-level item with a count; suggestion cards match listing cards and never show a score; availability is chosen with chips and shown as a per-day list; campus is required like the display name; one "Who can see these details" setting for study details; the photo is edited from the avatar's pencil; no photo approval step for the pilot (`PHOTO_REVIEW` off); report, moderation, admin and appeal screens are action-first with plain-words dialogs; card tags line up at the bottom; content width grows on large monitors.

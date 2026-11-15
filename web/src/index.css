@@ -678,6 +678,8 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .badge--danger { background: var(--color-danger-bg); color: var(--color-danger-text); }
 .badge--info { background: var(--color-info-bg); color: var(--color-info-text); }
 .badge--brand { background: var(--color-brand); color: var(--color-on-brand); }
+/* Offer tint: blue text on the blue tint (Mutual match). v3 has no green accent for kinds. */
+.badge--offer { background: var(--color-primary-soft); color: var(--color-primary-soft-text); }
 .badge--neutral { background: var(--color-surface-muted); color: var(--color-text-muted); }
 .badge__dot { width: 0.4rem; height: 0.4rem; border-radius: 50%; background: currentColor; }
 
@@ -1275,15 +1277,17 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .home-welcome {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  margin-bottom: var(--space-7);
+  gap: var(--space-5);
+  margin-bottom: var(--space-8);
 }
+/* Initials sit on a surface circle with a ring, so the avatar is visible on the muted page. */
+.home-welcome .avatar:not(.avatar--photo) { background: var(--color-surface); box-shadow: inset 0 0 0 1px var(--color-border-strong); }
 .home-welcome__text { min-width: 0; }
 /* Smaller than before: the greeting shouldn't dominate the page. */
-.home-welcome h1 { margin: 0; font-size: clamp(1.75rem, 1.35rem + 1.3vw, 2.375rem); line-height: 1.08; overflow-wrap: anywhere; }
-.home-welcome p { margin: 0.15rem 0 0; font-size: var(--text-sm); color: var(--color-text-muted); overflow-wrap: anywhere; }
+.home-welcome h1 { margin: 0; font-size: clamp(1.75rem, 1.35rem + 1.3vw, 2.5rem); line-height: 1.08; letter-spacing: -0.04em; overflow-wrap: anywhere; }
+.home-welcome p { margin: var(--space-1) 0 0; font-size: var(--text-secondary); color: var(--color-text-muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
-.home-sections { display: grid; gap: var(--space-10); }
+.home-sections { display: grid; gap: var(--space-8); }
 
 /* Overview: three status tiles (your move + waiting = all open exchanges, so no overlap). */
 .stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
@@ -1683,7 +1687,7 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .listing-card__media svg { stroke-width: 1.5; }
 .listing-card__media--soft { background: var(--color-primary-soft); }
 .listing-card__media img { width: 100%; height: 100%; object-fit: cover; }
-.listing-card__body { display: flex; flex-direction: column; gap: var(--space-3); flex: 1; padding: var(--space-5); }
+.listing-card__body { display: flex; flex-direction: column; gap: var(--space-3); flex: 1; padding: var(--space-6); }
 .listing-card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .listing-card__category { font-size: var(--text-sm); color: var(--color-text-muted); }
 .listing-card__status { margin-left: auto; }
@@ -1786,6 +1790,10 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .tabs__tab { transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-base) var(--ease-out); }
 .tabs__tab[aria-current='page'] { color: var(--color-text); font-weight: 600; border-bottom-color: var(--color-brand); }
 .listing-grid { display: grid; gap: var(--space-5); margin: 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
+/* Home and Suggestions: auto-fill columns at least 21rem wide, so the content width gives
+   3 columns on a desktop, 2 on a tablet and 1 on a phone. Cards keep one width, and a row
+   of 2 or 3 never leaves an empty fourth column. */
+.listing-grid--three { grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: var(--space-6); }
 .results-count { margin: 0 0 var(--space-4); color: var(--color-text-muted); }
 .loading-inline { display: flex; align-items: center; gap: var(--space-3); color: var(--color-text-muted); }
 
@@ -2243,7 +2251,7 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
   place-items: center;
   min-width: 1.375rem;
   height: 1.375rem;
-  margin-left: var(--space-2);
+  margin-left: var(--space-1); /* plus the space before it, which screen readers need */
   padding: 0 0.375rem;
   border-radius: var(--radius-pill);
   background: var(--color-brand);
@@ -2591,6 +2599,30 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .suggestion-card__reason { display: flex; gap: var(--space-2); align-items: flex-start; margin: 0; padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-need-soft); color: var(--color-text); font-size: var(--text-secondary); overflow-wrap: anywhere; }
 .suggestion-card__reason-icon { flex: none; margin-top: 0.15rem; color: var(--color-need); }
 .suggestion-card__reason a { color: var(--color-text); font-weight: 600; }
+/* Kind badge + type on one row; the type label gives way with "…" before anything wraps. */
+.suggestion-card__badges { flex-wrap: nowrap; min-width: 0; }
+.suggestion-card__badges > * { min-width: 0; }
+.suggestion-card__badges .type-pill { overflow: hidden; text-overflow: ellipsis; }
+/* Home: "Matches your need" + the need's title on one line + Open on its own line. */
+.suggestion-card__reason--need { padding: var(--space-3) var(--space-4); }
+.suggestion-card__reason-text { display: grid; gap: 0.125rem; min-width: 0; flex: 1; }
+.suggestion-card__reason-text p { margin: 0; }
+.suggestion-card__reason-label { font-size: var(--text-sm); color: var(--color-text-muted); }
+.suggestion-card__need-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.suggestion-card__reason .suggestion-card__need-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  justify-self: start;
+  min-height: var(--touch-target);
+  margin-block: calc(var(--space-2) * -1) calc(var(--space-3) * -1);
+  color: var(--color-need);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.suggestion-card__need-link svg { transition: transform var(--dur-base) var(--ease-out); }
+.suggestion-card__need-link:hover svg { transform: translateX(3px); }
 .tag--fit { border-color: var(--color-border); background: var(--color-primary-soft); color: var(--color-primary-soft-text); }
 .tag--fit svg { flex: none; }
 

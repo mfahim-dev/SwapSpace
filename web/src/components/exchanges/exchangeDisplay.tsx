@@ -115,15 +115,15 @@ export function StepperView({ current, label = 'Progress', labels = STEPS, ended
             </span>
             <span className="stepper__label">
               {step}
-              <span className="visually-hidden">
-                {state === 'done'
-                  ? ' (done)'
-                  : state === 'current'
-                    ? ' (current step)'
-                    : state === 'todo'
-                      ? ' (to do)'
-                      : ''}
-              </span>
+              {/* The space sits outside the hidden span, so screen readers say "Pending (done)". */}
+              {state !== 'ended' && (
+                <>
+                  {' '}
+                  <span className="visually-hidden">
+                    {state === 'done' ? '(done)' : state === 'current' ? '(current step)' : '(to do)'}
+                  </span>
+                </>
+              )}
             </span>
           </li>
         )
