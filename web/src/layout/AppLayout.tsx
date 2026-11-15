@@ -7,6 +7,8 @@ import { SiteHeader } from './SiteHeader'
 // Header + page + footer. On every page change, keyboard and screen-reader focus moves
 // to the start of the new content (otherwise it stays on the link that was clicked,
 // and a screen-reader user wouldn't know the page changed).
+const prefersReducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+
 export function AppLayout() {
   const { pathname, hash } = useLocation()
   const mainRef = useRef<HTMLElement>(null)
@@ -27,7 +29,8 @@ export function AppLayout() {
       return
     }
     mainRef.current?.focus()
-    window.scrollTo?.(0, 0)
+    // A new page starts at the top at once (smooth scrolling is only for in-page links).
+    window.scrollTo?.({ top: 0, left: 0, behavior: 'instant' })
   }, [pathname])
 
   // Links to a section ("/help#report-heading", "/#trust") scroll to it once it's on screen,
@@ -35,7 +38,7 @@ export function AppLayout() {
   useEffect(() => {
     if (!hash) return
     const frame = requestAnimationFrame(() => {
-      document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView?.({ block: 'start' })
+      document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView?.({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
     })
     return () => cancelAnimationFrame(frame)
   }, [pathname, hash])
