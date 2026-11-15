@@ -9,7 +9,7 @@ import { useDocumentTitle } from '../../lib/useDocumentTitle'
 import { useLoader } from '../../lib/useLoader'
 
 /* ------------------------------------------------------------------------------------- */
-/* Landing (PUB-01), DESIGN.md v3 §11.1, rebuilt from docs/prototypes/landing-v3.html.     */
+/* Landing (PUB-01), DESIGN.md v3 §11.1.                                                  */
 /* Neutral canvas, very large type, the product itself as the picture. Motion is allowed   */
 /* here only (§5.2): headline rise, stage entrance + status loop, pointer parallax,        */
 /* statement words, reveals, the rail, tile loops. Everything is readable at rest, starts  */

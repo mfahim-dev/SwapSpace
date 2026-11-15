@@ -833,7 +833,7 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 }
 
 /* =====================================================================
-   Landing (signed out), DESIGN.md v3 §11.1, from docs/prototypes/landing-v3.html.
+   Landing (signed out), DESIGN.md v3 §11.1.
    Marketing type scale, the product stage, bento tiles, the always-dark band.
    Motion lives here only (§5.2). Every piece is complete at rest; scroll effects start
    only when .landing.is-live is set (JS, IntersectionObserver, no reduced motion).
