@@ -336,7 +336,7 @@ Unchanged behaviour from v2: chips first for the common choices, "Pick another d
 ### 6.10 Header and footer
 - **Header:** sticky, 64px, `--color-nav-bg` with `backdrop-filter: saturate(180%) blur(20px)`; a 1px `--color-border` bottom line appears after 8px of scroll. Brand = 32px brand-fill tile (radius 10) with the white swap icon + "SwapSpace" (20px/600, -0.03em).
   - Signed out: section links (muted, 15px/500), theme toggle (icon button), Log in (text), Join (primary small).
-  - Signed in: Home · Browse · Exchanges (+ count badge) · My posts; the current page is a `--color-surface-muted` pill with text colour and `aria-current="page"`; right side = Post (primary small) + avatar opening the account menu (name/email, Your profile, Moderation, Admin, light/dark switch, "Search with /" switch, Log out).
+  - Signed in: Home · Browse · Exchanges (+ count badge) · My posts; the current page is a `--color-surface-muted` pill with text colour and `aria-current="page"`; right side, left to right = Post (primary small) · light/dark icon button · avatar opening the account menu (name/email, Your profile, Moderation, Admin, Take the tour, "Search with /" switch, Log out). (User request 2026-11-16: the light/dark switch moved out of the menu.)
 - **Footer:** `--color-bg`, 1px top border. Brand + the safety line; two columns, **Help** and **Trust and safety**, linking to sections of `/help`; bottom bar "© year SwapSpace · A student pilot for one campus" and "No money, no ads. Campus email only." Stacks on phones.
 
 ### 6.11 Landing-only pieces
@@ -606,5 +606,15 @@ Do steps 1–5 before the M7 usability tests, so the tests run on the design tha
 - **Admin Accounts search** is the same pill field as Browse.
 - **The report case status badge** has an icon (clock / check-circle) like the exchange status badges.
 - Checked at 1366 in light and dark and at 390, with the fake-session preview page.
+
+**2026-11-16, header and welcome tour (user request):**
+- **Header (signed in):** the light/dark switch left the account menu. It's now an icon button between Post and the avatar. The menu gained **Take the tour**.
+- **Welcome tour** (`components/tour/WelcomeTour.tsx`): this **replaces the earlier "never a tour" rule** for one place only. It's a 6-step dialog (§6.7), shown once per account per browser after the first sign-in, and again from "Take the tour".
+  - The steps: welcome; your profile (name + campus are needed to post); Post a listing or need; Browse + Suggestions; Request → accept → spot and time → contacts by choice → both confirm; Exchanges says whose move it is, plus safety.
+  - Each step has a small picture made of the real pills, badges and Post button on the offer-tint art background (the card art exception).
+  - Controls: "N of 6" micro label, Skip the tour (Close on the last step), progress dots, Back / Next, and the ← → keys. Focus moves to each step's title.
+  - The last button is **Set up my profile** when name or campus is missing, otherwise **Start browsing**.
+  - Short fade between steps, off under reduced motion. Full-width sheet under 480px.
+  - Inline first-time hints (§6.7) stay as they are on Request and Exchange.
 
 **Still-valid decisions carried over from v2 (details in `docs/design-v2.md` §11):** Home is a dashboard answering "what should I do now?"; the header owns Post and Browse owns search; Exchanges is a top-level item with a count; suggestion cards match listing cards and never show a score; availability is chosen with chips and shown as a per-day list; campus is required like the display name; one "Who can see these details" setting for study details; the photo is edited from the avatar's pencil; no photo approval step for the pilot (`PHOTO_REVIEW` off); report, moderation, admin and appeal screens are action-first with plain-words dialogs; card tags line up at the bottom; content width grows on large monitors.
