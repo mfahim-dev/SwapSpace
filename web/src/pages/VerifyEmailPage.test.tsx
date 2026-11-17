@@ -111,7 +111,7 @@ describe('VerifyEmailPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Send a new code' }))
 
-    expect(resendMock).toHaveBeenCalledWith(EMAIL)
+    expect(resendMock).toHaveBeenCalledWith(EMAIL, undefined)
     expect(await screen.findByText(/We sent a new code/)).toBeInTheDocument()
   })
 

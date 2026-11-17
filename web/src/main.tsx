@@ -7,6 +7,9 @@ import '@fontsource-variable/geist'
 import '@fontsource-variable/geist-mono'
 import './index.css'
 import App from './App.tsx'
+import { startAnalytics } from './lib/analytics'
+
+startAnalytics()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router'
 import { getAuthConfig } from '../api/authConfig'
 import { signUp } from '../auth/authActions'
 import { useAuth } from '../auth/AuthContext'
+import { Captcha, type CaptchaHandle } from '../components/auth/Captcha'
 import { Alert, Spinner } from '../components/ui/Feedback'
 import { PasswordField, TextField } from '../components/ui/FormFields'
 import { AuthLayout } from '../layout/AuthLayout'
@@ -39,6 +40,7 @@ export function SignUpPage() {
   const emailRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
   const confirmRef = useRef<HTMLInputElement>(null)
+  const captchaRef = useRef<CaptchaHandle>(null)
 
   useEffect(() => {
     let ignore = false
@@ -83,7 +85,16 @@ export function SignUpPage() {
     if (errors.confirmPassword) return confirmRef.current?.focus()
 
     setSubmitting(true)
-    const result = await signUp(email.trim(), password)
+    let captchaToken: string | undefined
+    try {
+      captchaToken = await captchaRef.current?.getToken()
+    } catch (error) {
+      setSubmitting(false)
+      setFormError((error as Error).message)
+      return
+    }
+    const result = await signUp(email.trim(), password, captchaToken)
+    captchaRef.current?.reset() // each token works once
     setSubmitting(false)
     if (!result.ok) {
       setFormError(result.message)
@@ -138,6 +149,7 @@ export function SignUpPage() {
           onChange={(e) => setConfirmPassword(e.target.value)}
           error={fieldErrors.confirmPassword}
         />
+        <Captcha ref={captchaRef} action="signup" />
         <button type="submit" className="button button--lg button--block" disabled={submitting}>
           {submitting ? (
             <>

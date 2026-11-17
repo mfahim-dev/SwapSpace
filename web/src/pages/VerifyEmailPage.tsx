@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { resendConfirmation, verifySignupCode } from '../auth/authActions'
 import { useAuth } from '../auth/AuthContext'
+import { Captcha, type CaptchaHandle } from '../components/auth/Captcha'
 import { Alert, Spinner } from '../components/ui/Feedback'
 import { TextField } from '../components/ui/FormFields'
 import { Icon } from '../components/ui/Icon'
@@ -41,6 +42,7 @@ export function VerifyEmailPage() {
 
   const emailRef = useRef<HTMLInputElement>(null)
   const codeRef = useRef<HTMLInputElement>(null)
+  const captchaRef = useRef<CaptchaHandle>(null)
 
   // Count down so people don't hammer "send again" (Supabase also limits emails).
   useEffect(() => {
@@ -85,7 +87,16 @@ export function VerifyEmailPage() {
       return
     }
     setCooldown(RESEND_COOLDOWN_SECONDS)
-    const result = await resendConfirmation(trimmedEmail)
+    let captchaToken: string | undefined
+    try {
+      captchaToken = await captchaRef.current?.getToken()
+    } catch (error) {
+      setCooldown(0)
+      setResendMessage({ tone: 'error', text: (error as Error).message })
+      return
+    }
+    const result = await resendConfirmation(trimmedEmail, captchaToken)
+    captchaRef.current?.reset() // each token works once
     setResendMessage(
       result.ok
         ? { tone: 'success', text: 'We sent a new code. It can take a minute to arrive. Older codes stop working.' }
@@ -181,6 +192,8 @@ export function VerifyEmailPage() {
               {cooldown > 0 ? `Send a new code in ${cooldown}s` : 'Send a new code'}
             </button>
           </p>
+          {/* The bot check for "Send a new code" (checking the code itself needs none). */}
+          <Captcha ref={captchaRef} action="resend" />
         </div>
       </div>
 
