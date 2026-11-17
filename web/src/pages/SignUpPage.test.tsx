@@ -13,7 +13,9 @@ beforeEach(() => {
   // GET /api/v1/auth/config
   vi.stubGlobal(
     'fetch',
-    vi.fn().mockResolvedValue(new Response(JSON.stringify({ allowedEmailDomains: ['cuiatd.edu.pk'] }), { status: 200 })),
+    vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ allowedEmailDomains: ['cuiatd.edu.pk'] }), { status: 200 })),
   )
 })
 afterEach(() => vi.unstubAllGlobals())
@@ -69,7 +71,7 @@ describe('SignUpPage', () => {
     await screen.findByText(/ending in @cuiatd.edu.pk/)
     await fill('Sara.Test@cuiatd.edu.pk', 'long-enough-1')
 
-    expect(signUpMock).toHaveBeenCalledWith('Sara.Test@cuiatd.edu.pk', 'long-enough-1')
+    expect(signUpMock).toHaveBeenCalledWith('Sara.Test@cuiatd.edu.pk', 'long-enough-1', undefined)
     // Navigation happens after the (mocked) sign-up resolves, so wait for it instead of
     // checking straight away (that race made this test fail now and then on a busy machine).
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/signup/verify'))

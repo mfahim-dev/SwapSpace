@@ -36,6 +36,22 @@ Until step 1 is done, every page shows a "Sign-in isn't configured yet" notice.
 
 `VITE_` variables are bundled into the website and visible to anyone. Never put secrets in them.
 
+### Security and analytics (production)
+
+**Bot check (Cloudflare Turnstile).** Sign-up, log-in and "Send a new code" pass a one-time Turnstile token to Supabase. **The order matters**: if Supabase starts demanding tokens before the site sends them, nobody can log in.
+
+1. Cloudflare dashboard → **Turnstile** → Add widget: hostnames `swapspace.page` and `www.swapspace.page`, mode **Managed**. Copy the **site key** (public) and **secret key** (private).
+2. Vercel → Project → Settings → Environment Variables: `VITE_TURNSTILE_SITE_KEY` = the site key (Production). Redeploy, then open `/login` and check that log-in still works.
+3. Only then: Supabase → Authentication → **Attack Protection** → Enable CAPTCHA protection → provider **Turnstile** → paste the **secret key**.
+
+Locally, leave `VITE_TURNSTILE_SITE_KEY` empty (no check), or use Cloudflare's test key `1x00000000000000000000AA` (always passes; it only works while Supabase's CAPTCHA setting is off).
+
+**Analytics (Cloudflare Web Analytics).** Cookieless page views and page speed, no banner needed. Cloudflare dashboard → **Web Analytics** → Add a site → `swapspace.page` → copy the `token` from the snippet → Vercel variable `VITE_CF_ANALYTICS_TOKEN` → redeploy. Only production builds load it.
+
+**Content-Security-Policy** (`vercel.json`) lists every place the site may load code or data from: our API, Supabase (auth + photo links), Turnstile and the analytics beacon. Adding a new outside service means adding it there, or the browser blocks it. The theme script in `index.html` is allowed by its SHA-256 hash: after editing that script, update the hash (`src/securityHeaders.test.ts` fails and prints what's wrong). Local `npm run dev` doesn't use these headers, so test a change with a production build.
+
+**"Keep me signed in"** on the log-in page: unticked, the session is kept in `sessionStorage` (gone when the tab closes, for shared lab computers). `src/lib/authStorage.ts`.
+
 ## Scripts
 
 | Command | What it does |

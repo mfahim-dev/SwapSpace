@@ -1,11 +1,4 @@
-import {
-  useId,
-  useState,
-  type InputHTMLAttributes,
-  type ReactNode,
-  type Ref,
-  type TextareaHTMLAttributes,
-} from 'react'
+import { useId, useState, type InputHTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react'
 import { Icon } from './Icon'
 
 // Form fields with accessibility built in:
@@ -134,11 +127,13 @@ export function TextAreaField({ label, hint, error, aside, ...textareaProps }: T
 interface CheckboxFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'type'> {
   ref?: Ref<HTMLInputElement>
   label: ReactNode
+  // A short line under the label, read out as the checkbox's description.
+  hint?: string
   error?: string
 }
 
 // One checkbox with its label to the right (e.g. a declaration the user must confirm).
-export function CheckboxField({ label, error, ...inputProps }: CheckboxFieldProps) {
+export function CheckboxField({ label, hint, error, ...inputProps }: CheckboxFieldProps) {
   const id = useId()
   return (
     <div className="field">
@@ -147,11 +142,16 @@ export function CheckboxField({ label, error, ...inputProps }: CheckboxFieldProp
           id={id}
           type="checkbox"
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
+          aria-describedby={describedBy(id, hint, error)}
           {...inputProps}
         />
         <span>{label}</span>
       </label>
+      {hint && !error && (
+        <p className="field__hint checkbox-field__hint" id={`${id}-hint`}>
+          {hint}
+        </p>
+      )}
       {error && (
         <p className="field__error" id={`${id}-error`}>
           <Icon name="alert" size={16} style={{ marginTop: '0.15rem', flex: 'none' }} />

@@ -6,5 +6,10 @@ export const API_BASE_URL = `${API_ORIGIN}/api/v1`
 // the publishable key can only do what Supabase allows anonymous visitors to do, and every
 // table has RLS on, so it can't read our data. Secrets never go in VITE_ variables.
 export const SUPABASE_URL: string | undefined = import.meta.env.VITE_SUPABASE_URL || undefined
-export const SUPABASE_PUBLISHABLE_KEY: string | undefined =
-  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || undefined
+export const SUPABASE_PUBLISHABLE_KEY: string | undefined = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || undefined
+
+// Cloudflare Turnstile bot check on sign-up / log-in (public site key; off when unset).
+export const TURNSTILE_SITE_KEY: string | undefined = import.meta.env.VITE_TURNSTILE_SITE_KEY || undefined
+
+// Cloudflare Web Analytics (cookieless page views; off when unset or in development).
+export const CF_ANALYTICS_TOKEN: string | undefined = import.meta.env.VITE_CF_ANALYTICS_TOKEN || undefined

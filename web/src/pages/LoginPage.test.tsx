@@ -48,7 +48,23 @@ describe('LoginPage', () => {
     renderLogin()
     await fillAndSubmit('  sara.test@cuiatd.edu.pk ', 'secret-pass')
 
-    expect(logInMock).toHaveBeenCalledWith('sara.test@cuiatd.edu.pk', 'secret-pass')
+    expect(logInMock).toHaveBeenCalledWith('sara.test@cuiatd.edu.pk', 'secret-pass', undefined)
+  })
+
+  it('keeps you signed in by default, and remembers an untick for shared computers', async () => {
+    localStorage.clear()
+    logInMock.mockResolvedValue({ ok: true })
+    renderLogin()
+    const box = screen.getByRole('checkbox', { name: 'Keep me signed in' })
+    expect(box).toBeChecked()
+    expect(box).toHaveAccessibleDescription(/shared or lab computer/)
+
+    const user = userEvent.setup()
+    await user.click(box)
+    await fillAndSubmit('sara.test@cuiatd.edu.pk', 'secret-pass')
+
+    expect(localStorage.getItem('swapspace-remember-me')).toBe('no')
+    localStorage.clear()
   })
 
   it('shows a clear message for a wrong password', async () => {

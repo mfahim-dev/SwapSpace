@@ -24,6 +24,7 @@ const MESSAGES: Record<string, string> = {
   email_address_invalid: 'That email address isn’t valid.',
   email_address_not_authorized: 'We couldn’t send an email to that address yet. Please contact the SwapSpace team.',
   signup_disabled: 'New sign-ups are paused at the moment.',
+  captcha_failed: 'The security check didn’t go through. Refresh the page and try again.',
 }
 
 function toResult(error: AuthError): AuthResult {
@@ -43,21 +44,22 @@ export function confirmationRedirectUrl(): string {
   return `${window.location.origin}/auth/confirmed`
 }
 
-export async function signUp(email: string, password: string): Promise<AuthResult> {
+// captchaToken: the one-time Turnstile token (undefined while the bot check is off).
+export async function signUp(email: string, password: string, captchaToken?: string): Promise<AuthResult> {
   if (!supabase) return NOT_CONFIGURED
   const { error } = await supabase.auth.signUp({
     email,
     password,
-    options: { emailRedirectTo: confirmationRedirectUrl() },
+    options: { emailRedirectTo: confirmationRedirectUrl(), captchaToken },
   })
   // Note: if the email is already registered, Supabase still answers "ok" without sending
   // anything, so nobody can find out which emails have accounts. We show the same screen.
   return error ? toResult(error) : { ok: true }
 }
 
-export async function logIn(email: string, password: string): Promise<AuthResult> {
+export async function logIn(email: string, password: string, captchaToken?: string): Promise<AuthResult> {
   if (!supabase) return NOT_CONFIGURED
-  const { error } = await supabase.auth.signInWithPassword({ email, password })
+  const { error } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken } })
   return error ? toResult(error) : { ok: true }
 }
 
@@ -70,12 +72,12 @@ export async function verifySignupCode(email: string, code: string): Promise<Aut
 }
 
 // Sends the sign-up email again (with a new code).
-export async function resendConfirmation(email: string): Promise<AuthResult> {
+export async function resendConfirmation(email: string, captchaToken?: string): Promise<AuthResult> {
   if (!supabase) return NOT_CONFIGURED
   const { error } = await supabase.auth.resend({
     type: 'signup',
     email,
-    options: { emailRedirectTo: confirmationRedirectUrl() },
+    options: { emailRedirectTo: confirmationRedirectUrl(), captchaToken },
   })
   return error ? toResult(error) : { ok: true }
 }

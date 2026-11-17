@@ -3,9 +3,11 @@ import { Link, Navigate, useSearchParams } from 'react-router'
 import { logIn } from '../auth/authActions'
 import { useAuth } from '../auth/AuthContext'
 import { safeNextPath } from '../auth/redirect'
+import { Captcha, type CaptchaHandle } from '../components/auth/Captcha'
 import { Alert, Spinner } from '../components/ui/Feedback'
-import { PasswordField, TextField } from '../components/ui/FormFields'
+import { CheckboxField, PasswordField, TextField } from '../components/ui/FormFields'
 import { AuthLayout } from '../layout/AuthLayout'
+import { rememberMe, setRememberMe } from '../lib/authStorage'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 
 interface FieldErrors {
@@ -26,6 +28,9 @@ export function LoginPage() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [formError, setFormError] = useState<{ code: string; message: string } | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  // Starts as this browser's last choice, so a lab PC keeps it unticked.
+  const [remember, setRemember] = useState(rememberMe)
+  const captchaRef = useRef<CaptchaHandle>(null)
   const emailRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
 
@@ -46,7 +51,18 @@ export function LoginPage() {
     if (errors.password) return passwordRef.current?.focus()
 
     setSubmitting(true)
-    const result = await logIn(trimmed, password)
+    let captchaToken: string | undefined
+    try {
+      captchaToken = await captchaRef.current?.getToken()
+    } catch (error) {
+      setSubmitting(false)
+      setFormError({ code: 'captcha', message: (error as Error).message })
+      return
+    }
+    // Before signing in, so the new session is stored where the student chose.
+    setRememberMe(remember)
+    const result = await logIn(trimmed, password, captchaToken)
+    captchaRef.current?.reset() // each token works once
     setSubmitting(false)
     if (!result.ok) setFormError({ code: result.code, message: result.message })
     // On success the session listener updates `session`, and the redirect above runs.
@@ -95,6 +111,13 @@ export function LoginPage() {
           onChange={(e) => setPassword(e.target.value)}
           error={fieldErrors.password}
         />
+        <CheckboxField
+          label="Keep me signed in"
+          hint="Untick this on a shared or lab computer. You'll be signed out when you close the tab."
+          checked={remember}
+          onChange={(e) => setRemember(e.target.checked)}
+        />
+        <Captcha ref={captchaRef} action="login" />
         <button type="submit" className="button button--lg button--block" disabled={submitting}>
           {submitting ? (
             <>

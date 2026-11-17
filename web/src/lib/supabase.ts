@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../config'
+import { authStorage } from './authStorage'
 
 // Why sign-in can't start, shown in the setup notice (null = all good).
 export type SupabaseConfigProblem = 'missing' | 'invalid_url' | null
@@ -18,7 +19,8 @@ function setUp(): { client: SupabaseClient | null; problem: SupabaseConfigProble
   if (!looksLikeSupabaseUrl(SUPABASE_URL)) return { client: null, problem: 'invalid_url' }
   try {
     const client = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+      // authStorage = localStorage, or sessionStorage when "Keep me signed in" is unticked.
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: authStorage },
     })
     return { client, problem: null }
   } catch {
