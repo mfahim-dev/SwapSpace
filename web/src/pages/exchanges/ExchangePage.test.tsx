@@ -12,6 +12,7 @@ import { loadListingMeta } from '../../api/listings'
 import { META } from '../../test/listingFixtures'
 import { ALI, can, EXCHANGE_OPTIONS, makeExchange, SARA_PERSON } from '../../test/exchangeFixtures'
 import { renderWithAuth, SARA, SIGNED_IN } from '../../test/renderWithAuth'
+import { stubPhoneScreen } from '../../test/phoneScreen'
 import { ExchangePage } from './ExchangePage'
 
 // Only the network functions are mocked; the display helpers stay real.
@@ -52,6 +53,22 @@ function renderExchange(exchange = makeExchange()) {
 }
 
 describe('ExchangePage', () => {
+  it('on phones, folds the contact form behind one button until you choose to share', async () => {
+    stubPhoneScreen()
+    try {
+      const user = userEvent.setup()
+      renderExchange(makeExchange({ status: 'accepted', viewerCan: can({ shareContact: true }) }))
+
+      const open = await screen.findByRole('button', { name: 'Share my contact details' })
+      expect(screen.queryByRole('button', { name: /^Share with/ })).not.toBeInTheDocument()
+      await user.click(open)
+      expect(screen.getByRole('button', { name: /^Share with/ })).toBeInTheDocument()
+      expect(screen.getAllByRole('textbox')[0]).toHaveFocus()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('lets a participant report the other person (the exchange goes with it)', async () => {
     renderExchange()
     expect(await screen.findByRole('button', { name: 'Report Ali Raza' })).toBeInTheDocument()

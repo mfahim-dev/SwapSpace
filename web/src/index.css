@@ -3122,3 +3122,179 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 @media (prefers-reduced-motion: reduce) {
   .welcome-tour__step { animation: none; }
 }
+
+/* =====================================================================
+   Phones (under 768px), signed in (DESIGN.md §14, 2026-11-18). The app was built at laptop
+   size first, so on a phone it scrolled for screens (Browse: one listing per screen). Here:
+   a bottom tab bar, compact cards, one-row status tiles and a short footer. Everything is
+   inside max-width 47.99rem (useMediaQuery PHONE_QUERY), so 768px and wider never change.
+   ===================================================================== */
+.tab-bar { display: none; }
+
+@media (max-width: 47.99rem) {
+  :root { --tab-bar-height: 4rem; }
+
+  /* Room for the bar, so it never covers the end of a page. */
+  body.has-tab-bar { padding-bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom, 0px)); }
+  body.has-tab-bar .page { padding-block: var(--space-6) var(--space-12); }
+
+  /* --- Bottom tab bar (layout/TabBar.tsx): same glass as the header ------------------ */
+  .tab-bar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 30;
+    display: block;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    border-top: 1px solid var(--color-border);
+    background: var(--color-nav-bg);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+  }
+  .tab-bar__list {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    height: var(--tab-bar-height);
+    margin: 0;
+    padding: 0 var(--space-1);
+    list-style: none;
+  }
+  .tab-bar__link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
+    height: 100%;
+    min-height: var(--touch-target);
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    line-height: 1.2;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tab-bar__link:hover { color: var(--color-text); }
+  .tab-bar__label { white-space: nowrap; }
+  /* The current page: a muted pill behind the icon (the header's current-page pill). */
+  .tab-bar__icon {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 3.25rem;
+    height: 1.875rem;
+    border-radius: var(--radius-pill);
+    transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+  }
+  .tab-bar__link[aria-current='page'] { color: var(--color-text); font-weight: 600; }
+  .tab-bar__link[aria-current='page'] .tab-bar__icon { background: var(--color-surface-muted); }
+  /* Post: the one filled button, like the header's Post. */
+  .tab-bar__link--post .tab-bar__icon,
+  .tab-bar__link--post[aria-current='page'] .tab-bar__icon { background: var(--color-brand); color: var(--color-on-brand); }
+  .tab-bar__link:active .tab-bar__icon { transform: scale(0.94); }
+  .tab-bar__link:focus-visible { outline: 3px solid var(--color-focus); outline-offset: -3px; border-radius: var(--radius-md); }
+  .tab-bar__badge {
+    position: absolute;
+    top: -0.3rem;
+    right: 0.2rem;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    padding: 0 0.3rem;
+    border-radius: var(--radius-pill);
+    background: var(--color-brand);
+    color: var(--color-on-brand);
+    box-shadow: 0 0 0 2px var(--color-bg);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25rem;
+    text-align: center;
+  }
+
+  /* --- Compact cards (listings, needs, suggestions) ----------------------------------
+     The 16:10 art becomes a small square tile on the left; the type / status badges sit
+     beside it instead of on the art; the description waits for the post's own page. */
+  body.has-tab-bar .listing-card {
+    display: grid;
+    grid-template-columns: 4rem minmax(0, 1fr);
+    align-content: start;
+    gap: var(--space-2) var(--space-4);
+    height: auto;
+    padding: var(--space-4);
+  }
+  body.has-tab-bar .listing-card__media-wrap { display: contents; }
+  body.has-tab-bar .listing-card .listing-card__media {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: start;
+    width: 4rem;
+    height: 4rem;
+    aspect-ratio: 1;
+    border: 0;
+    border-radius: var(--radius-sm);
+  }
+  body.has-tab-bar .listing-card .post-art__icon { left: 50%; top: 50%; width: 26px; height: 26px; }
+  body.has-tab-bar .listing-card .post-art__ghost { display: none; }
+  body.has-tab-bar .listing-card .media-badge {
+    position: static;
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: start;
+    align-self: center;
+    max-width: 100%;
+    padding: 0.2rem 0.6rem;
+    background: var(--color-surface-muted);
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  body.has-tab-bar .listing-card .media-badge--end,
+  body.has-tab-bar .listing-card .media-badge--bottom { justify-self: end; }
+  /* A suggestion's kind (Mutual match / Relevant suggestion) matters more than its type
+     there; the type stays for screen readers, and the tile and category show it anyway. */
+  body.has-tab-bar .suggestion-card .media-badge:not(.media-badge--bottom) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  body.has-tab-bar .suggestion-card .media-badge--bottom { justify-self: start; }
+  body.has-tab-bar .listing-card__body { grid-column: 2; grid-row: 2; gap: var(--space-2); padding: 0; }
+  body.has-tab-bar .listing-card__body > .listing-card__category { margin: 0; }
+  body.has-tab-bar .listing-card__title { font-size: var(--text-base); -webkit-line-clamp: 2; }
+  body.has-tab-bar .listing-card__description { display: none; }
+  body.has-tab-bar .listing-card__footer { padding-top: 0; border-top: 0; }
+  body.has-tab-bar .listing-card .tag-list { gap: var(--space-1); }
+  body.has-tab-bar .suggestion-card__actions { padding-top: var(--space-3); }
+  body.has-tab-bar .listing-grid { gap: var(--space-3); }
+
+  /* --- Page tops: less air between the title, its line and the controls ------------- */
+  body.has-tab-bar .page-header { margin-bottom: var(--space-5); }
+  body.has-tab-bar .page-header h1 { margin-bottom: var(--space-1); }
+
+  /* --- Home: the three status tiles in one row, numbers first ------------------------ */
+  body.has-tab-bar .home-welcome { gap: var(--space-4); margin-bottom: var(--space-5); }
+  body.has-tab-bar .home-welcome h1 { font-size: 1.625rem; }
+  body.has-tab-bar .home-sections { gap: var(--space-6); }
+  body.has-tab-bar .stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+  body.has-tab-bar .stat-tile { align-content: start; gap: 0.125rem; padding: var(--space-3); }
+  body.has-tab-bar .stat-tile--go { padding: calc(var(--space-3) - 1px); }
+  body.has-tab-bar .stat-tile__icon,
+  body.has-tab-bar .stat-tile__hint { display: none; }
+  body.has-tab-bar .stat-tile__value { font-size: 1.625rem; }
+  body.has-tab-bar .stat-tile__label { font-size: var(--text-sm); line-height: 1.25; }
+
+  /* --- Short footer (SiteFooter, phones signed in) ------------------------------------ */
+  .site-footer--compact { padding-block: var(--space-5) var(--space-6); }
+  .site-footer .site-footer__inline { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); }
+  .site-footer__inline a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
+  .site-footer__fine { margin: var(--space-2) 0 0; font-size: var(--text-xs); line-height: 1.5; }
+}
+
+@media (max-width: 47.99rem) and (prefers-reduced-motion: reduce) {
+  .tab-bar__link:active .tab-bar__icon { transform: none; }
+}
+@media print {
+  .tab-bar { display: none !important; }
+}

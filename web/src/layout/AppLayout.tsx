@@ -3,6 +3,8 @@ import { Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { SiteFooter } from './SiteFooter'
 import { SiteHeader } from './SiteHeader'
+import { TabBar } from './TabBar'
+import { PHONE_QUERY, useMediaQuery } from '../lib/useMediaQuery'
 import { WelcomeTour } from '../components/tour/WelcomeTour'
 
 // Header + page + footer. On every page change, keyboard and screen-reader focus moves
@@ -24,6 +26,15 @@ export function AppLayout() {
     return () => document.body.classList.remove('app-surface')
   }, [appSurface])
 
+  // Phones, signed in: the main links are a bar at the bottom (TabBar). The body class keeps
+  // room for it, so it never covers the end of the page.
+  const phone = useMediaQuery(PHONE_QUERY)
+  const tabBar = phone && session.status === 'signedIn'
+  useEffect(() => {
+    document.body.classList.toggle('has-tab-bar', tabBar)
+    return () => document.body.classList.remove('has-tab-bar')
+  }, [tabBar])
+
   useEffect(() => {
     if (firstRender.current) {
       firstRender.current = false
@@ -39,7 +50,9 @@ export function AppLayout() {
   useEffect(() => {
     if (!hash) return
     const frame = requestAnimationFrame(() => {
-      document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView?.({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+      document
+        .getElementById(decodeURIComponent(hash.slice(1)))
+        ?.scrollIntoView?.({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
     })
     return () => cancelAnimationFrame(frame)
   }, [pathname, hash])
@@ -54,6 +67,8 @@ export function AppLayout() {
         <Outlet />
       </main>
       <SiteFooter />
+      {/* After the page and footer in reading order, like the end of a phone app's screen. */}
+      {tabBar && <TabBar />}
       {/* First sign-in (and "Take the tour" in the account menu). */}
       <WelcomeTour />
     </>
