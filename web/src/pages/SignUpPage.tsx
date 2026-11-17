@@ -7,6 +7,7 @@ import { Captcha, type CaptchaHandle } from '../components/auth/Captcha'
 import { Alert, Spinner } from '../components/ui/Feedback'
 import { PasswordField, TextField } from '../components/ui/FormFields'
 import { AuthLayout } from '../layout/AuthLayout'
+import { authFailureMessage, captchaAttempt } from '../lib/turnstile'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 
 interface FieldErrors {
@@ -85,19 +86,12 @@ export function SignUpPage() {
     if (errors.confirmPassword) return confirmRef.current?.focus()
 
     setSubmitting(true)
-    let captchaToken: string | undefined
-    try {
-      captchaToken = await captchaRef.current?.getToken()
-    } catch (error) {
-      setSubmitting(false)
-      setFormError((error as Error).message)
-      return
-    }
-    const result = await signUp(email.trim(), password, captchaToken)
+    const captcha = await captchaAttempt(captchaRef.current)
+    const result = await signUp(email.trim(), password, captcha.token)
     captchaRef.current?.reset() // each token works once
     setSubmitting(false)
     if (!result.ok) {
-      setFormError(result.message)
+      setFormError(authFailureMessage(result, captcha))
       return
     }
     navigate('/signup/verify', { state: { email: email.trim(), justSent: true } })

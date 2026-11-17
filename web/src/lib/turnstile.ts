@@ -9,7 +9,8 @@ export interface TurnstileOptions {
   appearance?: 'always' | 'execute' | 'interaction-only'
   callback?: (token: string) => void
   'expired-callback'?: () => void
-  'error-callback'?: () => void
+  // Cloudflare passes an error code (e.g. 110200 = this website isn't on the widget's list).
+  'error-callback'?: (code: string) => boolean | void
 }
 
 export interface TurnstileApi {
@@ -49,9 +50,36 @@ export function loadTurnstile(): Promise<TurnstileApi> {
 }
 
 export class CaptchaError extends Error {
-  constructor() {
+  // Cloudflare's error code, when it gave one (shown so a problem can be looked up).
+  readonly code: string | null
+  constructor(code: string | null = null) {
     super(
-      'We couldn’t run the security check. Check your connection, allow challenges.cloudflare.com if you use a blocker, then try again.',
+      `The security check didn’t finish${code ? ` (Cloudflare error ${code})` : ''}. Tick the “Verify you are human” box if it asks, or refresh the page and try again.`,
     )
+    this.code = code
   }
+}
+
+export interface CaptchaAttempt {
+  token?: string
+  // Why there's no token (shown only if Supabase then refuses with captcha_failed).
+  problem?: string
+}
+
+// Gets a token if it can. A failed check never stops the attempt: Supabase is the one that
+// enforces the bot check, so the page still tries (this keeps log-in working while the check
+// is switched off in Supabase, or after a hiccup in Cloudflare's widget).
+export async function captchaAttempt(
+  captcha: { getToken(): Promise<string | undefined> } | null | undefined,
+): Promise<CaptchaAttempt> {
+  try {
+    return { token: await captcha?.getToken() }
+  } catch (error) {
+    return { problem: (error as Error).message }
+  }
+}
+
+// The message to show for a failed auth call: the bot-check reason when that's what failed.
+export function authFailureMessage(result: { code: string; message: string }, attempt: CaptchaAttempt): string {
+  return result.code === 'captcha_failed' && attempt.problem ? attempt.problem : result.message
 }
