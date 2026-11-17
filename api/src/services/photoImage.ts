@@ -1,4 +1,4 @@
-import sharp from "sharp";
+import sharp, { type Metadata } from "sharp";
 import { AppError } from "../utils/AppError.js";
 import { PHOTO_LIMITS } from "./photoRules.js";
 
@@ -16,7 +16,7 @@ function unsupported(): AppError {
 export async function normalisePhoto(input: Buffer): Promise<Buffer> {
   // limitInputPixels: refuse "decompression bombs" (a tiny file claiming a gigantic image).
   const image = sharp(input, { limitInputPixels: 40_000_000, failOn: "error" });
-  let meta: sharp.Metadata;
+  let meta: Metadata;
   try {
     meta = await image.metadata();
   } catch {
