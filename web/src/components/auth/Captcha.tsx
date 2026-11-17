@@ -29,6 +29,7 @@ export function Captcha({ ref, action }: CaptchaProps) {
   const widgetId = useRef<string | null>(null)
   const token = useRef<string | null>(null)
   const failed = useRef(false)
+  const errorCode = useRef<string | null>(null)
   const waiters = useRef<Array<() => void>>([])
 
   const wake = () => {
@@ -46,19 +47,23 @@ export function Captcha({ ref, action }: CaptchaProps) {
           action,
           theme: currentTheme(),
           size: 'flexible',
-          // Most people never see it; it only appears when Cloudflare needs a click.
-          appearance: 'interaction-only',
+          // Always visible: a small "Verifying… Success" box. If Cloudflare wants a click
+          // ("Verify you are human"), the student can see it instead of waiting on a spinner.
+          appearance: 'always',
           callback: (value) => {
             token.current = value
             failed.current = false
+            errorCode.current = null
             wake()
           },
           'expired-callback': () => {
             token.current = null
           },
-          'error-callback': () => {
+          'error-callback': (code) => {
             failed.current = true
+            errorCode.current = code || null
             wake()
+            return true // handled here: no extra console noise from Cloudflare
           },
         })
       })
@@ -90,7 +95,7 @@ export function Captcha({ ref, action }: CaptchaProps) {
         })
       })
       if (token.current) return token.current
-      throw new CaptchaError()
+      throw new CaptchaError(errorCode.current)
     },
     reset() {
       token.current = null

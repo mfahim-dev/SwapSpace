@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 interface FakeOptions {
   callback: (token: string) => void
-  'error-callback': () => void
+  'error-callback': (code: string) => void
   action: string
 }
 
@@ -67,8 +67,11 @@ describe('Captcha (Turnstile)', () => {
     await waitFor(() => expect(options).not.toBeNull())
 
     const pending = ref.current!.getToken()
-    options!['error-callback']()
-    await expect(pending).rejects.toBeInstanceOf(CaptchaError)
+    options!['error-callback']('110200')
+    const error = await pending.catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(CaptchaError)
+    expect((error as InstanceType<typeof CaptchaError>).code).toBe('110200')
+    expect((error as Error).message).toContain('Cloudflare error 110200')
   })
 
   it('removes the widget when the page closes', async () => {

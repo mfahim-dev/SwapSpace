@@ -8,6 +8,7 @@ import { TextField } from '../components/ui/FormFields'
 import { Icon } from '../components/ui/Icon'
 import { AuthLayout } from '../layout/AuthLayout'
 import { digitsOnly, SIGNUP_CODE_LENGTH } from '../lib/signupCode'
+import { authFailureMessage, captchaAttempt } from '../lib/turnstile'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 
 const RESEND_COOLDOWN_SECONDS = 60
@@ -87,20 +88,13 @@ export function VerifyEmailPage() {
       return
     }
     setCooldown(RESEND_COOLDOWN_SECONDS)
-    let captchaToken: string | undefined
-    try {
-      captchaToken = await captchaRef.current?.getToken()
-    } catch (error) {
-      setCooldown(0)
-      setResendMessage({ tone: 'error', text: (error as Error).message })
-      return
-    }
-    const result = await resendConfirmation(trimmedEmail, captchaToken)
+    const captcha = await captchaAttempt(captchaRef.current)
+    const result = await resendConfirmation(trimmedEmail, captcha.token)
     captchaRef.current?.reset() // each token works once
     setResendMessage(
       result.ok
         ? { tone: 'success', text: 'We sent a new code. It can take a minute to arrive. Older codes stop working.' }
-        : { tone: 'error', text: result.message },
+        : { tone: 'error', text: authFailureMessage(result, captcha) },
     )
   }
 

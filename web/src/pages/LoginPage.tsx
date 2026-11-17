@@ -8,6 +8,7 @@ import { Alert, Spinner } from '../components/ui/Feedback'
 import { CheckboxField, PasswordField, TextField } from '../components/ui/FormFields'
 import { AuthLayout } from '../layout/AuthLayout'
 import { rememberMe, setRememberMe } from '../lib/authStorage'
+import { authFailureMessage, captchaAttempt } from '../lib/turnstile'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 
 interface FieldErrors {
@@ -51,20 +52,13 @@ export function LoginPage() {
     if (errors.password) return passwordRef.current?.focus()
 
     setSubmitting(true)
-    let captchaToken: string | undefined
-    try {
-      captchaToken = await captchaRef.current?.getToken()
-    } catch (error) {
-      setSubmitting(false)
-      setFormError({ code: 'captcha', message: (error as Error).message })
-      return
-    }
+    const captcha = await captchaAttempt(captchaRef.current)
     // Before signing in, so the new session is stored where the student chose.
     setRememberMe(remember)
-    const result = await logIn(trimmed, password, captchaToken)
+    const result = await logIn(trimmed, password, captcha.token)
     captchaRef.current?.reset() // each token works once
     setSubmitting(false)
-    if (!result.ok) setFormError({ code: result.code, message: result.message })
+    if (!result.ok) setFormError({ code: result.code, message: authFailureMessage(result, captcha) })
     // On success the session listener updates `session`, and the redirect above runs.
   }
 
