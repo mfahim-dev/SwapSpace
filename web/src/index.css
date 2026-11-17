@@ -1850,6 +1850,10 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
    the tags above it line up too. With no owner shown (My posts) the date stays on the left. */
 .listing-card__footer { flex-wrap: nowrap; }
 .listing-card__date { flex: none; margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Your own posts (no owner shown): the date stays on the left, not alone at the far right. */
+.listing-card__footer > .listing-card__date:only-child { margin-left: 0; }
+/* A date never breaks across lines ("8 / Nov"). */
+.exchange-row__when { white-space: nowrap; }
 .listing-card__footer { gap: var(--space-3); }
 /* Your own post: "You" + a small tag (never clickable, so tag style). */
 .tag--mine { flex: none; padding: 0.125rem 0.5rem; border-color: transparent; background: var(--color-primary-soft); color: var(--color-primary-soft-text); font-size: var(--text-xs); }
@@ -2765,6 +2769,10 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 /* Existing tokens only (no new colours).                                                 */
 /* ------------------------------------------------------------------------------------- */
 .suggestion-list { display: grid; gap: var(--space-4); }
+/* The always-present status line (for screen readers) mustn't add a gap while it's empty. */
+/* (Out of the layout while empty: still in the page, so screen readers hear what it says next.) */
+.suggestion-list { position: relative; }
+.suggestion-list > [role='status']:empty { position: absolute; }
 /* Suggestions use the listing grid (.listing-grid): same column width as listing cards, and
    cards in a row share one height (the "Why" text opens in a dialog, so nothing grows). */
 .suggestion-grid > li { min-width: 0; }
@@ -3281,7 +3289,13 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
   body.has-tab-bar .home-sections { gap: var(--space-6); }
   /* Section titles: the "All … →" link always sits under the title (it fit beside some
      titles and wrapped under others, so the sections looked different). */
-  body.has-tab-bar .home-section .section-head { flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+  body.has-tab-bar .home-section .section-head { flex-direction: column; align-items: flex-start; gap: 0; }
+  body.has-tab-bar .home-section { gap: var(--space-2); }
+
+  /* Form buttons (Send request / Cancel, Post / Cancel, Save / Discard): full width and
+     stacked, so they line up instead of wrapping unevenly. */
+  body.has-tab-bar .form-actions { flex-direction: column; align-items: stretch; }
+  body.has-tab-bar .form-actions > .button { width: 100%; }
   /* One card split into three equal columns (separate tiles looked uneven: the blue
      "Your move" border made it look bigger, and a two-line label sat lower). Number and
      label centred in each column; "Your move" with work waiting = a soft blue fill. */

@@ -27,7 +27,8 @@ export function ExchangeRow({ exchange, meta }: { exchange: Exchange; meta: Exch
           </Link>
         </p>
         <p className="exchange-row__meta">
-          {directionText(exchange)} · {modeLabel} · {relativeDay(exchange.updatedAt, timeZone)}
+          {directionText(exchange)} · {modeLabel} ·{' '}
+          <span className="exchange-row__when">{relativeDay(exchange.updatedAt, timeZone)}</span>
         </p>
         {nextStep.who !== 'nobody' && (
           <p className={`exchange-row__next${yourMove ? ' is-yours' : ''}`}>
