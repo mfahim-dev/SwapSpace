@@ -7,6 +7,7 @@ import { STEP_STATUSES, STEPS } from '../../components/exchanges/exchangeText'
 import { Icon, type IconName } from '../../components/ui/Icon'
 import { useDocumentTitle } from '../../lib/useDocumentTitle'
 import { useLoader } from '../../lib/useLoader'
+import { PHONE_QUERY, useMediaQuery } from '../../lib/useMediaQuery'
 
 /* ------------------------------------------------------------------------------------- */
 /* Landing (PUB-01), DESIGN.md v3 §11.1.                                                  */
@@ -388,6 +389,9 @@ const FALLBACK_MODES = [
 type ModeOption = { value: string; label: string; description?: string | null }
 
 function WhatYouCanExchange({ modes }: { modes: ModeOption[] | null }) {
+  // Phones: the five tiles are one sideways-swipe row (CSS). A scrolling box must be
+  // reachable by keyboard too, so there it's a focusable, named region.
+  const phone = useMediaQuery(PHONE_QUERY)
   return (
     <section id="what" className="lp-section lp-section--alt" aria-labelledby="what-heading">
       <div className="lp-wrap">
@@ -400,7 +404,15 @@ function WhatYouCanExchange({ modes }: { modes: ModeOption[] | null }) {
             Post what you can offer. Post what you are looking for. SwapSpace shows you where the two meet.
           </p>
         </div>
-        <div className="lp-bento">
+        {phone && (
+          <p className="lp-swipe-hint" aria-hidden="true">
+            Swipe for more <Icon name="arrowRight" size={14} />
+          </p>
+        )}
+        <div
+          className="lp-bento"
+          {...(phone ? { tabIndex: 0, role: 'region', 'aria-label': 'Examples of what you can exchange' } : {})}
+        >
           <article className="lp-tile lp-tile--items" data-reveal>
             <div className="lp-tile__copy">
               <p className="lp-tile__eyebrow">Physical items</p>

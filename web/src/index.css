@@ -3298,3 +3298,69 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 @media print {
   .tab-bar { display: none !important; }
 }
+
+/* =====================================================================
+   Landing on phones (under 768px), DESIGN.md §14 2026-11-18: the same story in about half
+   the scrolling (it was 9.2 screens at 390px). 768px and wider are unchanged.
+   ===================================================================== */
+.lp-swipe-hint { display: none; }
+
+@media (max-width: 47.99rem) {
+  .landing .lp-hero { padding-block: 40px 48px; }
+  /* The stage keeps its middle card: the exchange whose status moves (the need and the
+     listing around it are the same cards the next sections show). */
+  .landing .lp-float--left,
+  .landing .lp-float--right { display: none; }
+  .landing .lp-stage { margin-top: 32px; padding: 24px 14px 18px; }
+  .landing .lp-statement { padding-block: 24px 56px; }
+  .landing .lp-section { padding-block: 56px; }
+  .landing .lp-section__head { margin-bottom: 24px; }
+
+  /* What you can exchange: one sideways-swipe row; the next tile peeks in at the edge. */
+  .landing .lp-bento {
+    display: flex;
+    gap: 12px;
+    width: 100vw;
+    margin-inline: calc(50% - 50vw);
+    padding-inline: var(--gutter);
+    scroll-padding-inline: var(--gutter);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .landing .lp-bento::-webkit-scrollbar { display: none; }
+  .landing .lp-bento:focus-visible { outline: 3px solid var(--color-focus); outline-offset: -3px; }
+  .landing .lp-bento > .lp-tile { flex: 0 0 86%; min-height: 0; gap: 24px; scroll-snap-align: start; }
+  .lp-swipe-hint {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    margin: -12px 0 10px;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    color: var(--color-text-muted);
+  }
+
+  /* How it works: four short cards, number and status on one line with the text close by. */
+  .landing .lp-steps { gap: 10px; }
+  .landing .lp-step { gap: 14px; padding: 18px; }
+  .landing .lp-step h3 { margin-bottom: 6px; font-size: 1.25rem; }
+  .landing .lp-step__number { font-size: 1.125rem; }
+
+  /* Trust: icon beside the text instead of above it. */
+  .landing .lp-promises { gap: 10px; }
+  .landing .lp-promise { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: start; gap: 14px; padding: 18px; border-radius: var(--radius-xl); }
+  .landing .lp-promise__icon { width: 44px; height: 44px; }
+  .landing .lp-promise__icon svg { width: 22px; height: 22px; }
+  .landing .lp-promise h3 { margin-bottom: 4px; font-size: 1.2rem; }
+  .landing .lp-safe { margin-top: 20px; }
+
+  .landing .lp-closing { padding-bottom: 40px; }
+  .landing .lp-closing__panel { padding-block: 48px; }
+
+  /* Full footer (visitors): the two link columns side by side under the brand. */
+  .site-footer__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8) var(--space-5); padding-block: var(--space-10) var(--space-8); }
+  .site-footer__about { grid-column: 1 / -1; }
+}
