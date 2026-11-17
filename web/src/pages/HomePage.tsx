@@ -264,7 +264,10 @@ function NewOnCampus({ meta }: { meta: ExchangeMeta }) {
             ))}
           </ul>
         ) : (
-          <p className="muted">Nothing posted yet. Be the first: use Post at the top of the page.</p>
+          // Post is in the header on wide screens and in the tab bar on phones, so link it here.
+          <p className="muted">
+            Nothing posted yet. Be the first: <Link to="/post">post something</Link>.
+          </p>
         ))}
     </section>
   )

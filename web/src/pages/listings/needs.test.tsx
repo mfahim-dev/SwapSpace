@@ -195,7 +195,7 @@ describe('NeedDetailPage', () => {
     )
     render(<NeedDetailPage />, '/needs/:id', '/needs/4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c7d')
 
-    expect(await screen.findByRole('link', { name: /Have something that fits/ })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Post a listing that fits' })).toHaveAttribute(
       'href',
       '/listings/new',
     )

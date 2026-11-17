@@ -12,7 +12,15 @@ const OPTIONS: SelectMenuOption[] = [
 ]
 
 // A parent that owns the value, like a real form.
-function Harness({ onChange = vi.fn(), error, initial = '' }: { onChange?: (v: string) => void; error?: string; initial?: string }) {
+function Harness({
+  onChange = vi.fn(),
+  error,
+  initial = '',
+}: {
+  onChange?: (v: string) => void
+  error?: string
+  initial?: string
+}) {
   const [value, setValue] = useState(initial)
   return (
     <>
@@ -53,7 +61,9 @@ describe('SelectMenu', () => {
     await user.click(combobox())
     expect(combobox()).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getAllByRole('option')).toHaveLength(4)
-    expect(screen.getByRole('option', { name: /General & Other/ })).toHaveTextContent('Calculators, stationery, lab coats')
+    expect(screen.getByRole('option', { name: /General & Other/ })).toHaveTextContent(
+      'Calculators, stationery, lab coats',
+    )
 
     await user.click(screen.getByRole('option', { name: /Databases/ }))
 
@@ -90,7 +100,7 @@ describe('SelectMenu', () => {
     expect(combobox()).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('jumps with Home/End and doesn\'t go past the ends', async () => {
+  it("jumps with Home/End and doesn't go past the ends", async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
     render(<Harness onChange={onChange} />)
@@ -143,5 +153,51 @@ describe('SelectMenu', () => {
 
     expect(combobox()).toHaveAttribute('aria-invalid', 'true')
     expect(combobox()).toHaveAccessibleDescription('Pick a subject. Choose a category')
+  })
+})
+
+describe('SelectMenu (compact) on a narrow screen', () => {
+  // The pill wrapped to the LEFT edge of a card (as on a 390px phone): opening right-aligned
+  // pushed the list 75px off the screen.
+  function openAt(left: number, right: number) {
+    vi.stubGlobal('innerWidth', 390)
+    render(
+      <SelectMenu
+        compact
+        label="Who can see these details"
+        placeholder="Choose"
+        options={OPTIONS}
+        value="db"
+        onChange={vi.fn()}
+      />,
+    )
+    const button = screen.getByRole('combobox', { name: /Who can see these details/ })
+    button.getBoundingClientRect = () => ({
+      left,
+      right,
+      top: 100,
+      bottom: 136,
+      width: right - left,
+      height: 36,
+      x: left,
+      y: 100,
+      toJSON: () => ({}),
+    })
+    return { button, list: () => screen.getByRole('listbox', { hidden: true }) }
+  }
+
+  it('opens towards the side with more room and never wider than that room', async () => {
+    const { button, list } = openAt(37, 245)
+    await userEvent.click(button)
+    expect(list()).toHaveClass('select-menu__list--start')
+    expect(list().style.getPropertyValue('--menu-room')).toBe(`${390 - 37 - 8}px`)
+    vi.unstubAllGlobals()
+  })
+
+  it('keeps the usual right alignment when the pill sits at the right', async () => {
+    const { button, list } = openAt(230, 358)
+    await userEvent.click(button)
+    expect(list()).not.toHaveClass('select-menu__list--start')
+    vi.unstubAllGlobals()
   })
 })

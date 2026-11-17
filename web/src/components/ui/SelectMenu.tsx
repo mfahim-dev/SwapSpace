@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { Icon, type IconName } from './Icon'
 
 export interface SelectMenuOption {
@@ -54,6 +54,10 @@ export function SelectMenu({
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
   const [openUpwards, setOpenUpwards] = useState(false)
+  // Compact menus open towards the side of the button with more room, and are never wider
+  // than that room (on a phone the pill can wrap to the left of a card, where opening
+  // right-aligned pushed the list off the screen).
+  const [side, setSide] = useState<{ start: boolean; room: number } | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const typeAhead = useRef({ text: '', timer: 0 })
@@ -82,6 +86,12 @@ export function SelectMenu({
     // Open upwards if there isn't room below (e.g. the field is near the bottom of a phone screen).
     const rect = buttonRef.current?.getBoundingClientRect()
     if (rect) setOpenUpwards(window.innerHeight - rect.bottom < 280 && rect.top > window.innerHeight - rect.bottom)
+    if (rect && compact) {
+      const edge = 8 // keep the list off the very edge of the screen
+      const roomRight = window.innerWidth - rect.left - edge
+      const roomLeft = rect.right - edge
+      setSide({ start: roomRight >= roomLeft, room: Math.max(roomRight, roomLeft) })
+    }
     setActiveIndex(Math.max(0, Math.min(startIndex, options.length - 1)))
     setOpen(true)
   }
@@ -197,7 +207,8 @@ export function SelectMenu({
           id={listboxId}
           role="listbox"
           aria-label={label}
-          className={`select-menu__list${openUpwards ? ' select-menu__list--up' : ''}${compact ? ' select-menu__list--end' : ''}`}
+          className={`select-menu__list${openUpwards ? ' select-menu__list--up' : ''}${compact ? ' select-menu__list--end' : ''}${compact && side?.start ? ' select-menu__list--start' : ''}`}
+          style={compact && side ? ({ '--menu-room': `${side.room}px` } as CSSProperties) : undefined}
           hidden={!open}
         >
           {options.map((option, index) => (
