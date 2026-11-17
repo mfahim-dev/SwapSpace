@@ -1,0 +1,17 @@
+# Cloudflare Worker that pings the API every 10 minutes (see worker.js and README.md).
+name = "swapspace-keepalive"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+
+# No public URL: it only runs on the timer below, so nobody can trigger it.
+workers_dev = false
+preview_urls = false
+
+[triggers]
+crons = ["*/10 * * * *"] # every 10 minutes (Render sleeps after 15 idle minutes)
+
+[vars]
+PING_URL = "https://api.swapspace.page/health"
+
+[observability]
+enabled = true # keep the console.log lines, to see each ping in the dashboard

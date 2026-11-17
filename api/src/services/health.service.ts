@@ -28,8 +28,26 @@ async function checkDatabase(): Promise<DatabaseStatus> {
   }
 }
 
-export async function getHealthReport(): Promise<HealthReport> {
-  const database = await checkDatabase();
+// /health is public and not rate-limited (Render's own health checks and the keep-alive ping
+// use it, and a 429 there could make Render restart the API). So one database check is
+// shared for a few seconds: a flood of /health requests costs at most one query per window.
+const DB_CHECK_REUSE_MS = 10_000;
+let recentCheck: { at: number; result: Promise<DatabaseStatus> } | null = null;
+
+function sharedDatabaseCheck(now = Date.now()): Promise<DatabaseStatus> {
+  if (!recentCheck || now - recentCheck.at >= DB_CHECK_REUSE_MS) {
+    recentCheck = { at: now, result: checkDatabase() };
+  }
+  return recentCheck.result;
+}
+
+// Tests only: start each test with no remembered check.
+export function resetHealthCache(): void {
+  recentCheck = null;
+}
+
+export async function getHealthReport(now?: number): Promise<HealthReport> {
+  const database = await sharedDatabaseCheck(now);
   return {
     status: database === "unreachable" ? "degraded" : "ok",
     database,
