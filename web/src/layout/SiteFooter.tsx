@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { BrandLockup } from '../components/ui/BrandLogo'
+import { PHONE_QUERY, useMediaQuery } from '../lib/useMediaQuery'
 
 // The footer: who we are and the safety line on the left; help and trust links in two short
 // columns; a bottom bar with the pilot note. It doesn't repeat the header's navigation, and
@@ -12,6 +13,36 @@ const YEAR = new Date().getFullYear()
 export function SiteFooter() {
   const { session } = useAuth()
   const signedOut = session.status === 'signedOut'
+  const phone = useMediaQuery(PHONE_QUERY)
+
+  // Phones, signed in: one short row of the help and safety links (the full footer took
+  // about a screen and a half at the end of every page). The landing keeps the full one.
+  if (phone && session.status === 'signedIn') {
+    return (
+      <footer className="site-footer site-footer--compact">
+        <div className="container">
+          <nav aria-label="Help and safety">
+            <ul className="site-footer__inline">
+              <li>
+                <Link to="/help">How an exchange works</Link>
+              </li>
+              <li>
+                <Link to="/help#safety-heading">Meeting safely</Link>
+              </li>
+              <li>
+                <Link to="/help#report-heading">How to report</Link>
+              </li>
+            </ul>
+          </nav>
+          <p className="site-footer__fine">
+            Being a campus member is a signal, not a safety guarantee, so meet at a listed campus spot.
+          </p>
+          <p className="site-footer__fine">© {YEAR} SwapSpace · No money, no ads. Campus email only.</p>
+        </div>
+      </footer>
+    )
+  }
+
   return (
     <footer className="site-footer">
       <div className="container">
@@ -22,8 +53,8 @@ export function SiteFooter() {
             </p>
             <p className="site-footer__tagline">Share what you know. Exchange what you need.</p>
             <p>
-              SwapSpace is for COMSATS Abbottabad students. Being a campus member is a signal, not a safety
-              guarantee, so meet at a listed campus spot.
+              SwapSpace is for COMSATS Abbottabad students. Being a campus member is a signal, not a safety guarantee,
+              so meet at a listed campus spot.
             </p>
           </div>
 

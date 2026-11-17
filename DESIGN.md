@@ -337,6 +337,7 @@ Unchanged behaviour from v2: chips first for the common choices, "Pick another d
 - **Header:** sticky, 64px, `--color-nav-bg` with `backdrop-filter: saturate(180%) blur(20px)`; a 1px `--color-border` bottom line appears after 8px of scroll. Brand = 32px brand-fill tile (radius 10) with the white swap icon + "SwapSpace" (20px/600, -0.03em).
   - Signed out: section links (muted, 15px/500), theme toggle (icon button), Log in (text), Join (primary small).
   - Signed in: Home · Browse · Exchanges (+ count badge) · My posts; the current page is a `--color-surface-muted` pill with text colour and `aria-current="page"`; right side, left to right = Post (primary small) · light/dark icon button · avatar opening the account menu (name/email, Your profile, Moderation, Admin, Take the tour, "Search with /" switch, Log out). (User request 2026-11-16: the light/dark switch moved out of the menu.)
+- **Phones, signed in (under 768px, 2026-11-18):** the links and Post move to a **bottom tab bar** (§14), so the header is one row: brand · light/dark · avatar.
 - **Footer:** `--color-bg`, 1px top border. Brand + the safety line; two columns, **Help** and **Trust and safety**, linking to sections of `/help`; bottom bar "© year SwapSpace · A student pilot for one campus" and "No money, no ads. Campus email only." Stacks on phones.
 
 ### 6.11 Landing-only pieces
@@ -616,5 +617,13 @@ Do steps 1–5 before the M7 usability tests, so the tests run on the design tha
   - The last button is **Set up my profile** when name or campus is missing, otherwise **Start browsing**.
   - Short fade between steps, off under reduced motion. Full-width sheet under 480px.
   - Inline first-time hints (§6.7) stay as they are on Request and Exchange.
+
+**2026-11-18, phones (user feedback: "the website on mobile is so cluttered"):** measured at 390px, Browse showed one listing per screen, Home was 6.6 screens and an exchange 4.4. Everything below is inside `max-width: 47.99rem` (`PHONE_QUERY` in `lib/useMediaQuery.ts`), signed in only; 768px and wider are unchanged, and the landing is the next step.
+- **Bottom tab bar** (`layout/TabBar.tsx`): Home · Browse · **Post** (the one filled pill) · Exchanges (+ count badge) · My posts, with icons over 13px labels. Same names, order, `aria-current` rule and "Main" nav label as the header's links; only one of the two is mounted at a time. Glass like the header, 64px + the safe area, current page = a muted pill behind the icon. The header keeps brand · light/dark · avatar.
+- **Compact cards** (listing, need, suggestion): the 16:10 art becomes a 64px square tile on the left (no ghost icon); the type / status / suggestion-kind pills sit beside it on a muted surface; the description is left for the post's own page; no line above the owner row. About four cards per screen instead of one. On suggestion cards the type pill is kept for screen readers only (the kind matters more there).
+- **Home:** the three status tiles sit in one row (number + label; icon and hint hidden).
+- **Short footer:** three help/safety links, the "signal, not a safety guarantee" line and the © line. The landing keeps the full footer.
+- **Exchange page:** the contact form starts folded behind **Share my contact details**; opening it moves focus to the first field.
+- Result at 390px with sample data: Browse 6 listings in 2.5 screens (was 4 listings in 4), Home 4.1 (was 6.6), exchange 3.5 (was 4.4). Checked light/dark at 360 and 390, and 768 unchanged.
 
 **Still-valid decisions carried over from v2 (details in `docs/design-v2.md` §11):** Home is a dashboard answering "what should I do now?"; the header owns Post and Browse owns search; Exchanges is a top-level item with a count; suggestion cards match listing cards and never show a score; availability is chosen with chips and shown as a per-day list; campus is required like the display name; one "Who can see these details" setting for study details; the photo is edited from the avatar's pencil; no photo approval step for the pilot (`PHOTO_REVIEW` off); report, moderation, admin and appeal screens are action-first with plain-words dialogs; card tags line up at the bottom; content width grows on large monitors.

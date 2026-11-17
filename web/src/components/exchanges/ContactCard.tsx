@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../../api/client'
 import { removeContact, shareContact, type Exchange, type SharedContacts } from '../../api/exchanges'
 import { validationIssues, type MyProfile } from '../../api/me'
@@ -10,6 +10,7 @@ import { Alert, Spinner } from '../ui/Feedback'
 import { CheckboxField, TextField } from '../ui/FormFields'
 import { Icon } from '../ui/Icon'
 import { otherPerson, personName, type ExchangeMeta } from './exchangeText'
+import { PHONE_QUERY, useMediaQuery } from '../../lib/useMediaQuery'
 
 // M4g: swap a way to reach each other, by choice. MUTUAL REVEAL (decided by the API):
 // you see their details only once you've both shared. Nothing is shared before
@@ -30,6 +31,13 @@ export function ContactCard({ exchange, meta, profile, onUpdated, primaryElsewhe
   const [confirmStop, setConfirmStop] = useState(false)
   const [stopping, setStopping] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Phones: the share form starts folded behind one button (it was most of the page).
+  const phone = useMediaQuery(PHONE_QUERY)
+  const [opened, setOpened] = useState(false)
+  const youRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (opened) youRef.current?.querySelector<HTMLInputElement>('input')?.focus()
+  }, [opened])
   const other = personName(otherPerson(exchange))
   const timeZone = meta.exchange.limits.meeting.timeZone
 
@@ -52,6 +60,7 @@ export function ContactCard({ exchange, meta, profile, onUpdated, primaryElsewhe
   }
 
   const showForm = canShare && (editing || !contacts.mine)
+  const folded = showForm && phone && !contacts.mine && !opened
 
   return (
     <section className="card exchange-card" aria-labelledby="contact-heading">
@@ -87,16 +96,25 @@ export function ContactCard({ exchange, meta, profile, onUpdated, primaryElsewhe
         )}
       </div>
 
-      <div className="contact-block">
+      <div className="contact-block" ref={youRef}>
         <h3 className="contact-block__title">You</h3>
-        {showForm ? (
+        {folded ? (
+          <>
+            <p className="muted">Share a way to reach you. {other} sees it only after sharing theirs too.</p>
+            <div className="exchange-card__actions">
+              <button type="button" className="button button--secondary button--sm" onClick={() => setOpened(true)}>
+                Share my contact details
+              </button>
+            </div>
+          </>
+        ) : showForm ? (
           <ShareForm
             exchange={exchange}
             profile={profile}
             current={contacts.mine}
             otherName={other}
             quiet={primaryElsewhere && !contacts.mine}
-            onCancel={contacts.mine ? () => setEditing(false) : undefined}
+            onCancel={contacts.mine ? () => setEditing(false) : phone ? () => setOpened(false) : undefined}
             onSaved={(updated) => {
               setEditing(false)
               onUpdated(

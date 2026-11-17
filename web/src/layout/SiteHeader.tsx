@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { getExchangeSummary } from '../api/exchanges'
 import { useAuth } from '../auth/AuthContext'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { UserMenu } from './UserMenu'
@@ -8,11 +7,13 @@ import { BrandLockup, BrandMark } from '../components/ui/BrandLogo'
 import { Icon } from '../components/ui/Icon'
 import { emailName } from '../lib/displayEmail'
 import { initials } from '../lib/initials'
-import { useLoader } from '../lib/useLoader'
+import { PHONE_QUERY, useMediaQuery } from '../lib/useMediaQuery'
+import { useActionCount } from './useActionCount'
 
 // Header (DESIGN.md v3 §6.10): sticky and blurred; brand tile · links · actions on the right.
-// Its bottom line appears after 8px of scroll. Below 768px the signed-in links move to a
-// second row (CSS), so nothing overflows and every link keeps its full name.
+// Its bottom line appears after 8px of scroll. On phones (under 768px) the signed-in links
+// and Post live in the bottom tab bar (TabBar.tsx), so the header is one thin row there.
+// Only one of the two is mounted at a time, so there is always exactly one "Main" nav.
 function useScrolled(offset = 8) {
   const [scrolled, setScrolled] = useState(false)
   useEffect(() => {
@@ -41,6 +42,7 @@ export function SiteHeader() {
   const profile = account.status === 'ready' ? account.profile : null
   const current = (...paths: string[]) => (paths.includes(pathname) ? ('page' as const) : undefined)
   const userId = session.status === 'signedIn' ? session.userId : null
+  const phone = useMediaQuery(PHONE_QUERY)
 
   return (
     <header className={`site-header${scrolled ? ' is-scrolled' : ''}`}>
@@ -51,7 +53,7 @@ export function SiteHeader() {
           <BrandMark className="brand__compact" alt="SwapSpace" />
         </Link>
 
-        {session.status === 'signedIn' && (
+        {session.status === 'signedIn' && !phone && (
           <nav className="site-nav" aria-label="Main">
             <ul className="site-nav__links">
               <li>
@@ -104,7 +106,7 @@ export function SiteHeader() {
         )}
 
         <div className="site-header__actions">
-          {session.status === 'signedIn' && (
+          {session.status === 'signedIn' && !phone && (
             <Link
               to="/post"
               className="button button--sm"
@@ -151,16 +153,9 @@ export function SiteHeader() {
   )
 }
 
-// "Exchanges" with a count of exchanges waiting for me (from GET /exchange-requests/summary,
-// the same rule as every "Your move" label). Refreshed on every page change; if it fails
-// the link simply shows no count.
+// "Exchanges" with a count of exchanges waiting for me (useActionCount).
 function ExchangesLink({ pathname, userId }: { pathname: string; userId: string | null }) {
-  const { state, previousData } = useLoader(`summary:${userId}:${pathname}`, () =>
-    userId ? getExchangeSummary() : Promise.resolve(null),
-  )
-  // Keep the last count while the next one loads, so the badge doesn't flicker.
-  const summary = state.status === 'ready' ? state.data : previousData
-  const count = summary?.needsAction.total ?? 0
+  const count = useActionCount(pathname, userId)
   return (
     <Link to="/exchanges" className="nav-link" aria-current={pathname.startsWith('/exchanges') ? 'page' : undefined}>
       Exchanges
