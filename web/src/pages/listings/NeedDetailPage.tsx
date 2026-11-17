@@ -278,7 +278,7 @@ function NeedView({ need, meta, flash, backTo, onClosed, onRefresh }: NeedViewPr
                 </p>
                 <Link to="/listings/new" className="button button--secondary button--block">
                   <Icon name="plus" size={18} />
-                  Have something that fits? Post it
+                  Post a listing that fits
                 </Link>
               </>
             )}
@@ -287,13 +287,15 @@ function NeedView({ need, meta, flash, backTo, onClosed, onRefresh }: NeedViewPr
             )}
           </section>
 
-          <section className="card safety-card" aria-labelledby="need-safety-heading">
-            <h2 id="need-safety-heading" className="detail-section-title">
-              <Icon name="mapPin" size={18} /> Meeting safely
+          {/* The same box, words and icon as on the listing page (consistency). */}
+          <section className="safety-card" aria-labelledby="need-safety-heading">
+            <h2 id="need-safety-heading" className="safety-card__title">
+              <Icon name="shield" size={18} /> Meeting safely
             </h2>
             <ul>
-              <li>Meet in a busy place on campus, like the library or cafeteria.</li>
-              <li>SwapSpace has no payments. Never send money.</li>
+              <li>Meet in a busy, public place on campus.</li>
+              <li>Check the item before you hand anything over.</li>
+              <li>SwapSpace never involves money. Don't send any.</li>
             </ul>
           </section>
         </aside>
