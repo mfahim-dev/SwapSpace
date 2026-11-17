@@ -16,9 +16,7 @@ function toSessionState(session: Session | null): SessionState {
 // Keeps track of the Supabase session and loads the matching profile from OUR API.
 // Supabase answers "who are you?"; only our API answers "are you allowed, and as what?".
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<SessionState>(
-    supabase ? { status: 'loading' } : { status: 'signedOut' },
-  )
+  const [session, setSession] = useState<SessionState>(supabase ? { status: 'loading' } : { status: 'signedOut' })
   const [reloadKey, setReloadKey] = useState(0)
   // The last answer from our API, remembered together with WHICH request it answers.
   const [loaded, setLoaded] = useState<{ requestKey: string; state: AccountState } | null>(null)
@@ -34,7 +32,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Only update when the PERSON changes; token refreshes keep the same user id.
       setSession((current) => {
         const updated = toSessionState(next)
-        if (current.status === updated.status && 'userId' in current && 'userId' in updated && current.userId === updated.userId) {
+        if (
+          current.status === updated.status &&
+          'userId' in current &&
+          'userId' in updated &&
+          current.userId === updated.userId
+        ) {
           return current
         }
         return updated
@@ -47,7 +50,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signOut = useCallback(async () => {
-    await supabase?.auth.signOut()
+    // 'local' = only this browser. Supabase's default ('global') ends the login on EVERY
+    // device and tab, so an old tab with an expired session (the automatic 401 clean-up
+    // below) used to sign the student out of the tab where they had just logged in.
+    await supabase?.auth.signOut({ scope: 'local' })
     setSession({ status: 'signedOut' })
   }, [])
 

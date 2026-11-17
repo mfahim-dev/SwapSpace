@@ -83,7 +83,8 @@ describe('AuthProvider', () => {
     renderProvider()
 
     expect(await screen.findByText('session:signedOut account:idle')).toBeInTheDocument()
-    expect(fakeSupabase.auth.signOut).toHaveBeenCalled()
+    // Only this browser: never end the student's logins in other tabs or on other devices.
+    expect(fakeSupabase.auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
   })
 
   it('shows an error state (not a blank page) when the server is unreachable', async () => {
