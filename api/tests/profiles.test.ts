@@ -1,12 +1,9 @@
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getPublicProfile } from "../src/services/people.service.js";
-import { listActiveProgrammes } from "../src/services/programme.service.js";
 import { createTestAuth, SARA_ID } from "./helpers/testAuth.js";
 
-vi.mock("../src/services/programme.service.js", () => ({ listActiveProgrammes: vi.fn() }));
 vi.mock("../src/services/people.service.js", () => ({ getPublicProfile: vi.fn() }));
-const programmesMock = vi.mocked(listActiveProgrammes);
 const profileMock = vi.mocked(getPublicProfile);
 
 let auth: Awaited<ReturnType<typeof createTestAuth>>;
@@ -14,7 +11,6 @@ beforeAll(async () => {
   auth = await createTestAuth();
 });
 beforeEach(() => {
-  programmesMock.mockReset();
   profileMock.mockReset();
 });
 
@@ -32,7 +28,7 @@ describe("GET /api/v1/profile-options", () => {
     expect(res.body.visibilities.map((v: { value: string }) => v.value)).toEqual(["everyone", "partners", "only_me"]);
     expect(res.body.photoVisibilities.map((v: { value: string }) => v.value)).toEqual(["everyone", "partners"]);
     expect(res.body.defaultVisibility.gender).toBe("only_me");
-    expect(res.body.limits).toEqual({ headlineMax: 80, bioMax: 300, languagesMax: 6 });
+    expect(res.body.limits).toEqual({ headlineMax: 80, bioMax: 300, languagesMax: 6, programmeMin: 2, programmeMax: 80 });
     // The photo rules the upload form shows, and the limits it is held to.
     expect(res.body.photo).toMatchObject({ maxBytes: 5 * 1024 * 1024, minSide: 256, types: ["image/jpeg", "image/png", "image/webp"] });
     expect(res.body.photo.confirmation).toMatch(/real, recent photo of me/);
@@ -42,13 +38,9 @@ describe("GET /api/v1/profile-options", () => {
 });
 
 describe("GET /api/v1/programmes", () => {
-  it("is public and returns { items }", async () => {
-    programmesMock.mockResolvedValue([{ id: "p1", code: "BCS", name: "BS Computer Science" }]);
-
+  it("is gone: students type their programme (2026-11-19)", async () => {
     const res = await request(auth.app).get("/api/v1/programmes");
-
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ items: [{ id: "p1", code: "BCS", name: "BS Computer Science" }] });
+    expect(res.status).toBe(404);
   });
 });
 

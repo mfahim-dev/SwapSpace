@@ -1,6 +1,6 @@
 import type { Campus } from './campuses'
 import { apiFetch } from './client'
-import type { DetailField, MyPhoto, Programme, Visibility } from './profiles'
+import type { DetailField, MyPhoto, Visibility } from './profiles'
 
 // Same shape as MyProfile in docs/openapi.yaml. Role and status values come from the API;
 // the website only displays them.
@@ -18,13 +18,14 @@ export interface MyProfile {
   campus?: Campus | null
   // Optional details (codes; labels come from /profile-options).
   headline?: string | null
-  programme?: Programme | null
+  programme?: string | null // typed by the student
   semester?: string | null
   languages?: string[]
   gender?: string | null
   visibility?: Record<DetailField, Visibility>
-  // Read from a registration-number email for fields that are still empty.
-  suggested?: { programme: Programme | null; semester: string | null }
+  // For fields that are still empty: the semester from the registration number, the
+  // programme from what classmates with the same code typed.
+  suggested?: { programme: string | null; semester: string | null }
   photo?: MyPhoto
   role: string
   accountStatus: string
@@ -45,7 +46,7 @@ export interface UpdateMyProfileInput {
   bio?: string | null
   campusId?: string // required for a complete profile; can be changed, not cleared
   headline?: string | null
-  programmeId?: string | null
+  programme?: string | null // "" or null clears it
   semester?: string | null
   languages?: string[]
   gender?: string | null

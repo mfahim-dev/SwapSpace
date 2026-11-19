@@ -49,8 +49,9 @@ model Profile {
   // Optional profile details (docs/profile-photo.md §2), each with its own visibility.
   // Allowed values live in services/profileRules.ts and are mirrored by CHECKs.
   headline            String?            @db.VarChar(80)
-  programmeId         String?            @map("programme_id") @db.Uuid
-  programme           Programme?         @relation(fields: [programmeId], references: [id], onDelete: Restrict)
+  // Typed by the student (e.g. "BS Computer Science"): no admin-managed list, so nobody has
+  // to keep departments up to date (user decision 2026-11-19).
+  programme           String?            @db.VarChar(80)
   semester            String?            @db.VarChar(10)
   languages           String[]           @default([]) @db.VarChar(20)
   gender              String?            @db.VarChar(10)
@@ -83,7 +84,6 @@ model Profile {
   photos              ProfilePhoto[]
 
   @@index([campusId]) // foreign keys get an index (Postgres does not add one by itself)
-  @@index([programmeId])
   @@map("profiles")
 }
 
@@ -114,22 +114,6 @@ model ProfilePhoto {
   @@index([status, createdAt]) // the moderation queue, oldest first
   @@index([userId])
   @@map("profile_photos")
-}
-
-// Degree programmes (e.g. BCS "BS Computer Science"). Reference data managed by admins,
-// like campus spots: NOT seeded by migrations, so no programme is ever invented. The code
-// is what registration-number emails contain (sp24-BCS-084) and never changes.
-model Programme {
-  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code      String    @unique @db.VarChar(10)
-  name      String    @unique @db.VarChar(80)
-  isActive  Boolean   @default(true) @map("is_active")
-  sortOrder Int       @default(0) @map("sort_order") @db.SmallInt
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz
-  profiles  Profile[]
-
-  @@map("programmes")
 }
 
 // Subject areas shared by offers AND needs (e.g. "Databases" holds both a DB textbook

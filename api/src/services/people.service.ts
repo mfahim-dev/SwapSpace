@@ -3,7 +3,7 @@ import type { SignedInUser } from "../lib/auth/types.js";
 import { AppError } from "../utils/AppError.js";
 import { toPublicCampus, type PublicCampus } from "./campus.service.js";
 import { photoUrlsFor } from "./photo.service.js";
-import { requireDatabase, toPublicProgramme, type PublicProgramme } from "./profile.service.js";
+import { requireDatabase } from "./profile.service.js";
 import {
   canSee,
   GENDERS,
@@ -70,7 +70,7 @@ export interface PublicProfile {
   // A detail the viewer may not see is null, exactly like one that was never filled in,
   // so nobody can tell "hidden from you" from "not given".
   details: {
-    programme: PublicProgramme | null;
+    programme: string | null;
     semester: Labelled<SemesterCode> | null;
     languages: Labelled<LanguageCode>[]; // [] when hidden or none
     gender: Labelled<GenderCode> | null;
@@ -91,7 +91,7 @@ function notFound(): AppError {
 export async function getPublicProfile(viewer: SignedInUser, id: string): Promise<PublicProfile> {
   if (!z.uuid().safeParse(id).success) throw notFound();
   const db = requireDatabase();
-  const row = await db.profile.findUnique({ where: { id }, include: { campus: true, programme: true } });
+  const row = await db.profile.findUnique({ where: { id }, include: { campus: true } });
   // Suspended students disappear for other students (like their posts); staff still see them.
   // A profile without a display name was never set up: there is nothing to show yet.
   const isSelf = row?.id === viewer.userId;
@@ -118,7 +118,7 @@ export async function getPublicProfile(viewer: SignedInUser, id: string): Promis
     campus: row.campus ? toPublicCampus(row.campus) : null,
     photoUrl: photos.get(row.id) ?? null,
     details: {
-      programme: row.programme && show(row.programmeVisibility) ? toPublicProgramme(row.programme) : null,
+      programme: row.programme && show(row.programmeVisibility) ? row.programme : null,
       semester: semester && show(row.semesterVisibility) ? { value: semester, label: SEMESTERS[semester] } : null,
       languages: show(row.languagesVisibility) ? languages.map((value) => ({ value, label: LANGUAGES[value] })) : [],
       gender: gender && show(row.genderVisibility) ? { value: gender, label: GENDERS[gender] } : null,

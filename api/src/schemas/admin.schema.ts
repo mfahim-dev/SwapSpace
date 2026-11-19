@@ -178,42 +178,6 @@ export const updateSpotSchema = z
 export type UpdateSpotInput = z.output<typeof updateSpotSchema>;
 
 // ---------------------------------------------------------------------------------------
-// Programmes (admin-managed, never seeded: the code is what registration numbers contain)
-// ---------------------------------------------------------------------------------------
-
-const programmeCode = z
-  .string({ error: "Code must be text" })
-  .trim()
-  .toUpperCase()
-  .regex(/^[A-Z]{2,6}$/, "Use 2 to 6 letters, as in the registration number (e.g. BCS in SP24-BCS-084)");
-
-export const createProgrammeSchema = z.strictObject(
-  {
-    code: programmeCode,
-    name: oneLine("Name", 2, 80),
-    sortOrder: sortOrder.default(0),
-    note: optionalNote,
-  },
-  { error: "Request body must be a JSON object" },
-);
-export type CreateProgrammeInput = z.output<typeof createProgrammeSchema>;
-
-export const updateProgrammeSchema = z
-  .strictObject(
-    {
-      name: oneLine("Name", 2, 80).optional(),
-      sortOrder: sortOrder.optional(),
-      isActive: z.boolean({ error: "isActive must be true or false" }).optional(),
-      note: optionalNote,
-    },
-    { error: "Request body must be a JSON object" },
-  )
-  .refine((input) => Object.keys(input).some((key) => key !== "note" && input[key as keyof typeof input] !== undefined), {
-    message: "Send at least one field to change: name, sortOrder, isActive",
-  });
-export type UpdateProgrammeInput = z.output<typeof updateProgrammeSchema>;
-
-// ---------------------------------------------------------------------------------------
 // The audit log
 // ---------------------------------------------------------------------------------------
 

@@ -1,14 +1,12 @@
 import { z } from "zod";
-import type { CampusSpot, Category, Prisma, Programme } from "../generated/prisma/client.js";
+import type { CampusSpot, Category, Prisma } from "../generated/prisma/client.js";
 import type { SignedInUser } from "../lib/auth/types.js";
 import type {
   AdminUsersQuery,
   AuditQuery,
   CreateCategoryInput,
-  CreateProgrammeInput,
   CreateSpotInput,
   UpdateCategoryInput,
-  UpdateProgrammeInput,
   UpdateSpotInput,
   UpdateUserInput,
 } from "../schemas/admin.schema.js";
@@ -382,116 +380,6 @@ export async function updateSpot(viewer: SignedInUser, id: string, input: Update
   }
 }
 
-export interface AdminProgramme {
-  id: string;
-  code: string;
-  name: string;
-  isActive: boolean;
-  sortOrder: number;
-  profileCount: number; // how many students chose it (why it can only be hidden)
-}
-
-function toAdminProgramme(row: Programme & { _count: { profiles: number } }): AdminProgramme {
-  return {
-    id: row.id,
-    code: row.code,
-    name: row.name,
-    isActive: row.isActive,
-    sortOrder: row.sortOrder,
-    profileCount: row._count.profiles,
-  };
-}
-
-const programmeCounts = { _count: { select: { profiles: true } } } as const;
-
-export async function listAllProgrammes(): Promise<{ items: AdminProgramme[] }> {
-  const rows = await requireDatabase().programme.findMany({
-    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    include: programmeCounts,
-  });
-  return { items: rows.map(toAdminProgramme) };
-}
-
-function programmeExists(): AppError {
-  return new AppError(409, "PROGRAMME_EXISTS", "A programme with this code or name already exists");
-}
-
-export async function createProgramme(viewer: SignedInUser, input: CreateProgrammeInput): Promise<AdminProgramme> {
-  const db = requireDatabase();
-  const clash = await db.programme.findFirst({
-    where: { OR: [{ code: input.code }, { name: { equals: input.name, mode: "insensitive" } }] },
-    select: { id: true },
-  });
-  if (clash) throw programmeExists();
-  try {
-    return await db.$transaction(async (tx) => {
-      const row = await tx.programme.create({
-        data: { code: input.code, name: input.name, sortOrder: input.sortOrder },
-        include: programmeCounts,
-      });
-      await tx.moderationAction.create({
-        data: {
-          actorId: viewer.userId,
-          action: "programme_add",
-          targetType: "programme",
-          targetId: row.id,
-          note: input.note ?? null,
-          details: { code: row.code, name: row.name },
-        },
-      });
-      return toAdminProgramme(row);
-    });
-  } catch (err) {
-    if (isUniqueViolation(err)) throw programmeExists();
-    throw err;
-  }
-}
-
-export async function updateProgramme(
-  viewer: SignedInUser,
-  id: string,
-  input: UpdateProgrammeInput,
-): Promise<AdminProgramme> {
-  const db = requireDatabase();
-  if (!z.uuid().safeParse(id).success) throw new AppError(404, "NOT_FOUND", "Programme not found");
-  const current = await db.programme.findUnique({ where: { id } });
-  if (!current) throw new AppError(404, "NOT_FOUND", "Programme not found");
-  if (input.name !== undefined && input.name.toLowerCase() !== current.name.toLowerCase()) {
-    const clash = await db.programme.findFirst({
-      where: { id: { not: id }, name: { equals: input.name, mode: "insensitive" } },
-      select: { id: true },
-    });
-    if (clash) throw programmeExists();
-  }
-
-  const { isActive, note, ...fields } = input;
-  const edits = diff(current, fields);
-  try {
-    return await db.$transaction(async (tx) => {
-      const row = await tx.programme.update({ where: { id }, data: { ...fields, isActive }, include: programmeCounts });
-      const audit = (action: ModerationActionCode, details: Prisma.InputJsonValue) => ({
-        actorId: viewer.userId,
-        action,
-        targetType: "programme",
-        targetId: id,
-        note: note ?? null,
-        details,
-      });
-      const rows = [];
-      if (Object.keys(edits).length > 0) rows.push(audit("programme_edit", edits as Prisma.InputJsonValue));
-      if (isActive !== undefined && isActive !== current.isActive) {
-        rows.push(audit(isActive ? "programme_show" : "programme_hide", { isActive: [current.isActive, isActive] }));
-      }
-      if (rows.length > 0) await tx.moderationAction.createMany({ data: rows });
-      return toAdminProgramme(row);
-    });
-  } catch (err) {
-    if (isRecordNotFound(err)) throw new AppError(404, "NOT_FOUND", "Programme not found");
-    if (isUniqueViolation(err)) throw programmeExists();
-    throw err;
-  }
-}
-
 // ---------------------------------------------------------------------------------------
 // GET /admin/audit: the whole log, newest first, with a readable name for each target
 // ---------------------------------------------------------------------------------------
@@ -512,14 +400,13 @@ export interface AuditItem {
 async function targetLabels(items: { targetType: string; targetId: string }[]): Promise<Map<string, string>> {
   const db = requireDatabase();
   const ids = (type: string) => [...new Set(items.filter((i) => i.targetType === type).map((i) => i.targetId))];
-  const [listings, needs, people, exchanges, categories, spots, programmes, photos] = await Promise.all([
+  const [listings, needs, people, exchanges, categories, spots, photos] = await Promise.all([
     db.listing.findMany({ where: { id: { in: ids("listing") } }, select: { id: true, title: true } }),
     db.need.findMany({ where: { id: { in: ids("need") } }, select: { id: true, title: true } }),
     db.profile.findMany({ where: { id: { in: ids("user") } }, select: { id: true, displayName: true, email: true } }),
     db.exchangeRequest.findMany({ where: { id: { in: ids("exchange") } }, select: { id: true, listing: { select: { title: true } } } }),
     db.category.findMany({ where: { id: { in: ids("category") } }, select: { id: true, name: true } }),
     db.campusSpot.findMany({ where: { id: { in: ids("campus_spot") } }, select: { id: true, name: true } }),
-    db.programme.findMany({ where: { id: { in: ids("programme") } }, select: { id: true, code: true, name: true } }),
     db.profilePhoto.findMany({
       where: { id: { in: ids("profile_photo") } },
       select: { id: true, user: { select: { displayName: true, email: true } } },
@@ -532,7 +419,6 @@ async function targetLabels(items: { targetType: string; targetId: string }[]): 
   for (const r of exchanges) map.set(`exchange:${r.id}`, `Exchange for “${r.listing.title}”`);
   for (const r of categories) map.set(`category:${r.id}`, r.name);
   for (const r of spots) map.set(`campus_spot:${r.id}`, r.name);
-  for (const r of programmes) map.set(`programme:${r.id}`, `${r.name} (${r.code})`);
   for (const r of photos) map.set(`profile_photo:${r.id}`, `Photo of ${r.user.displayName ?? r.user.email}`);
   return map;
 }

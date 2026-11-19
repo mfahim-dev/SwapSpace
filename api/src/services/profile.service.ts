@@ -17,16 +17,6 @@ import {
   type VisibilityCode,
 } from "./profileRules.js";
 
-export interface PublicProgramme {
-  id: string;
-  code: string;
-  name: string;
-}
-
-export function toPublicProgramme(p: { id: string; code: string; name: string }): PublicProgramme {
-  return { id: p.id, code: p.code, name: p.name };
-}
-
 // What GET /me returns. Fields are listed explicitly so a column added to the
 // table later is never leaked by accident.
 export interface MyProfile {
@@ -40,14 +30,15 @@ export interface MyProfile {
   campus: PublicCampus | null;
   // Optional details (docs/profile-photo.md §2): codes here; labels come from /profile-options.
   headline: string | null;
-  programme: PublicProgramme | null;
+  programme: string | null;
   semester: SemesterCode | null;
   languages: LanguageCode[];
   gender: GenderCode | null;
   visibility: Record<DetailField, VisibilityCode>;
   // Read from a registration-number email (sp24-bcs-084@...): the student confirms them.
-  // Only filled while the field is still empty; programme only if an admin added that code.
-  suggested: { programme: PublicProgramme | null; semester: SemesterCode | null };
+  // Only filled while the field is still empty. The programme is what classmates with the
+  // same code (BCS) typed, once at least two of them show it to everyone.
+  suggested: { programme: string | null; semester: SemesterCode | null };
   // The profile photo: the live one, one waiting for approval, or the last "no".
   photo: MyPhoto;
   role: Profile["role"];
@@ -60,7 +51,7 @@ export interface MyProfile {
 }
 
 // Every profile read loads its campus with it.
-const profileInclude = { campus: true, programme: true } satisfies Prisma.ProfileInclude;
+const profileInclude = { campus: true } satisfies Prisma.ProfileInclude;
 type ProfileRow = Prisma.ProfileGetPayload<{ include: typeof profileInclude }>;
 
 function toMyProfile(profile: ProfileRow, suggested: MyProfile["suggested"], photo: MyPhoto): MyProfile {
@@ -75,7 +66,7 @@ function toMyProfile(profile: ProfileRow, suggested: MyProfile["suggested"], pho
     },
     campus: profile.campus ? toPublicCampus(profile.campus) : null,
     headline: profile.headline,
-    programme: profile.programme ? toPublicProgramme(profile.programme) : null,
+    programme: profile.programme,
     semester: profile.semester as SemesterCode | null,
     languages: (profile.languages ?? []) as LanguageCode[],
     gender: profile.gender as GenderCode | null,
@@ -162,15 +153,35 @@ export async function getAccountForAuth(auth: AuthUser): Promise<AccountInfo> {
   return { role, accountStatus };
 }
 
+// The programme name most often typed by active students whose registration number has the
+// same code (sp24-BCS-084 -> BCS). Only names shown to everyone and used by at least two
+// people, so one person's private detail or a joke entry is never suggested to others.
+// Spellings that differ only in capitals count as one name (the most common spelling is
+// returned). Ties go to the alphabetically first name, so the answer is stable.
+export const PROGRAMME_SUGGESTION_MIN_PEOPLE = 2;
+
+async function programmeTypedBy(code: string): Promise<string | null> {
+  const pattern = `^(fa|sp)[0-9]{2}-${code.toLowerCase()}-`; // code is 2-6 letters (regex-checked)
+  const rows = await requireDatabase().$queryRaw<{ programme: string }[]>`
+    SELECT mode() WITHIN GROUP (ORDER BY "programme") AS "programme"
+    FROM "profiles"
+    WHERE "programme" IS NOT NULL
+      AND "programme_visibility" = 'everyone'
+      AND "account_status" = 'active'
+      AND "email" ~* ${pattern}
+    GROUP BY lower("programme")
+    HAVING count(*) >= ${PROGRAMME_SUGGESTION_MIN_PEOPLE}
+    ORDER BY count(*) DESC, lower("programme") ASC
+    LIMIT 1`;
+  return rows[0]?.programme ?? null;
+}
+
 // What the registration number suggests for the fields that are still empty.
 async function suggestionsFor(profile: ProfileRow, today = new Date()): Promise<MyProfile["suggested"]> {
   const { programmeCode, semester } = suggestFromEmail(profile.email, today);
-  const programme =
-    !profile.programmeId && programmeCode
-      ? await requireDatabase().programme.findFirst({ where: { code: programmeCode, isActive: true } })
-      : null;
+  const programme = !profile.programme && programmeCode ? await programmeTypedBy(programmeCode) : null;
   return {
-    programme: programme ? toPublicProgramme(programme) : null,
+    programme,
     semester: profile.semester ? null : semester,
   };
 }
@@ -199,14 +210,6 @@ export async function updateMyProfile(
     const campus = await db.campus.findFirst({ where: { id: input.campusId, isActive: true }, select: { id: true } });
     if (!campus) throw fieldError("campusId", "Choose one of the campuses");
   }
-  // Same for programmes. Someone whose programme was hidden later keeps it until they change it.
-  if (input.programmeId) {
-    const programme = await db.programme.findFirst({
-      where: { id: input.programmeId, isActive: true },
-      select: { id: true },
-    });
-    if (!programme) throw fieldError("programmeId", "Choose one of the programmes");
-  }
   const visibility = input.visibility ?? {};
 
   const profile = await db.profile.update({
@@ -221,7 +224,7 @@ export async function updateMyProfile(
       instagramHandle: input.instagram,
       campusId: input.campusId,
       headline: input.headline,
-      programmeId: input.programmeId,
+      programme: input.programme,
       semester: input.semester,
       languages: input.languages,
       gender: input.gender,

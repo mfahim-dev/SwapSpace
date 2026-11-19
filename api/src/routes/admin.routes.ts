@@ -10,18 +10,15 @@ import {
 } from "../controllers/moderation.controller.js";
 import {
   getAdminCategories,
-  getAdminProgrammes,
   getAdminSpots,
   getAudit,
   getPhotos,
   getUsers,
   patchCategory,
-  patchProgramme,
   patchSpot,
   patchUser,
   postCategory,
   postPhotoDecision,
-  postProgramme,
   postSpot,
   postTransferSuperAdmin,
 } from "../controllers/admin.controller.js";
@@ -63,9 +60,6 @@ export function createAdminRouter(requireAuth: RequestHandler) {
   router.get("/campus-spots", adminOnly, getAdminSpots);
   router.post("/campus-spots", adminOnly, exchangeWriteLimiter, postSpot);
   router.patch("/campus-spots/:id", adminOnly, exchangeWriteLimiter, patchSpot);
-  router.get("/programmes", adminOnly, getAdminProgrammes);
-  router.post("/programmes", adminOnly, exchangeWriteLimiter, postProgramme);
-  router.patch("/programmes/:id", adminOnly, exchangeWriteLimiter, patchProgramme);
   router.get("/audit", adminOnly, getAudit);
   return router;
 }
