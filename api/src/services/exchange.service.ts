@@ -31,6 +31,7 @@ import {
   type ExchangeViewerCan,
 } from "./exchangeRules.js";
 import { toPublicSpot, type PublicCampusSpot } from "./campusSpot.service.js";
+import { notifyExchange, type ExchangeNotice } from "./notification.service.js";
 import {
   CONTACT_SHARING_STATUSES,
   CONTACT_VISIBLE_DAYS_AFTER_COMPLETION,
@@ -314,6 +315,7 @@ export async function createExchangeRequest(
       },
       include: exchangeInclude,
     });
+    notifyExchange([{ exchangeId: created.id, type: "requested", actorId: viewer.userId, reason: null }]);
     return toExchangeView(created, "requester");
   } catch (err) {
     // Two clicks at the same moment: the partial unique index lets only one through.
@@ -522,6 +524,8 @@ export async function performExchangeAction(
       // transaction: if the cancel fails, the contacts stay.
       also: toStatus === "cancelled" ? [db.contactShare.deleteMany({ where: { exchangeId: row.id } })] : [],
     });
+    // After the save: "your move" emails (only some event types send one; notificationRules.ts).
+    notifyExchange([{ exchangeId: row.id, type: eventType, actorId: viewer.userId, reason }]);
     return withPhotos(viewer, toExchangeView(updated, party));
   } catch (err) {
     if (isRecordNotFound(err) && attempt < 3) return performExchangeAction(viewer, id, action, reason, attempt + 1);
@@ -588,6 +592,7 @@ export async function proposeMeeting(
       },
       event: { actorId: viewer.userId, type: "meeting_proposed", fromStatus: "accepted", toStatus: "accepted" },
     });
+    notifyExchange([{ exchangeId: row.id, type: "meeting_proposed", actorId: viewer.userId, reason: null }]);
     return withPhotos(viewer, toExchangeView(updated, party));
   } catch (err) {
     // The status changed meanwhile (e.g. cancelled): decide again from the fresh row.
@@ -807,14 +812,15 @@ export async function getExchangeSummary(viewer: SignedInUser): Promise<Exchange
 }
 
 // Archiving (owner) or hiding (moderator) a listing cancels its PENDING requests, inside the
-// same transaction; accepted and in-progress exchanges carry on. Returns how many were cancelled.
+// same transaction; accepted and in-progress exchanges carry on. Returns one notice per
+// cancelled request: the CALLER passes them to notifyExchange once its transaction has committed.
 export async function cancelPendingRequestsForListing(
   tx: Prisma.TransactionClient,
   listingId: string,
   actorId: string,
   now: Date,
   eventType: "listing_archived" | "listing_hidden" = "listing_archived",
-): Promise<number> {
+): Promise<ExchangeNotice[]> {
   // updateManyAndReturn tells us exactly which rows changed, so each gets its event even if
   // one was accepted a moment earlier (that one simply isn't pending any more).
   const cancelled = await tx.exchangeRequest.updateManyAndReturn({
@@ -833,17 +839,18 @@ export async function cancelPendingRequestsForListing(
       })),
     });
   }
-  return cancelled.length;
+  return cancelled.map(({ id }) => ({ exchangeId: id, type: eventType, actorId, reason: null }));
 }
 
 // Suspending an account cancels every PENDING request the person sent or received, so nobody
 // waits for an answer that can't come (docs/moderation.md §4). Accepted / in-progress
-// exchanges stay; the other side can cancel those as usual. Inside the suspension's transaction.
+// exchanges stay; the other side can cancel those as usual. Inside the suspension's transaction;
+// returns notices for the caller to send after commit (like cancelPendingRequestsForListing).
 export async function cancelPendingRequestsForSuspendedUser(
   tx: Prisma.TransactionClient,
   userId: string,
   now: Date,
-): Promise<number> {
+): Promise<ExchangeNotice[]> {
   const cancelled = await tx.exchangeRequest.updateManyAndReturn({
     where: { status: "pending", OR: [{ requesterId: userId }, { ownerId: userId }] },
     data: { status: "cancelled", endedAt: now },
@@ -860,5 +867,5 @@ export async function cancelPendingRequestsForSuspendedUser(
       })),
     });
   }
-  return cancelled.length;
+  return cancelled.map(({ id }) => ({ exchangeId: id, type: "account_suspended" as const, actorId: userId, reason: null }));
 }

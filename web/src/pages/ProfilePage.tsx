@@ -23,6 +23,7 @@ import { displayEmail, emailName } from '../lib/displayEmail'
 import { formatDate, roleLabel, statusLabel } from '../lib/format'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { useLoader } from '../lib/useLoader'
+import { EmailSettingsCard } from '../components/profile/EmailSettingsCard'
 import { PhotoCard } from '../components/profile/PhotoCard'
 import { Avatar } from '../components/ui/Avatar'
 
@@ -592,6 +593,14 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
               {dirty && save.kind !== 'saving' && <span className="small muted">You have unsaved changes.</span>}
             </div>
           </form>
+
+          <EmailSettingsCard
+            enabled={saved.emailNotifications ?? true}
+            onSaved={(updated) => {
+              setSaved(updated)
+              setProfile(updated)
+            }}
+          />
 
           <section className="card" aria-labelledby="account-heading">
             <h2 id="account-heading" className="detail-section-title">

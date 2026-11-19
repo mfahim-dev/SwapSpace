@@ -29,6 +29,8 @@ const { db } = vi.hoisted(() => ({
   },
 }));
 vi.mock("../src/lib/prisma.js", () => ({ prisma: db }));
+vi.mock("../src/services/notification.service.js", () => ({ notifyExchange: vi.fn() }));
+import { notifyExchange } from "../src/services/notification.service.js";
 
 const auth = { userId: "0b6f3a52-6a4e-4c8e-9d1e-2f6c1b9a7e11", email: "sara.test@cuiatd.edu.pk" };
 const CATEGORY_ID = "7d1c2a9e-0f3b-4c6d-8e2a-1b3c5d7e9f02";
@@ -442,6 +444,10 @@ describe("archiveListing", () => {
         fromStatus: "pending",
         toStatus: "cancelled",
       })),
+    );
+    // Each requester's email is asked for once, after the transaction committed.
+    expect(vi.mocked(notifyExchange)).toHaveBeenCalledWith(
+      ["req-1", "req-2"].map((exchangeId) => ({ exchangeId, type: "listing_archived", actorId: sara.userId, reason: null })),
     );
     vi.useRealTimers();
   });

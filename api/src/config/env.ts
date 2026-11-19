@@ -37,6 +37,21 @@ const envSchema = z.object({
     .transform((value) => (value === "" ? undefined : value))
     .pipe(z.email().optional())
     .optional(),
+  // Exchange emails ("you have a new request", docs/notifications.md), sent through Brevo's
+  // HTTP API. Server only. Unset = no emails are sent; everything else works.
+  BREVO_API_KEY: z
+    .string()
+    .trim()
+    .transform((value) => (value === "" ? undefined : value))
+    .optional(),
+  // The sender. Its domain must be verified in Brevo (swapspace.page already has Brevo DKIM).
+  EMAIL_FROM_ADDRESS: z
+    .string()
+    .trim()
+    .transform((value) => (value === "" ? undefined : value))
+    .pipe(z.email().optional())
+    .optional(),
+  EMAIL_FROM_NAME: z.string().trim().min(1).default("SwapSpace"),
   // Only emails from these domains may use SwapSpace (comma-separated, exact match).
   // Defaults to our campus so forgetting the variable never opens the doors to everyone.
   ALLOWED_EMAIL_DOMAINS: z

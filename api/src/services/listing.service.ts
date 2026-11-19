@@ -12,6 +12,7 @@ import { toPage, type Page } from "../schemas/pagination.js";
 import { AppError } from "../utils/AppError.js";
 import { fieldError } from "../utils/validation.js";
 import { cancelPendingRequestsForListing, EXCHANGE_TRANSACTION_OPTIONS } from "./exchange.service.js";
+import { notifyExchange, type ExchangeNotice } from "./notification.service.js";
 import { canAppeal, hiddenNoticeFor, type HiddenNotice } from "./hiddenNotice.js";
 import { listingRuleIssues } from "./listingRules.js";
 import { attachPhotos } from "./photo.service.js";
@@ -242,6 +243,7 @@ export async function archiveListing(viewer: SignedInUser, id: string): Promise<
   try {
     // One transaction: the listing is archived AND its pending exchange requests are
     // cancelled (with timeline events), or nothing changes.
+    let notices: ExchangeNotice[] = [];
     const archived = await db.$transaction(async (tx) => {
       const now = new Date();
       const listing = await tx.listing.update({
@@ -251,9 +253,10 @@ export async function archiveListing(viewer: SignedInUser, id: string): Promise<
         data: { status: "archived", archivedAt: now },
         include: listingInclude,
       });
-      await cancelPendingRequestsForListing(tx, current.id, viewer.userId, now);
+      notices = await cancelPendingRequestsForListing(tx, current.id, viewer.userId, now);
       return listing;
     }, EXCHANGE_TRANSACTION_OPTIONS);
+    notifyExchange(notices); // only now that it's saved
     return toListingView(archived, viewer);
   } catch (err) {
     if (isRecordNotFound(err)) throw listingArchived();

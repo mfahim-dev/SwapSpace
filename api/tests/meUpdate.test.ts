@@ -43,6 +43,7 @@ const baseProfile: MyProfile = {
   gender: null,
   visibility: { programme: "everyone", semester: "everyone", languages: "everyone", gender: "only_me" },
   suggested: { programme: null, semester: null },
+  emailNotifications: true,
   photo: { url: null, visibility: "partners", pending: null, decision: null, configured: false },
   role: "member",
   accountStatus: "active",
@@ -187,7 +188,7 @@ describe("PATCH /api/v1/me: invalid input returns 400 with a field message", () 
       {
         field: null,
         message:
-          "Send at least one field to update: displayName, bio, whatsapp, instagram, campusId, headline, programme, semester, languages, gender, visibility, photoVisibility",
+          "Send at least one field to update: displayName, bio, whatsapp, instagram, campusId, headline, programme, semester, languages, gender, visibility, photoVisibility, emailNotifications",
       },
     ]);
   });

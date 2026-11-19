@@ -102,6 +102,9 @@ components:
           maxLength: 80
           description: One line shown under the name. Empty string or null clears it.
           example: "BS CS · happy to help with Python and databases"
+        emailNotifications:
+          type: boolean
+          description: Exchange emails on / off (docs/notifications.md). Saved at once by the profile's switch.
         programme:
           type: [string, "null"]
           minLength: 2
@@ -186,6 +189,7 @@ components:
             programme: { type: [string, "null"], example: BS Computer Science }
             semester: { type: [string, "null"] }
         photo: { $ref: "#/components/schemas/MyPhoto" }
+        emailNotifications: { type: boolean, description: "Exchange emails on / off (docs/notifications.md)." }
         role: { $ref: "#/components/schemas/Role" }
         accountStatus: { $ref: "#/components/schemas/AccountStatus" }
         viewerCan:

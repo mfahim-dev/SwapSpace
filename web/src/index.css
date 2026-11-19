@@ -430,6 +430,29 @@ html { scroll-behavior: smooth; }
 [aria-checked='true'] > .switch { background: var(--color-brand); }
 [aria-checked='true'] > .switch .switch__knob { transform: translate(1.125rem, -50%); }
 @media (prefers-reduced-motion: reduce) { .switch, .switch__knob { transition: none; } }
+/* A setting with a switch (profile → Emails): words on the left, the switch on the right. */
+.setting-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.setting-row__label { margin: 0 0 0.25rem; font-weight: 600; }
+.setting-row__switch {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem; /* 44px target */
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.setting-row__switch:disabled { cursor: progress; opacity: 0.7; }
+.setting-row__status:empty { display: none; }
 .user-menu__item--danger { color: var(--color-danger); }
 .user-menu__item--danger svg { color: var(--color-danger); }
 

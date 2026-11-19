@@ -37,3 +37,7 @@ services:
         sync: false
       - key: SUPABASE_SECRET_KEY # sb_secret_... (server only)
         sync: false
+      - key: BREVO_API_KEY # exchange emails (docs/notifications.md); empty = no emails
+        sync: false
+      - key: EMAIL_FROM_ADDRESS
+        value: notifications@swapspace.page

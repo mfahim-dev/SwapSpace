@@ -27,6 +27,8 @@ export interface MyProfile {
   // programme from what classmates with the same code typed.
   suggested?: { programme: string | null; semester: string | null }
   photo?: MyPhoto
+  // Exchange emails ("you have a new request"...) on or off.
+  emailNotifications?: boolean
   role: string
   accountStatus: string
   // Which staff areas to show (the API checks again on every staff route).
@@ -47,6 +49,7 @@ export interface UpdateMyProfileInput {
   campusId?: string // required for a complete profile; can be changed, not cleared
   headline?: string | null
   programme?: string | null // "" or null clears it
+  emailNotifications?: boolean
   semester?: string | null
   languages?: string[]
   gender?: string | null
