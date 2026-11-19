@@ -35,6 +35,10 @@ const { db } = vi.hoisted(() => ({
   },
 }));
 vi.mock("../src/lib/prisma.js", () => ({ prisma: db }));
+// Emails are checked here only as "asked for, after the save"; their rules have own tests.
+vi.mock("../src/services/notification.service.js", () => ({ notifyExchange: vi.fn() }));
+import { notifyExchange } from "../src/services/notification.service.js";
+const notifyMock = vi.mocked(notifyExchange);
 
 // Fictional people. Ali asks for Sara's textbook; Bilal is not part of it.
 const ali: SignedInUser = { userId: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", email: "ali.test@cuiatd.edu.pk", role: "member" };
@@ -439,6 +443,41 @@ describe("performExchangeAction: other races", () => {
   it("doesn't hide unexpected database errors as 409", async () => {
     db.exchangeRequest.update.mockRejectedValueOnce(new Error("connection lost"));
     await expect(performExchangeAction(sara, EXCHANGE_ID, "accept")).rejects.toThrow("connection lost");
+  });
+});
+
+describe("exchange emails (docs/notifications.md)", () => {
+  it("a new request asks for the owner's email, after the request is saved", async () => {
+    db.exchangeRequest.create.mockImplementationOnce(async () => {
+      expect(notifyMock).not.toHaveBeenCalled(); // not before the save
+      return exchangeRow();
+    });
+    await createExchangeRequest(ali, lendInput);
+    expect(notifyMock).toHaveBeenCalledWith([{ exchangeId: EXCHANGE_ID, type: "requested", actorId: ali.userId, reason: null }]);
+  });
+
+  it("every transition hands its event (with the reason) to the email step; a refused one sends nothing", async () => {
+    await expect(performExchangeAction(ali, EXCHANGE_ID, "accept")).rejects.toMatchObject({ statusCode: 403 });
+    expect(notifyMock).not.toHaveBeenCalled();
+
+    await performExchangeAction(sara, EXCHANGE_ID, "reject", "not_available");
+    expect(notifyMock).toHaveBeenCalledWith([
+      { exchangeId: EXCHANGE_ID, type: "rejected", actorId: sara.userId, reason: "not_available" },
+    ]);
+  });
+
+  it("a failed save sends nothing", async () => {
+    db.$transaction.mockRejectedValueOnce(new Error("connection lost"));
+    await expect(performExchangeAction(sara, EXCHANGE_ID, "accept")).rejects.toThrow("connection lost");
+    expect(notifyMock).not.toHaveBeenCalled();
+  });
+
+  it("a proposed meeting asks for the other side's email", async () => {
+    stored({ status: "accepted", acceptedAt: new Date("2026-11-08T09:00:00Z") });
+    await proposeMeeting(ali, EXCHANGE_ID, { format: "online_arranged" });
+    expect(notifyMock).toHaveBeenCalledWith([
+      { exchangeId: EXCHANGE_ID, type: "meeting_proposed", actorId: ali.userId, reason: null },
+    ]);
   });
 });
 

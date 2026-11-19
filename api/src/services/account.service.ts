@@ -1,6 +1,7 @@
 import type { AccountInfo } from "../lib/auth/types.js";
 import { AppError } from "../utils/AppError.js";
 import { cancelPendingRequestsForSuspendedUser, EXCHANGE_TRANSACTION_OPTIONS } from "./exchange.service.js";
+import { notifyExchange, type ExchangeNotice } from "./notification.service.js";
 import { requireDatabase } from "./profile.service.js";
 
 // Account changes: roles, suspension, and the one SUPER ADMIN (docs/moderation.md §1).
@@ -67,7 +68,8 @@ export async function changeAccountById(
   audit?: AccountAudit,
 ): Promise<AccountChangeResult> {
   const db = requireDatabase();
-  return db.$transaction(async (tx) => {
+  let notices: ExchangeNotice[] = []; // emails for cancelled requests, sent after the commit
+  const result = await db.$transaction(async (tx) => {
     const existing = await tx.profile.findUnique({ where: { id } });
     if (!existing) {
       throw new AppError(404, "PROFILE_NOT_FOUND", "No such account. The user must sign in to SwapSpace once first.");
@@ -91,7 +93,7 @@ export async function changeAccountById(
 
     const now = new Date();
     if (existing.accountStatus === "active" && updated.accountStatus === "suspended") {
-      await cancelPendingRequestsForSuspendedUser(tx, id, now);
+      notices = await cancelPendingRequestsForSuspendedUser(tx, id, now);
     }
 
     if (audit) {
@@ -123,6 +125,8 @@ export async function changeAccountById(
 
     return { id, email: existing.email, before: stateOf(existing), after: stateOf(updated) };
   }, EXCHANGE_TRANSACTION_OPTIONS);
+  notifyExchange(notices);
+  return result;
 }
 
 // POST /admin/super-admin/transfer: the super admin hands the role to another ACTIVE ADMIN.

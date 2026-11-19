@@ -41,6 +41,8 @@ export interface MyProfile {
   suggested: { programme: string | null; semester: SemesterCode | null };
   // The profile photo: the live one, one waiting for approval, or the last "no".
   photo: MyPhoto;
+  // Exchange emails ("you have a new request"...) on or off.
+  emailNotifications: boolean;
   role: Profile["role"];
   accountStatus: Profile["accountStatus"];
   // Which staff areas the website shows (account menu links). The routes check again.
@@ -78,6 +80,7 @@ function toMyProfile(profile: ProfileRow, suggested: MyProfile["suggested"], pho
     },
     suggested,
     photo,
+    emailNotifications: profile.emailNotifications,
     role: profile.role,
     accountStatus: profile.accountStatus,
     viewerCan: {
@@ -233,6 +236,7 @@ export async function updateMyProfile(
       languagesVisibility: visibility.languages,
       genderVisibility: visibility.gender,
       photoVisibility: input.photoVisibility,
+      emailNotifications: input.emailNotifications,
     },
     include: profileInclude,
   });

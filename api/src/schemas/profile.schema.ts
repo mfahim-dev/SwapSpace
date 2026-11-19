@@ -119,12 +119,14 @@ export const updateMyProfileSchema = z
       visibility: visibility.optional(),
       // Who sees the approved photo (a photo has no "only me").
       photoVisibility: z.enum(["everyone", "partners"], { error: "Choose who can see your photo" }).optional(),
+      // Exchange emails on / off (docs/notifications.md).
+      emailNotifications: z.boolean({ error: "emailNotifications must be true or false" }).optional(),
     },
     { error: "Request body must be a JSON object" },
   )
   .refine((data) => Object.keys(data).length > 0, {
     message:
-      "Send at least one field to update: displayName, bio, whatsapp, instagram, campusId, headline, programme, semester, languages, gender, visibility, photoVisibility",
+      "Send at least one field to update: displayName, bio, whatsapp, instagram, campusId, headline, programme, semester, languages, gender, visibility, photoVisibility, emailNotifications",
     // Only when nothing else is wrong: a body of only forbidden fields ({ "role": "admin" })
     // should get just "This field can't be set here", not a second, confusing message.
     when: (payload) => payload.issues.length === 0,

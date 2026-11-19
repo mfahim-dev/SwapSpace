@@ -62,6 +62,9 @@ model Profile {
   // Who sees the approved photo: everyone or partners (never only_me: CHECK). Privacy by
   // default; the upload form asks the student every time.
   photoVisibility     ProfileVisibility  @default(partners) @map("photo_visibility")
+  // Exchange emails ("you have a new request"...; docs/notifications.md). On by default,
+  // switched off on the profile page.
+  emailNotifications  Boolean            @default(true) @map("email_notifications")
   role                Role               @default(member)
   // The one super admin (M6e): an admin who also manages the other admins and can't be
   // demoted or suspended, only hand the role over. At most one (unique index), always an

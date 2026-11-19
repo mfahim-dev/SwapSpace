@@ -124,6 +124,7 @@ describe("updateMyProfile", () => {
       "bio",
       "campusId",
       "displayName",
+      "emailNotifications",
       "gender",
       "genderVisibility",
       "headline",

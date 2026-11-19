@@ -5,6 +5,7 @@ import type { AdminReportsQuery, ResolveReportInput, RestorePostInput } from "..
 import { toPage, type Page } from "../schemas/pagination.js";
 import { AppError } from "../utils/AppError.js";
 import { fieldError } from "../utils/validation.js";
+import { notifyExchange, type ExchangeNotice } from "./notification.service.js";
 import {
   cancelPendingRequestsForListing,
   cancelPendingRequestsForSuspendedUser,
@@ -493,6 +494,7 @@ export async function resolveReportCase(viewer: SignedInUser, reportId: string, 
           ? { accountStatus: ["active", "suspended"], case: { type: ref.type, id: ref.id } }
           : undefined;
 
+  let notices: ExchangeNotice[] = []; // emails for cancelled requests, sent after the commit
   await db.$transaction(async (tx) => {
     const now = new Date();
     // 1. The audit row (its id is what the reports and the hidden post point to).
@@ -527,7 +529,7 @@ export async function resolveReportCase(viewer: SignedInUser, reportId: string, 
         if (isRecordNotFound(err)) throw alreadyHidden(target);
         throw err;
       }
-      await cancelPendingRequestsForListing(tx, ref.id, target.owner.id, now, "listing_hidden");
+      notices = await cancelPendingRequestsForListing(tx, ref.id, target.owner.id, now, "listing_hidden");
     } else if (action === "hide_need") {
       try {
         await tx.need.update({
@@ -548,9 +550,10 @@ export async function resolveReportCase(viewer: SignedInUser, reportId: string, 
         if (isRecordNotFound(err)) throw alreadySuspended();
         throw err;
       }
-      await cancelPendingRequestsForSuspendedUser(tx, target.owner.id, now);
+      notices = await cancelPendingRequestsForSuspendedUser(tx, target.owner.id, now);
     }
   }, EXCHANGE_TRANSACTION_OPTIONS);
+  notifyExchange(notices);
 
   return getReportCase(viewer, reportId);
 }
