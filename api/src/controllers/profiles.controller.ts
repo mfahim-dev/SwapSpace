@@ -18,7 +18,6 @@ import {
   PHOTO_STATUS_LABELS,
   photoReviewRequired,
 } from "../services/photoRules.js";
-import { listActiveProgrammes } from "../services/programme.service.js";
 import { currentUser } from "../utils/currentUser.js";
 
 const asOptions = (labels: Record<string, string>) => Object.entries(labels).map(([value, label]) => ({ value, label }));
@@ -49,13 +48,6 @@ export const getProfileOptions: RequestHandler = (_req, res) => {
       reviewRequired: photoReviewRequired(),
     },
   });
-};
-
-// GET /api/v1/programmes (public, like campuses).
-export const getProgrammes: RequestHandler = async (_req, res) => {
-  const items = await listActiveProgrammes();
-  res.set("Cache-Control", "public, max-age=300");
-  res.status(200).json({ items });
 };
 
 // GET /api/v1/profiles/:id (signed in): another student's profile as the viewer may see it.

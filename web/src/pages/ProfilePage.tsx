@@ -5,13 +5,11 @@ import { ApiError } from '../api/client'
 import { updateMe, validationIssues, type MyProfile, type UpdateMyProfileInput } from '../api/me'
 import {
   getProfileOptions,
-  getProgrammes,
   labelOf,
   type DetailField,
   type MyPhoto,
   type Option,
   type ProfileOptions,
-  type Programme,
   type Visibility,
 } from '../api/profiles'
 import { useAuth } from '../auth/AuthContext'
@@ -32,6 +30,7 @@ import { Avatar } from '../components/ui/Avatar'
 const NAME_LIMIT = 50
 const BIO_LIMIT = 300
 const HEADLINE_LIMIT = 80
+const PROGRAMME_LIMIT = 80 // until /profile-options arrives
 
 export function ProfilePage() {
   useDocumentTitle('Your profile')
@@ -44,7 +43,7 @@ interface Values {
   headline: string
   bio: string
   campusId: string
-  programmeId: string
+  programme: string
   semester: string
   languages: string[]
   gender: string
@@ -68,7 +67,7 @@ function valuesOf(p: MyProfile): Values {
     headline: p.headline ?? '',
     bio: p.bio ?? '',
     campusId: p.campus?.id ?? '',
-    programmeId: p.programme?.id ?? '',
+    programme: p.programme ?? '',
     semester: p.semester ?? '',
     languages: p.languages ?? [],
     gender: p.gender ?? '',
@@ -85,7 +84,7 @@ function changesBetween(values: Values, saved: Values): UpdateMyProfileInput {
   if (values.bio !== saved.bio) changes.bio = values.bio
   // Campus is required for a complete profile: it can be changed, not cleared.
   if (values.campusId && values.campusId !== saved.campusId) changes.campusId = values.campusId
-  if (values.programmeId !== saved.programmeId) changes.programmeId = orNull(values.programmeId)
+  if (values.programme.trim() !== saved.programme) changes.programme = orNull(values.programme.trim())
   if (values.semester !== saved.semester) changes.semester = orNull(values.semester)
   if (values.languages.join() !== saved.languages.join()) changes.languages = values.languages
   if (values.gender !== saved.gender) changes.gender = orNull(values.gender)
@@ -103,7 +102,6 @@ const NO_PHOTO: MyPhoto = { url: null, visibility: 'partners', pending: null, de
 const DETAILS: DetailField[] = ['programme', 'semester', 'languages', 'gender']
 
 function hasDetail(values: Values, field: DetailField): boolean {
-  if (field === 'programme') return Boolean(values.programmeId)
   if (field === 'languages') return values.languages.length > 0
   return Boolean(values[field])
 }
@@ -123,7 +121,12 @@ function Counter({ length, limit, id }: { length: number; limit: number; id: str
   return (
     <span id={id} className={`small ${over ? 'error-text' : 'muted'}`} aria-live={over ? 'polite' : 'off'}>
       {length}/{limit}
-      {over && <> <span className="visually-hidden">characters, too long</span></>}
+      {over && (
+        <>
+          {' '}
+          <span className="visually-hidden">characters, too long</span>
+        </>
+      )}
     </span>
   )
 }
@@ -213,11 +216,23 @@ function LanguagePicker({
 }
 
 // "From your registration number: Semester 6 · Use it"
-function Suggestion({ children, onUse }: { children: ReactNode; onUse: () => void }) {
+function Suggestion({
+  children,
+  onUse,
+  source = 'registration',
+}: {
+  children: ReactNode
+  onUse: () => void
+  source?: 'registration' | 'classmates'
+}) {
   return (
     // One sentence that wraps like text: "Suggested from your registration number: Use Semester 6"
     <p className="suggestion-hint small">
-      <span className="muted">Suggested from your registration number:</span>{' '}
+      <span className="muted">
+        {source === 'classmates'
+          ? 'What classmates with your registration code wrote:'
+          : 'Suggested from your registration number:'}
+      </span>{' '}
       <button type="button" className="link-button" onClick={onUse}>
         Use {children}
       </button>
@@ -234,12 +249,12 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
   const [values, setValues] = useState(() => valuesOf(profile))
   // Lists and labels come from the API (public, cached for 5 minutes), never hard-coded.
   const campuses = useLoader('campuses', getCampuses)
-  const programmes = useLoader('programmes', getProgrammes)
   const options = useLoader('profile-options', getProfileOptions)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [save, setSave] = useState<SaveState>({ kind: 'idle' })
   const nameRef = useRef<HTMLInputElement>(null)
   const headlineRef = useRef<HTMLInputElement>(null)
+  const programmeRef = useRef<HTMLInputElement>(null)
   const bioRef = useRef<HTMLTextAreaElement>(null)
 
   const savedValues = valuesOf(saved)
@@ -266,8 +281,8 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
 
   // Filling in a detail puts it under the shared setting, so it never shows to more (or
   // fewer) people than the menu says.
-  function setDetail<K extends 'programmeId' | 'semester' | 'languages' | 'gender'>(key: K, value: Values[K]) {
-    const field: DetailField = key === 'programmeId' ? 'programme' : key
+  function setDetail<K extends DetailField>(key: K, value: Values[K]) {
+    const field: DetailField = key
     const shared = sharedVisibility(values)
     setValues((v) => ({
       ...v,
@@ -314,6 +329,7 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
         if (errors.displayName) nameRef.current?.focus()
         else if (errors.headline) headlineRef.current?.focus()
         else if (errors.bio) bioRef.current?.focus()
+        else if (errors.programme) programmeRef.current?.focus()
         return
       }
       const message = err instanceof ApiError ? err.message : 'Something went wrong. Please try again.'
@@ -322,9 +338,8 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
   }
 
   const opts = options.state.status === 'ready' ? options.state.data : null
-  const programmeList = programmes.state.status === 'ready' ? programmes.state.data.items : []
   const suggested = saved.suggested
-  const loadProblem = options.state.status === 'error' || programmes.state.status === 'error'
+  const loadProblem = options.state.status === 'error'
 
   return (
     <div className="container page">
@@ -477,7 +492,6 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
                     className="link-button"
                     onClick={() => {
                       options.reload()
-                      programmes.reload()
                     }}
                   >
                     Try again
@@ -493,29 +507,21 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
               {opts && (
                 <div className="details-grid">
                   <div className="detail-field">
-                    {programmeList.length > 0 ? (
-                      <SelectMenu
-                        label="Programme"
-                        name="programme"
-                        placeholder="Choose your programme"
-                        options={[
-                          ...programmeList.map((p: Programme) => ({ value: p.id, label: p.name, description: p.code })),
-                          // Offered once something is chosen, so an empty field shows its placeholder.
-                          ...(values.programmeId ? [{ value: '', label: 'Prefer not to say' }] : []),
-                        ]}
-                        value={values.programmeId}
-                        onChange={(v) => setDetail('programmeId', v)}
-                        error={fieldErrors.programmeId}
-                      />
-                    ) : (
-                      <div className="field">
-                        <span className="field__label">Programme</span>
-                        <p className="small muted">No programmes have been added yet. An admin adds the real list.</p>
-                      </div>
-                    )}
-                    {suggested?.programme && !values.programmeId && (
-                      <Suggestion onUse={() => setDetail('programmeId', suggested.programme!.id)}>
-                        {suggested.programme.name}
+                    {/* Typed, not picked: there is no list for admins to keep up to date. */}
+                    <TextField
+                      ref={programmeRef}
+                      label="Programme"
+                      name="programme"
+                      placeholder="e.g. BS Computer Science"
+                      hint="Leave it empty if you'd rather not say."
+                      maxLength={opts.limits.programmeMax ?? PROGRAMME_LIMIT}
+                      value={values.programme}
+                      onChange={(e) => setDetail('programme', e.target.value)}
+                      error={fieldErrors.programme}
+                    />
+                    {suggested?.programme && !values.programme.trim() && (
+                      <Suggestion source="classmates" onUse={() => setDetail('programme', suggested.programme!)}>
+                        {suggested.programme}
                       </Suggestion>
                     )}
                   </div>
@@ -629,7 +635,6 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
           photoUrl={photo.visibility === 'everyone' ? photo.url : null}
           values={values}
           options={opts}
-          programmes={programmeList}
           campusName={
             campuses.state.status === 'ready'
               ? (campuses.state.data.items.find((c) => c.id === values.campusId)?.name ?? null)
@@ -647,19 +652,17 @@ function ProfilePreview({
   photoUrl,
   values,
   options,
-  programmes,
   campusName,
 }: {
   email: string
   photoUrl: string | null
   values: Values
   options: ProfileOptions | null
-  programmes: Programme[]
   campusName: string | null
 }) {
   const name = values.displayName.trim() || null
   const isPublic = (field: DetailField) => values.visibility[field] === 'everyone'
-  const programme = isPublic('programme') ? programmes.find((p) => p.id === values.programmeId)?.name : null
+  const programme = isPublic('programme') ? values.programme.trim() || null : null
   const semester = options && isPublic('semester') ? labelOf(options.semesters, values.semester) : null
   const languages =
     options && isPublic('languages') ? values.languages.map((l) => labelOf(options.languages, l)).filter(Boolean) : []

@@ -59,7 +59,7 @@ function PersonView({ person }: { person: PublicProfile }) {
   }
 
   const rows: { field: DetailField; label: string; value: string }[] = []
-  if (programme) rows.push({ field: 'programme', label: 'Programme', value: `${programme.name} (${programme.code})` })
+  if (programme) rows.push({ field: 'programme', label: 'Programme', value: programme })
   if (semester) rows.push({ field: 'semester', label: 'Semester', value: semester.label })
   if (languages.length > 0)
     rows.push({ field: 'languages', label: 'Languages', value: languages.map((l) => l.label).join(', ') })

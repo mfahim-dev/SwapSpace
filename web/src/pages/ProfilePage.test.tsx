@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import { getCampuses } from '../api/campuses'
 import { updateMe, type MyProfile } from '../api/me'
-import { getProfileOptions, getProgrammes, type ProfileOptions } from '../api/profiles'
+import { getProfileOptions, type ProfileOptions } from '../api/profiles'
 import { renderWithAuth, SARA, SIGNED_IN } from '../test/renderWithAuth'
 import { ProfilePage } from './ProfilePage'
 
@@ -18,7 +18,6 @@ vi.mock('../api/campuses', () => ({ getCampuses: vi.fn() }))
 vi.mock('../api/profiles', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/profiles')>()),
   getProfileOptions: vi.fn(),
-  getProgrammes: vi.fn(),
 }))
 // Same shape as GET /profile-options (fictional subset of the lists).
 const OPTIONS: ProfileOptions = {
@@ -46,7 +45,7 @@ const OPTIONS: ProfileOptions = {
   photoVisibilities: [],
   limits: { headlineMax: 80, bioMax: 300, languagesMax: 6 },
 }
-const BCS = { id: '5a1f6a2b-7c4d-4e8f-9a0b-1c2d3e4f5a6b', code: 'BCS', name: 'BS Computer Science' }
+const BCS = 'BS Computer Science'
 const DHAMTOUR = { id: '3e1f6a2b-7c4d-4e8f-9a0b-1c2d3e4f5a6b', slug: 'dhamtour', name: 'Dhamtour', description: null }
 const MAIN = { id: '3e1f6a2b-7c4d-4e8f-9a0b-1c2d3e4f5a6c', slug: 'main', name: 'Main campus', description: null }
 
@@ -59,9 +58,6 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue({ items: [DHAMTOUR, MAIN] })
   vi.mocked(getProfileOptions).mockReset().mockResolvedValue(OPTIONS)
-  vi.mocked(getProgrammes)
-    .mockReset()
-    .mockResolvedValue({ items: [BCS] })
 })
 
 function renderProfile(profile: MyProfile = SARA) {
@@ -220,7 +216,7 @@ describe('ProfilePage: campus', () => {
 })
 
 describe('ProfilePage: study details', () => {
-  it('offers what the registration number suggests, and saves it only after "Use it"', async () => {
+  it('offers the suggested programme and semester, and saves them only after "Use"', async () => {
     const user = userEvent.setup()
     updateMeMock.mockResolvedValue({ ...SARA, programme: BCS, semester: '6' })
     renderProfile({ ...SARA, displayName: 'Sara K.', suggested: { programme: BCS, semester: '6' } })
@@ -232,7 +228,8 @@ describe('ProfilePage: study details', () => {
     await user.click(screen.getByRole('button', { name: 'Use Semester 6' }))
     await user.click(saveButton())
 
-    expect(updateMeMock).toHaveBeenCalledWith({ programmeId: BCS.id, semester: '6' })
+    expect(screen.getByRole('textbox', { name: 'Programme' })).toHaveValue(BCS)
+    expect(updateMeMock).toHaveBeenCalledWith({ programme: BCS, semester: '6' })
   })
 
   it('adds languages from the menu (kept in list order) and can remove one', async () => {
@@ -325,11 +322,47 @@ describe('ProfilePage: study details', () => {
     expect(preview).not.toHaveTextContent('Semester 6') // partners only
   })
 
-  it('says when no programmes have been added yet', async () => {
-    vi.mocked(getProgrammes).mockResolvedValue({ items: [] })
+  it('lets the student type their programme (sent trimmed), and clears it when emptied', async () => {
+    const user = userEvent.setup()
+    updateMeMock.mockResolvedValue(SARA)
     renderProfile({ ...SARA, displayName: 'Sara K.' })
 
-    expect(await screen.findByText(/No programmes have been added yet/)).toBeInTheDocument()
+    const programme = await screen.findByRole('textbox', { name: 'Programme' })
+    await user.type(programme, '  BS Software Engineering ')
+    await user.click(saveButton())
+    expect(updateMeMock).toHaveBeenLastCalledWith({ programme: 'BS Software Engineering' })
+  })
+
+  it('sends null when a saved programme is emptied', async () => {
+    const user = userEvent.setup()
+    updateMeMock.mockResolvedValue(SARA)
+    renderProfile({ ...SARA, displayName: 'Sara K.', programme: BCS })
+
+    await user.clear(await screen.findByRole('textbox', { name: 'Programme' }))
+    await user.click(saveButton())
+    expect(updateMeMock).toHaveBeenCalledWith({ programme: null })
+  })
+
+  it('says where a programme suggestion comes from (classmates, not the registration number)', async () => {
+    renderProfile({ ...SARA, displayName: 'Sara K.', suggested: { programme: BCS, semester: null } })
+
+    expect(await screen.findByText(/What classmates with your registration code wrote/)).toBeInTheDocument()
+  })
+
+  it("shows the API's message under the programme field", async () => {
+    const user = userEvent.setup()
+    updateMeMock.mockRejectedValue(
+      new ApiError(400, 'VALIDATION_ERROR', 'Invalid input', {
+        issues: [{ field: 'programme', message: 'Programme needs at least 2 characters' }],
+      }),
+    )
+    renderProfile({ ...SARA, displayName: 'Sara K.' })
+
+    await user.type(await screen.findByRole('textbox', { name: 'Programme' }), 'B')
+    await user.click(saveButton())
+
+    expect(await screen.findByText('Programme needs at least 2 characters')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Programme' })).toHaveFocus()
   })
 
   it('links to the public profile once there is a display name', () => {

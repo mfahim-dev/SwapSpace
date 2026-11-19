@@ -102,10 +102,12 @@ components:
           maxLength: 80
           description: One line shown under the name. Empty string or null clears it.
           example: "BS CS · happy to help with Python and databases"
-        programmeId:
+        programme:
           type: [string, "null"]
-          format: uuid
-          description: An active programme from GET /programmes (else 400). null clears it.
+          minLength: 2
+          maxLength: 80
+          description: Typed by the student (no list to pick from). Spaces are tidied; empty string or null clears it.
+          example: BS Computer Science
         semester:
           type: [string, "null"]
           enum: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", graduated, null]
@@ -161,7 +163,7 @@ components:
         bio: { type: [string, "null"], maxLength: 300 }
         campus: { oneOf: [{ $ref: "#/components/schemas/Campus" }, { type: "null" }] }
         headline: { type: [string, "null"], maxLength: 80 }
-        programme: { oneOf: [{ $ref: "#/components/schemas/Programme" }, { type: "null" }] }
+        programme: { type: [string, "null"], example: BS Computer Science }
         semester: { type: [string, "null"], description: "A code from /profile-options semesters." }
         languages: { type: array, items: { type: string } }
         gender: { type: [string, "null"], enum: [female, male, null] }
@@ -175,10 +177,13 @@ components:
             gender: { $ref: "#/components/schemas/ProfileVisibility" }
         suggested:
           type: object
-          description: Read from a registration-number email (sp24-bcs-084@…) for fields that are still empty. The student confirms them.
+          description: |
+            For fields that are still empty; the student confirms them. semester is read from a registration-number
+            email (sp24-bcs-084@…). programme is the name most often typed by active classmates with the same code
+            (BCS), counting only names shown to everyone and used by at least two people.
           required: [programme, semester]
           properties:
-            programme: { oneOf: [{ $ref: "#/components/schemas/Programme" }, { type: "null" }] }
+            programme: { type: [string, "null"], example: BS Computer Science }
             semester: { type: [string, "null"] }
         photo: { $ref: "#/components/schemas/MyPhoto" }
         role: { $ref: "#/components/schemas/Role" }
@@ -233,14 +238,6 @@ components:
       enum: [everyone, partners, only_me]
       description: "partners = students with an accepted (in progress or completed) exchange with them; staff see these too. only_me is hidden even from staff."
 
-    Programme:
-      type: object
-      required: [id, code, name]
-      properties:
-        id: { type: string, format: uuid }
-        code: { type: string, example: BCS, description: "As in registration numbers (SP24-BCS-084)." }
-        name: { type: string, example: BS Computer Science }
-
     PublicProfile:
       type: object
       description: |
@@ -257,7 +254,7 @@ components:
           type: object
           required: [programme, semester, languages, gender]
           properties:
-            programme: { oneOf: [{ $ref: "#/components/schemas/Programme" }, { type: "null" }] }
+            programme: { type: [string, "null"], example: BS Computer Science }
             semester: { type: [object, "null"], properties: { value: { type: string }, label: { type: string } } }
             languages: { type: array, items: { type: object, properties: { value: { type: string }, label: { type: string } } } }
             gender: { type: [object, "null"], properties: { value: { type: string }, label: { type: string } } }
@@ -268,17 +265,6 @@ components:
         activeListings: { type: integer }
         openNeeds: { type: integer }
         viewerCan: { type: object, properties: { report: { type: boolean }, edit: { type: boolean } } }
-
-    AdminProgramme:
-      type: object
-      required: [id, code, name, isActive, sortOrder, profileCount]
-      properties:
-        id: { type: string, format: uuid }
-        code: { type: string }
-        name: { type: string }
-        isActive: { type: boolean }
-        sortOrder: { type: integer }
-        profileCount: { type: integer, description: "How many students chose it (why it can only be hidden)." }
 
     Category:
       type: object
@@ -1384,28 +1370,13 @@ paths:
                 required: [items]
                 properties: { items: { type: array, items: { $ref: "#/components/schemas/Campus" } } }
 
-  /api/v1/programmes:
-    get:
-      summary: List active programmes
-      security: [] # public, no token needed
-      description: Managed by admins (not seeded, so none is invented). Used by the profile form. Cacheable for 5 minutes.
-      responses:
-        "200":
-          description: Active programmes in display order.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items]
-                properties: { items: { type: array, items: { $ref: "#/components/schemas/Programme" } } }
-
   /api/v1/profile-options:
     get:
       summary: Values and labels for profile details
       security: [] # public, no token needed
       description: |
         Public. semesters, languages, genders ({ value, label }), visibilities ({ value, label, description }),
-        detailFields, defaultVisibility, photoVisibilities, limits { headlineMax, bioMax, languagesMax }.
+        detailFields, defaultVisibility, photoVisibilities, limits { headlineMax, bioMax, languagesMax, programmeMin, programmeMax }.
       responses:
         "200": { description: "The options.", content: { application/json: { schema: { type: object } } } }
 
@@ -2481,63 +2452,6 @@ paths:
         "403": { description: "`OWN_CASE`: your own photo.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "404": { description: "No such photo (or a member asking).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "409": { description: "`PHOTO_DECIDED`: already handled or replaced.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-
-  /api/v1/admin/programmes:
-    get:
-      summary: All programmes, hidden ones too, with how many students chose each
-      security: [{ bearerAuth: [] }]
-      responses:
-        "200": { description: "The programmes.", content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/AdminProgramme" } } } } } } }
-        "401": { $ref: "#/components/responses/Unauthenticated" }
-        "403": { description: "Moderators (`FORBIDDEN`: admins only) and suspended accounts.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-    post:
-      summary: Add a real programme (audited as programme_add)
-      security: [{ bearerAuth: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [code, name]
-              properties:
-                code: { type: string, pattern: "^[A-Za-z]{2,6}$", description: "Stored in capitals; never changes." }
-                name: { type: string, minLength: 2, maxLength: 80 }
-                sortOrder: { type: integer, minimum: 0, maximum: 999 }
-                note: { type: string, maxLength: 500 }
-      responses:
-        "201": { description: "Added.", content: { application/json: { schema: { $ref: "#/components/schemas/AdminProgramme" } } } }
-        "400": { description: "Invalid fields.", content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
-        "401": { $ref: "#/components/responses/Unauthenticated" }
-        "403": { description: "Moderators (`FORBIDDEN`: admins only) and suspended accounts.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "409": { description: "`PROGRAMME_EXISTS` (same code, or same name ignoring case).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-
-  /api/v1/admin/programmes/{id}:
-    parameters:
-      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-    patch:
-      summary: Rename, reorder, hide or show a programme (never deleted; the code never changes)
-      security: [{ bearerAuth: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              properties:
-                name: { type: string }
-                sortOrder: { type: integer }
-                isActive: { type: boolean }
-                note: { type: string }
-      responses:
-        "200": { description: "The programme.", content: { application/json: { schema: { $ref: "#/components/schemas/AdminProgramme" } } } }
-        "400": { description: "Invalid fields, or nothing to change.", content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
-        "401": { $ref: "#/components/responses/Unauthenticated" }
-        "403": { description: "Moderators (`FORBIDDEN`: admins only) and suspended accounts.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "404": { description: "No such programme.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "409": { description: "`PROGRAMME_EXISTS`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
 
   /api/v1/admin/audit:
     get:

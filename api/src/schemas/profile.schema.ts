@@ -50,6 +50,23 @@ const headline = z
   .transform((value) => (value === "" ? null : value))
   .nullable();
 
+// The degree programme, typed by the student (e.g. "BS Computer Science"). No list to pick
+// from: admins don't have to keep departments up to date (user decision 2026-11-19).
+const programme = z
+  .string({ error: "Programme must be text or null" })
+  .trim()
+  .overwrite(collapseWhitespace)
+  .max(PROFILE_LIMITS.programmeMax, {
+    error: `Programme can be at most ${PROFILE_LIMITS.programmeMax} characters`,
+    abort: true,
+  })
+  .refine((value) => !CONTROL_CHARS.test(value), "Programme contains characters that aren't allowed")
+  .refine((value) => value === "" || value.length >= PROFILE_LIMITS.programmeMin, {
+    error: `Programme needs at least ${PROFILE_LIMITS.programmeMin} characters`,
+  })
+  .transform((value) => (value === "" ? null : value)) // empty = clear it
+  .nullable();
+
 const keysOf = <T extends object>(obj: T) => Object.keys(obj) as [keyof T & string, ...(keyof T & string)[]];
 
 const semester = z
@@ -93,10 +110,9 @@ export const updateMyProfileSchema = z
       // Which campus you're usually at. Required for a complete profile (2026-11-11), so it can
       // be changed but not cleared. Must be an active campus (checked in the service).
       campusId: z.uuid({ error: "Choose your campus" }).optional(),
-      // Optional details (docs/profile-photo.md §2). null clears one. The programme must be
-      // an active one (checked in the service).
+      // Optional details (docs/profile-photo.md §2). null (or "") clears one.
       headline: headline.optional(),
-      programmeId: z.uuid({ error: "Choose one of the programmes" }).nullable().optional(),
+      programme: programme.optional(),
       semester: semester.optional(),
       languages: languages.optional(),
       gender: gender.optional(),
@@ -108,7 +124,7 @@ export const updateMyProfileSchema = z
   )
   .refine((data) => Object.keys(data).length > 0, {
     message:
-      "Send at least one field to update: displayName, bio, whatsapp, instagram, campusId, headline, programmeId, semester, languages, gender, visibility, photoVisibility",
+      "Send at least one field to update: displayName, bio, whatsapp, instagram, campusId, headline, programme, semester, languages, gender, visibility, photoVisibility",
     // Only when nothing else is wrong: a body of only forbidden fields ({ "role": "admin" })
     // should get just "This field can't be set here", not a second, confusing message.
     when: (payload) => payload.issues.length === 0,

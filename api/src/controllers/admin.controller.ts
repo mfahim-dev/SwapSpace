@@ -3,26 +3,21 @@ import {
   adminUsersQuerySchema,
   auditQuerySchema,
   createCategorySchema,
-  createProgrammeSchema,
   createSpotSchema,
   updateCategorySchema,
-  updateProgrammeSchema,
   transferSuperAdminSchema,
   updateSpotSchema,
   updateUserSchema,
 } from "../schemas/admin.schema.js";
 import {
   createCategory,
-  createProgramme,
   createSpot,
   handOverSuperAdmin,
   listAllCategories,
-  listAllProgrammes,
   listAllSpotsForAdmin,
   listAudit,
   listUsers,
   updateCategory,
-  updateProgramme,
   updateSpot,
   updateUser,
 } from "../services/admin.service.js";
@@ -87,23 +82,6 @@ export const patchSpot: RequestHandler<IdParams> = async (req, res) => {
 // GET /api/v1/admin/audit?action=&page=
 export const getAudit: RequestHandler = async (req, res) => {
   res.status(200).json(await listAudit(parseInput(auditQuerySchema, req.query)));
-};
-
-// GET /api/v1/admin/programmes (hidden ones too, with how many students chose each)
-export const getAdminProgrammes: RequestHandler = async (_req, res) => {
-  res.status(200).json(await listAllProgrammes());
-};
-
-// POST /api/v1/admin/programmes
-export const postProgramme: RequestHandler = async (req, res) => {
-  const input = parseInput(createProgrammeSchema, req.body);
-  res.status(201).json(await createProgramme(currentUser(req), input));
-};
-
-// PATCH /api/v1/admin/programmes/:id (name, order, hide / show; the code never changes)
-export const patchProgramme: RequestHandler<IdParams> = async (req, res) => {
-  const input = parseInput(updateProgrammeSchema, req.body);
-  res.status(200).json(await updateProgramme(currentUser(req), req.params.id, input));
 };
 
 // GET /api/v1/admin/photos?status=pending|approved&userId=&page= (moderators and admins)

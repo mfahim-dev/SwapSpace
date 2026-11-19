@@ -1,14 +1,8 @@
 import type { Campus } from './campuses'
 import { apiFetch } from './client'
 
-// Profile details (docs/openapi.yaml: Programme, PublicProfile, /profile-options).
+// Profile details (docs/openapi.yaml: PublicProfile, /profile-options).
 // Values and labels always come from the API; the website never hard-codes them.
-
-export interface Programme {
-  id: string
-  code: string // as in registration numbers: SP24-BCS-084
-  name: string
-}
 
 export interface Option {
   value: string
@@ -30,7 +24,7 @@ export interface ProfileOptions {
   detailFields: DetailField[]
   defaultVisibility: Record<DetailField, Visibility>
   photoVisibilities: VisibilityOption[]
-  limits: { headlineMax: number; bioMax: number; languagesMax: number }
+  limits: { headlineMax: number; bioMax: number; languagesMax: number; programmeMin?: number; programmeMax?: number }
   photo?: PhotoOptions
 }
 
@@ -70,10 +64,6 @@ export function getProfileOptions(): Promise<ProfileOptions> {
   return apiFetch('/api/v1/profile-options')
 }
 
-export function getProgrammes(): Promise<{ items: Programme[] }> {
-  return apiFetch('/api/v1/programmes')
-}
-
 // Another student's profile, already filtered by their choices: a detail you may not see
 // is null (or []), the same as one they never gave.
 export interface PublicProfile {
@@ -84,7 +74,7 @@ export interface PublicProfile {
   campus: Campus | null
   photoUrl: string | null
   details: {
-    programme: Programme | null
+    programme: string | null // typed by the student, e.g. "BS Computer Science"
     semester: Option | null
     languages: Option[]
     gender: Option | null

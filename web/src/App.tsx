@@ -20,7 +20,6 @@ import { ListingDetailPage } from './pages/listings/ListingDetailPage'
 import { MyListingsPage } from './pages/listings/MyListingsPage'
 import { AdminAuditPage } from './pages/admin/AdminAuditPage'
 import { AdminCategoriesPage } from './pages/admin/AdminCategoriesPage'
-import { AdminProgrammesPage } from './pages/admin/AdminProgrammesPage'
 import { AdminSpotsPage } from './pages/admin/AdminSpotsPage'
 import { AdminUsersPage } from './pages/admin/AdminUsersPage'
 import { AppealsPage } from './pages/moderation/AppealsPage'
@@ -77,7 +76,6 @@ export function AppRoutes() {
           <Route path="admin/users" element={<AdminUsersPage />} />
           <Route path="admin/categories" element={<AdminCategoriesPage />} />
           <Route path="admin/spots" element={<AdminSpotsPage />} />
-          <Route path="admin/programmes" element={<AdminProgrammesPage />} />
           <Route path="admin/audit" element={<AdminAuditPage />} />
           <Route path="help" element={<HelpPage />} />
           <Route path="status" element={<StatusPage />} />

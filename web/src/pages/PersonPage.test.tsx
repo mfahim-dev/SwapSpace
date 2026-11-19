@@ -26,7 +26,7 @@ const ALI: PublicProfile = {
   campus: { id: 'c1', slug: 'dhamtour', name: 'Dhamtour', description: null },
   photoUrl: null,
   details: {
-    programme: { id: 'p1', code: 'BCS', name: 'BS Computer Science' },
+    programme: 'BS Computer Science',
     semester: null,
     languages: [
       { value: 'english', label: 'English' },
@@ -71,7 +71,7 @@ describe('PersonPage', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Ali Raza' })).toBeInTheDocument()
     expect(screen.getByText('SQL help after class')).toBeInTheDocument()
     expect(screen.getByText(/Dhamtour · Member since/)).toBeInTheDocument()
-    expect(screen.getByText('BS Computer Science (BCS)')).toBeInTheDocument()
+    expect(screen.getByText('BS Computer Science')).toBeInTheDocument()
     expect(screen.getByText('English, Urdu')).toBeInTheDocument()
     expect(screen.queryByText('Semester')).not.toBeInTheDocument() // not shared with this viewer
     expect(screen.getByText("You've exchanged before")).toBeInTheDocument()

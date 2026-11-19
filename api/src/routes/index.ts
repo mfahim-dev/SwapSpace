@@ -12,7 +12,7 @@ import { createListingsRouter } from "./listings.routes.js";
 import { createMatchesRouter } from "./matches.routes.js";
 import { createMeRouter } from "./me.routes.js";
 import { createNeedsRouter } from "./needs.routes.js";
-import { createProfileOptionsRouter, createProfilesRouter, createProgrammesRouter } from "./profiles.routes.js";
+import { createProfileOptionsRouter, createProfilesRouter } from "./profiles.routes.js";
 import { createReportOptionsRouter } from "./reportOptions.routes.js";
 import { createReportsRouter } from "./reports.routes.js";
 
@@ -33,7 +33,6 @@ export function createApiV1Router({ requireAuth, allowedEmailDomains, supportEma
   router.use("/exchange-options", createExchangeOptionsRouter()); // public
   router.use("/report-options", createReportOptionsRouter()); // public
   router.use("/profile-options", createProfileOptionsRouter()); // public
-  router.use("/programmes", createProgrammesRouter()); // public
   router.use("/listings", createListingsRouter(requireAuth)); // signed in
   router.use("/needs", createNeedsRouter(requireAuth)); // signed in
   router.use("/matches", createMatchesRouter(requireAuth)); // signed in, own needs only

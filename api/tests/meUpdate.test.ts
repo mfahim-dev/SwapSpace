@@ -187,7 +187,7 @@ describe("PATCH /api/v1/me: invalid input returns 400 with a field message", () 
       {
         field: null,
         message:
-          "Send at least one field to update: displayName, bio, whatsapp, instagram, campusId, headline, programmeId, semester, languages, gender, visibility, photoVisibility",
+          "Send at least one field to update: displayName, bio, whatsapp, instagram, campusId, headline, programme, semester, languages, gender, visibility, photoVisibility",
       },
     ]);
   });
@@ -272,7 +272,10 @@ describe("PATCH /api/v1/me: profile details", () => {
     [{ languages: ["klingon"] }, "languages.0"],
     [{ languages: ["english", "urdu", "hindko", "pashto", "punjabi", "sindhi", "arabic"] }, "languages"],
     [{ headline: "x".repeat(81) }, "headline"],
-    [{ programmeId: "BCS" }, "programmeId"],
+    [{ programme: "x".repeat(81) }, "programme"],
+    [{ programme: "B" }, "programme"],
+    [{ programme: 42 }, "programme"],
+    [{ programmeId: "5a1f6a2b-7c4d-4e8f-9a0b-1c2d3e4f5a6b" }, "programmeId"], // the old field is gone
     [{ visibility: { gender: "friends" } }, "visibility.gender"],
     [{ visibility: { email: "everyone" } }, "visibility.email"],
   ])("rejects %j with a field error on %s", async (body, field) => {

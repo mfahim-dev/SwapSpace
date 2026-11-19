@@ -20,8 +20,7 @@ export function RequireAdmin({ children }: { children: (profile: MyProfile, opti
         ) : !profile.viewerCan.administer ? (
           <div className="container page">
             <EmptyState icon="lock" title="Admins only">
-              Accounts, categories, campus spots, programmes and the audit log are managed by admins. Reports are in
-              Moderation.
+              Accounts, categories, campus spots and the audit log are managed by admins. Reports are in Moderation.
             </EmptyState>
           </div>
         ) : (
@@ -58,7 +57,6 @@ const SECTIONS = [
   { to: '/admin/users', label: 'Accounts' },
   { to: '/admin/categories', label: 'Categories' },
   { to: '/admin/spots', label: 'Campus spots' },
-  { to: '/admin/programmes', label: 'Programmes' },
   { to: '/admin/audit', label: 'Audit log' },
 ] as const
 

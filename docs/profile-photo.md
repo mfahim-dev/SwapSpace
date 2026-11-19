@@ -65,6 +65,7 @@ New dependencies when built (explained then): `multer`, `file-type`, `sharp`, se
 2. Extra details: **headline** (one line, 80 chars), **programme**, **current semester**, **languages** (up to 6), **gender**; bio and campus already existed. The user asked for "the details a professional app's profile has".
 3. Photo required for exchanges: **no**, optional.
 4. Programme list: **not invented**. Admins add the real programmes (Admin → Programmes, code as in registration numbers). Until then the picker says none were added.
+   **Changed 2026-11-19 (user decision):** keeping a list of departments up to date was too much work for admins, so students **type** their programme (2–80 characters). See §5a.
 
 ## 5. Built (2026-11-13)
 
@@ -74,6 +75,11 @@ New dependencies when built (explained then): `multer`, `file-type`, `sharp`, se
 - `GET /profile-options` (labels, defaults, limits, photo rules), `GET /programmes`, `GET /profiles/:id` (filtered: a hidden detail looks exactly like an empty one), new `PATCH /me` fields, `/admin/programmes` (audited `programme_*`).
 - Suggestions from the registration number: `sp24-bcs-084` → the programme with code BCS (if an admin added it) and the current semester (spring = Feb–Aug, fall = Sep–Jan). Never saved without the student's click.
 - Web: profile form (About you · Study and languages, "Who can see your …" under each detail), public profile `/people/:id`, owner names link there, Admin → Programmes.
+
+**5a. Programme typed by the student (2026-11-19, branch `feat/programme-free-text`):**
+- Migration `20261119120000_programme_free_text`: `profiles.programme` VARCHAR(80) (CHECK: not blank) replaces `programme_id`; the empty `programmes` table is dropped. `GET /programmes` and `/admin/programmes` are gone (404), and so is Admin → Programmes. Old `programme_*` audit codes stay allowed by the audit CHECKs (no rows; audit rows are permanent).
+- `PATCH /me { programme }` (trimmed, spaces collapsed, 2–80 characters, "" or null clears it). `GET /me`, `GET /profiles/:id` return it as a string.
+- Suggestion: `suggested.programme` is the name most often typed by **active** students with the **same registration code** (BCS), counting only names shown to **everyone** and used by **at least two** people (so a private detail or a joke entry never spreads). Spellings that differ only in capitals count as one. The form says "What classmates with your registration code wrote".
 
 **Photo** (branch `feat/profile-photo`):
 - `profile_photos` (pending / approved / rejected / removed; at most one pending and one approved per student; a file path only while pending or approved; decided by exactly one audit row) and `profiles.photo_visibility` (everyone / partners).

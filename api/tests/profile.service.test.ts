@@ -8,13 +8,13 @@ import {
 } from "../src/services/profile.service.js";
 
 // Fake Prisma client: only the methods the service uses.
-const { profileTable, campusTable, programmeTable } = vi.hoisted(() => ({
+const { profileTable, campusTable, queryRaw } = vi.hoisted(() => ({
   profileTable: { upsert: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
   campusTable: { findFirst: vi.fn() },
-  programmeTable: { findFirst: vi.fn() },
+  queryRaw: vi.fn(), // the classmates' programme suggestion
 }));
 vi.mock("../src/lib/prisma.js", () => ({
-  prisma: { profile: profileTable, campus: campusTable, programme: programmeTable },
+  prisma: { profile: profileTable, campus: campusTable, $queryRaw: queryRaw },
 }));
 
 const auth = { userId: "0b6f3a52-6a4e-4c8e-9d1e-2f6c1b9a7e11", email: "sara.test@cuiatd.edu.pk" };
@@ -28,7 +28,6 @@ const row = {
   campusId: null,
   campus: null,
   headline: null,
-  programmeId: null,
   programme: null,
   semester: null,
   languages: [],
@@ -47,7 +46,7 @@ beforeEach(() => {
   profileTable.findUnique.mockReset();
   profileTable.update.mockReset();
   campusTable.findFirst.mockReset();
-  programmeTable.findFirst.mockReset().mockResolvedValue(null);
+  queryRaw.mockReset().mockResolvedValue([]);
 });
 
 describe("getOrCreateMyProfile", () => {
@@ -60,7 +59,7 @@ describe("getOrCreateMyProfile", () => {
       where: { id: auth.userId },
       create: { id: auth.userId, email: auth.email },
       update: {},
-      include: { campus: true, programme: true },
+      include: { campus: true },
     });
     expect(profile).toMatchObject({
       id: auth.userId,
@@ -106,7 +105,7 @@ describe("updateMyProfile", () => {
     expect(profileTable.update).toHaveBeenCalledWith({
       where: { id: auth.userId },
       data: expect.objectContaining({ displayName: "Sara K.", bio: undefined }), // undefined = Prisma leaves bio alone
-      include: { campus: true, programme: true },
+      include: { campus: true },
     });
     expect(profile.displayName).toBe("Sara K.");
   });
@@ -132,7 +131,7 @@ describe("updateMyProfile", () => {
       "languages",
       "languagesVisibility",
       "photoVisibility",
-      "programmeId",
+      "programme",
       "programmeVisibility",
       "semester",
       "semesterVisibility",
@@ -203,58 +202,79 @@ describe("getAccountForAuth", () => {
 });
 
 describe("updateMyProfile: details", () => {
-  const BCS = { id: "5a1f6a2b-7c4d-4e8f-9a0b-1c2d3e4f5a6b", code: "BCS", name: "BS Computer Science" };
-
-  it("saves details and maps each visibility to its column", async () => {
+  it("saves details (programme as typed text) and maps each visibility to its column", async () => {
     profileTable.upsert.mockResolvedValue(row);
-    programmeTable.findFirst.mockResolvedValue({ id: BCS.id });
-    profileTable.update.mockResolvedValue({ ...row, programmeId: BCS.id, programme: BCS, genderVisibility: "partners" });
+    profileTable.update.mockResolvedValue({ ...row, programme: "BS Computer Science", genderVisibility: "partners" });
 
     const profile = await updateMyProfile(auth, {
-      programmeId: BCS.id,
+      programme: "BS Computer Science",
       semester: "6",
       languages: ["english", "urdu"],
       visibility: { gender: "partners" },
     });
 
     const { data } = profileTable.update.mock.calls[0]![0];
-    expect(data).toMatchObject({ programmeId: BCS.id, semester: "6", languages: ["english", "urdu"], genderVisibility: "partners" });
+    expect(data).toMatchObject({
+      programme: "BS Computer Science",
+      semester: "6",
+      languages: ["english", "urdu"],
+      genderVisibility: "partners",
+    });
     expect(data.programmeVisibility).toBeUndefined(); // not sent = unchanged
-    expect(profile.programme).toEqual(BCS);
+    expect(profile.programme).toBe("BS Computer Science");
     expect(profile.visibility.gender).toBe("partners");
   });
 
-  it("refuses a hidden or unknown programme with a field error", async () => {
-    profileTable.upsert.mockResolvedValue(row);
+  it("clears the programme with null", async () => {
+    profileTable.upsert.mockResolvedValue({ ...row, programme: "BS Computer Science" });
+    profileTable.update.mockResolvedValue(row);
 
-    await expect(updateMyProfile(auth, { programmeId: BCS.id })).rejects.toMatchObject({
-      statusCode: 400,
-      details: { issues: [{ field: "programmeId", message: "Choose one of the programmes" }] },
-    });
-    expect(profileTable.update).not.toHaveBeenCalled();
+    await updateMyProfile(auth, { programme: null });
+
+    expect(profileTable.update.mock.calls[0]![0].data.programme).toBeNull();
   });
 });
 
 describe("getOrCreateMyProfile: suggestions from the registration number", () => {
-  const BCS = { id: "5a1f6a2b-7c4d-4e8f-9a0b-1c2d3e4f5a6b", code: "BCS", name: "BS Computer Science" };
-
-  it("suggests the programme an admin added for that code, and a semester", async () => {
+  it("suggests what classmates with the same code typed, and a semester", async () => {
     profileTable.upsert.mockResolvedValue({ ...row, email: "sp24-bcs-084@cuiatd.edu.pk" });
-    programmeTable.findFirst.mockResolvedValue(BCS);
+    queryRaw.mockResolvedValue([{ programme: "BS Computer Science" }]);
 
     const profile = await getOrCreateMyProfile(auth);
 
-    expect(programmeTable.findFirst).toHaveBeenCalledWith({ where: { code: "BCS", isActive: true } });
-    expect(profile.suggested.programme).toEqual(BCS);
+    // Tagged template: [strings, ...values]. Values are parameters, never pasted into the SQL.
+    const [strings, ...values] = queryRaw.mock.calls[0]!;
+    const sql = (strings as string[]).join("?");
+    expect(values).toEqual(["^(fa|sp)[0-9]{2}-bcs-", 2]);
+    expect(sql).toContain(`"programme_visibility" = 'everyone'`); // never someone's private detail
+    expect(sql).toContain(`"account_status" = 'active'`);
+    expect(sql).toMatch(/HAVING count\(\*\) >= \?/); // at least two people typed it
+    expect(profile.suggested.programme).toBe("BS Computer Science");
     expect(profile.suggested.semester).toMatch(/^\d+$/);
   });
 
-  it("suggests nothing for fields already filled in", async () => {
-    profileTable.upsert.mockResolvedValue({ ...row, email: "sp24-bcs-084@cuiatd.edu.pk", programmeId: BCS.id, programme: BCS, semester: "5" });
+  it("suggests no programme when no name is shared by enough classmates", async () => {
+    profileTable.upsert.mockResolvedValue({ ...row, email: "sp24-bcs-084@cuiatd.edu.pk" });
 
     const profile = await getOrCreateMyProfile(auth);
 
-    expect(programmeTable.findFirst).not.toHaveBeenCalled();
+    expect(profile.suggested.programme).toBeNull();
+  });
+
+  it("suggests nothing for fields already filled in", async () => {
+    profileTable.upsert.mockResolvedValue({ ...row, email: "sp24-bcs-084@cuiatd.edu.pk", programme: "BS CS", semester: "5" });
+
+    const profile = await getOrCreateMyProfile(auth);
+
+    expect(queryRaw).not.toHaveBeenCalled();
     expect(profile.suggested).toEqual({ programme: null, semester: null });
+  });
+
+  it("does not look anything up for emails that aren't registration numbers", async () => {
+    profileTable.upsert.mockResolvedValue(row); // sara.test@...
+
+    await getOrCreateMyProfile(auth);
+
+    expect(queryRaw).not.toHaveBeenCalled();
   });
 });

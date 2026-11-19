@@ -39,7 +39,7 @@ export interface ReferenceConfig<T extends ReferenceItem> {
   usage: (item: T) => string // "4 listings · 1 need"
   hasSlug: boolean // categories: a URL key, set once
   slugOf?: (item: T) => string
-  // The set-once key's wording (default: categories' "Link key"). Programmes call it "Code".
+  // The set-once key's wording (default: categories' "Link key").
   keyLabel?: string
   keyHint?: string
   hasDescription?: boolean // default true

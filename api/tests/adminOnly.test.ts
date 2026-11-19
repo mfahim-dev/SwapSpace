@@ -2,16 +2,13 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createCategory,
-  createProgramme,
   createSpot,
   handOverSuperAdmin,
   listAllCategories,
-  listAllProgrammes,
   listAllSpotsForAdmin,
   listAudit,
   listUsers,
   updateCategory,
-  updateProgramme,
   updateSpot,
   updateUser,
 } from "../src/services/admin.service.js";
@@ -31,11 +28,8 @@ vi.mock("../src/services/admin.service.js", () => ({
   updateSpot: vi.fn(),
   handOverSuperAdmin: vi.fn(),
   listAudit: vi.fn(),
-  listAllProgrammes: vi.fn(),
-  createProgramme: vi.fn(),
-  updateProgramme: vi.fn(),
 }));
-const services = [listUsers, updateUser, listAllCategories, createCategory, updateCategory, listAllSpotsForAdmin, createSpot, updateSpot, listAudit, handOverSuperAdmin, listAllProgrammes, createProgramme, updateProgramme].map((fn) =>
+const services = [listUsers, updateUser, listAllCategories, createCategory, updateCategory, listAllSpotsForAdmin, createSpot, updateSpot, listAudit, handOverSuperAdmin].map((fn) =>
   vi.mocked(fn),
 );
 
@@ -60,9 +54,6 @@ const ROUTES = [
   ["get", "/api/v1/admin/campus-spots", undefined, 200],
   ["post", "/api/v1/admin/campus-spots", { name: "Library entrance" }, 201],
   ["patch", `/api/v1/admin/campus-spots/${ID}`, { isActive: false }, 200],
-  ["get", "/api/v1/admin/programmes", undefined, 200],
-  ["post", "/api/v1/admin/programmes", { code: "BCS", name: "BS Computer Science" }, 201],
-  ["patch", `/api/v1/admin/programmes/${ID}`, { isActive: false }, 200],
   ["get", "/api/v1/admin/audit", undefined, 200],
 ] as const;
 

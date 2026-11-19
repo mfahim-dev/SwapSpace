@@ -66,7 +66,7 @@ export const DEFAULT_VISIBILITY: Record<DetailField, VisibilityCode> = {
   gender: "only_me",
 };
 
-export const PROFILE_LIMITS = { headlineMax: 80, bioMax: 300, languagesMax: 6 } as const;
+export const PROFILE_LIMITS = { headlineMax: 80, bioMax: 300, languagesMax: 6, programmeMin: 2, programmeMax: 80 } as const;
 
 // ---------------------------------------------------------------------------------------
 // Who is looking
@@ -113,7 +113,7 @@ function currentTermIndex(today: Date): number {
 }
 
 export interface EmailSuggestion {
-  programmeCode: string | null; // e.g. "BCS" (matched against the admin-managed programmes)
+  programmeCode: string | null; // e.g. "BCS" (finds what classmates with the same code typed)
   semester: SemesterCode | null;
 }
 
