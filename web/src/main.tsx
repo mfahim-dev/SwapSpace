@@ -8,7 +8,9 @@ import '@fontsource-variable/geist-mono'
 import './index.css'
 import App from './App.tsx'
 import { startAnalytics } from './lib/analytics'
+import { startErrorTracking } from './lib/errorTracking'
 
+startErrorTracking() // first, so a crash while starting up is reported too
 startAnalytics()
 
 createRoot(document.getElementById('root')!).render(

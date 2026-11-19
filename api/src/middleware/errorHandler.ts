@@ -1,8 +1,9 @@
 import type { ErrorRequestHandler } from "express";
+import { reportError } from "../lib/errorTracking.js";
 import { AppError } from "../utils/AppError.js";
 
 // Central error middleware: every error leaves the API in the same JSON shape.
-export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   if (err instanceof AppError) {
     res.status(err.statusCode).json({
       error: { code: err.code, message: err.message, details: err.details ?? null },
@@ -26,8 +27,10 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
 
-  // Anything else is a bug: log it, but never leak internals to the client.
+  // Anything else is a bug: log it, report it (scrubbed) to Sentry, and never leak
+  // internals to the client.
   console.error(err);
+  reportError(err, { method: req.method, route: req.originalUrl });
   res.status(500).json({
     error: { code: "INTERNAL_ERROR", message: "Something went wrong", details: null },
   });

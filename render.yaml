@@ -41,3 +41,5 @@ services:
         sync: false
       - key: EMAIL_FROM_ADDRESS
         value: notifications@swapspace.page
+      - key: SENTRY_DSN # crash reports (docs/error-tracking.md); empty = off
+        sync: false
