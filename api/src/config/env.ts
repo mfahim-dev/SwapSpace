@@ -52,6 +52,15 @@ const envSchema = z.object({
     .pipe(z.email().optional())
     .optional(),
   EMAIL_FROM_NAME: z.string().trim().min(1).default("SwapSpace"),
+  // Crash reports to Sentry (docs/error-tracking.md). Unset = nothing is sent.
+  SENTRY_DSN: z
+    .string()
+    .trim()
+    .transform((value) => (value === "" ? undefined : value))
+    .pipe(z.url().optional())
+    .optional(),
+  // Set by Render on every deploy: the git commit, so a report says which version crashed.
+  RENDER_GIT_COMMIT: z.string().optional(),
   // Only emails from these domains may use SwapSpace (comma-separated, exact match).
   // Defaults to our campus so forgetting the variable never opens the doors to everyone.
   ALLOWED_EMAIL_DOMAINS: z

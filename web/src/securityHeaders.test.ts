@@ -36,4 +36,13 @@ describe('security headers', () => {
     expect(scriptSrc).not.toContain("'unsafe-eval'")
     expect(csp()).toContain("frame-ancestors 'none'")
   })
+
+  it('lets crash reports reach Sentry (US or EU region) and nothing else new', () => {
+    const connectSrc = csp()
+      .split(';')
+      .find((d) => d.trim().startsWith('connect-src'))!
+    expect(connectSrc).toContain('https://*.ingest.sentry.io')
+    expect(connectSrc).toContain('https://*.ingest.de.sentry.io')
+    expect(connectSrc).not.toContain('*.sentry.io ') // never the whole sentry.io domain
+  })
 })

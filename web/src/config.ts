@@ -11,5 +11,8 @@ export const SUPABASE_PUBLISHABLE_KEY: string | undefined = import.meta.env.VITE
 // Cloudflare Turnstile bot check on sign-up / log-in (public site key; off when unset).
 export const TURNSTILE_SITE_KEY: string | undefined = import.meta.env.VITE_TURNSTILE_SITE_KEY || undefined
 
+// Sentry crash reports (public DSN; off when unset or in development). docs/error-tracking.md
+export const SENTRY_DSN: string | undefined = import.meta.env.VITE_SENTRY_DSN || undefined
+
 // Cloudflare Web Analytics (cookieless page views; off when unset or in development).
 export const CF_ANALYTICS_TOKEN: string | undefined = import.meta.env.VITE_CF_ANALYTICS_TOKEN || undefined

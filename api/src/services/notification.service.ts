@@ -1,5 +1,6 @@
 import { env } from "../config/env.js";
 import type { ExchangeEventType } from "../generated/prisma/client.js";
+import { reportError } from "../lib/errorTracking.js";
 import { getMailer, type Mailer } from "../lib/mailer.js";
 import { requireDatabase } from "./profile.service.js";
 import { exchangeEmailFor, renderExchangeEmail, type ExchangeForEmail } from "./notificationRules.js";
@@ -22,6 +23,7 @@ export function notifyExchange(notices: ExchangeNotice[]): void {
   if (!mailer || notices.length === 0) return;
   sendExchangeEmails(notices, mailer).catch((err) => {
     console.error("Exchange emails failed:", err instanceof Error ? err.message : err);
+    reportError(err, { where: "exchange-emails" });
   });
 }
 
@@ -64,6 +66,7 @@ export async function sendExchangeEmails(notices: ExchangeNotice[], mailer: Mail
     } catch (err) {
       // The address stays out of the log; the exchange id is enough to look into it.
       console.error(`Exchange email (${notice.type}) for ${row.id} failed:`, err instanceof Error ? err.message : err);
+      reportError(err, { where: "exchange-email", route: notice.type }); // e.g. Brevo refused the sender
     }
   }
   return sent;

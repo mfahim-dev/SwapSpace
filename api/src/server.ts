@@ -1,3 +1,4 @@
+import "./instrument.js"; // first: crash reports (no-op without SENTRY_DSN)
 import { createApp } from "./app.js";
 import { env } from "./config/env.js";
 import { prisma } from "./lib/prisma.js";
