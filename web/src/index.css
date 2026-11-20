@@ -3319,32 +3319,26 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
      stacked, so they line up instead of wrapping unevenly. */
   body.has-tab-bar .form-actions { flex-direction: column; align-items: stretch; }
   body.has-tab-bar .form-actions > .button { width: 100%; }
-  /* One card split into three equal columns (separate tiles looked uneven: the blue
-     "Your move" border made it look bigger, and a two-line label sat lower). Number and
-     label centred in each column; "Your move" with work waiting = a soft blue fill. */
-  body.has-tab-bar .stat-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0;
-    overflow: hidden;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    background: var(--color-surface);
-  }
-  body.has-tab-bar .stat-grid > li + li { border-left: 1px solid var(--color-border); }
+  /* Three separate cards in one row, identical in size: same 1px border (also on "Your
+     move", so it never looks bigger), same padding, equal height (the grid row stretches
+     every card). Number on top so the three line up; a two-line label just wraps below.
+     "Your move" with work waiting = blue border + soft blue fill. */
+  body.has-tab-bar .stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+  body.has-tab-bar .stat-grid > li { display: grid; }
   body.has-tab-bar .stat-tile,
   body.has-tab-bar .stat-tile--go {
     align-content: start;
     justify-items: center;
     gap: var(--space-1);
     padding: var(--space-4) var(--space-2);
-    border: 0;
-    border-radius: 0;
-    background: transparent;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
     text-align: center;
   }
   body.has-tab-bar .stat-tile:hover { box-shadow: none; transform: none; background: var(--color-surface-muted); }
   body.has-tab-bar .stat-tile--go,
-  body.has-tab-bar .stat-tile--go:hover { background: var(--color-primary-soft); }
+  body.has-tab-bar .stat-tile--go:hover { border-color: var(--color-brand); background: var(--color-primary-soft); }
   body.has-tab-bar .stat-tile__top { justify-content: center; }
   body.has-tab-bar .stat-tile__icon,
   body.has-tab-bar .stat-tile__hint { display: none; }
