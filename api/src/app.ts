@@ -10,7 +10,7 @@ import type { AccountLookup } from "./lib/auth/types.js";
 import { getAccountForAuth } from "./services/profile.service.js";
 import { createRequireAuth } from "./middleware/requireAuth.js";
 import { createApiV1Router } from "./routes/index.js";
-import { globalLimiter } from "./middleware/rateLimit.js";
+import { createGlobalLimiter } from "./middleware/rateLimit.js";
 
 interface AppOptions {
   // Checks login tokens. Defaults to Supabase; tests pass one that trusts a local key.
@@ -48,8 +48,12 @@ export function createApp({
     lookupAccount,
     supportEmail,
   });
-  // Global per-IP flood brake on everything under /api/v1 (health stays unlimited).
-  app.use("/api/v1", globalLimiter, createApiV1Router({ requireAuth, allowedEmailDomains, supportEmail }));
+  // Global flood brake on everything under /api/v1, per student or per IP (health stays unlimited).
+  app.use(
+    "/api/v1",
+    createGlobalLimiter({ verifier: tokenVerifier }),
+    createApiV1Router({ requireAuth, allowedEmailDomains, supportEmail }),
+  );
 
   app.use(notFound);
   app.use(errorHandler);
