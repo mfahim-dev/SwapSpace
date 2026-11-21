@@ -65,7 +65,12 @@ describe('phones: header and footer', () => {
     renderWithAuth(<SiteFooter />, { session: SIGNED_IN })
 
     const links = within(screen.getByRole('navigation', { name: 'Help and safety' })).getAllByRole('link')
-    expect(links.map((l) => l.textContent)).toEqual(['How an exchange works', 'Meeting safely', 'How to report'])
+    expect(links.map((l) => l.textContent)).toEqual([
+      'How an exchange works',
+      'Meeting safely',
+      'How to report',
+      'Give feedback (Google Form)',
+    ])
     expect(screen.getByText(/a signal, not a safety guarantee/)).toBeInTheDocument()
   })
 
