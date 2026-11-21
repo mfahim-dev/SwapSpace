@@ -17,3 +17,8 @@ api/src/generated/
 .vscode/*
 !.vscode/extensions.json
 *.log
+
+# End-to-end test output and saved sessions
+e2e/.auth/
+e2e/test-results/
+e2e/playwright-report/
