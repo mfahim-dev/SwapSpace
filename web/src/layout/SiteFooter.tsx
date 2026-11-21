@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { BrandLockup } from '../components/ui/BrandLogo'
+import { FEEDBACK_FORM_URL } from '../config'
 import { PHONE_QUERY, useMediaQuery } from '../lib/useMediaQuery'
 
 // The footer: who we are and the safety line on the left; help and trust links in two short
@@ -31,6 +32,9 @@ export function SiteFooter() {
               </li>
               <li>
                 <Link to="/help#report-heading">How to report</Link>
+              </li>
+              <li>
+                <a href={FEEDBACK_FORM_URL}>Give feedback (Google Form)</a>
               </li>
             </ul>
           </nav>
@@ -71,6 +75,9 @@ export function SiteFooter() {
               </li>
               <li>
                 <Link to="/help#change-heading">Changing your mind</Link>
+              </li>
+              <li>
+                <a href={FEEDBACK_FORM_URL}>Give feedback (Google Form)</a>
               </li>
             </ul>
           </nav>
