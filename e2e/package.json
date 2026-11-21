@@ -1,0 +1,16 @@
+{
+  "name": "swapspace-e2e",
+  "private": true,
+  "type": "module",
+  "description": "End-to-end test: one complete exchange in a real browser (see README.md)",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "report": "playwright show-report",
+    "clean": "npm --prefix ../api run -s e2e:accounts -- clean"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.55.1",
+    "@types/node": "24.19.2"
+  }
+}

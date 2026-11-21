@@ -16,7 +16,8 @@
     "spots": "tsx scripts/campus-spots.ts",
     "contacts:purge": "tsx scripts/purge-contacts.ts",
     "testdata": "tsx scripts/test-data.ts",
-    "storage:setup": "tsx scripts/storage-setup.ts"
+    "storage:setup": "tsx scripts/storage-setup.ts",
+    "e2e:accounts": "tsx scripts/e2e-accounts.ts"
   },
   "keywords": [],
   "author": "",
