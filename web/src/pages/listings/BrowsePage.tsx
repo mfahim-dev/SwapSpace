@@ -122,7 +122,7 @@ function SearchBox({ initial, onSearch }: { initial: string; onSearch: (q: strin
           type="search"
           className={`input search-box__input${shortcut ? ' search-box__input--hinted' : ''}`}
           aria-keyshortcuts={shortcut ? '/' : undefined}
-          placeholder="Search: e.g. SQL, calculator, Discrete Maths notes"
+          placeholder="Search: e.g. SQL, Arduino, Discrete Maths notes"
           maxLength={100}
           value={text}
           onChange={(event) => setText(event.target.value)}

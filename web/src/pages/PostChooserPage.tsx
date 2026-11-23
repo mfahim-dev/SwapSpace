@@ -20,7 +20,7 @@ export function PostChooserPage() {
                 <Icon name="tag" size={24} />
               </span>
               <span className="post-choice__title">Offer something</span>
-              <span className="post-choice__text">A book, your own notes, a calculator, or help with a subject you know.</span>
+              <span className="post-choice__text">A book, your own notes, a lab kit, or help with a subject you know.</span>
               <span className="post-choice__cta">
                 Post a listing <Icon name="arrowRight" size={18} />
               </span>

@@ -29,7 +29,7 @@ const STEPS: Step[] = [
     title: (name) => `Welcome to SwapSpace, ${name}`,
     body: (
       <>
-        This is where students share what they have and ask for what they need: books, calculators, notes, or an
+        This is where students share what they have and ask for what they need: books, lab kits, notes, or an
         hour of help with Python. No money, ever. This tour takes about a minute.
       </>
     ),
@@ -96,7 +96,7 @@ const STEPS: Step[] = [
     art: (
       <div className="tour-art__stack">
         <span className="tour-art__search">
-          <Icon name="search" size={16} /> SQL, calculator, notes…
+          <Icon name="search" size={16} /> SQL, Arduino, notes…
         </span>
         <span className="badge badge--offer">
           <Icon name="lightbulb" size={14} /> Relevant suggestion

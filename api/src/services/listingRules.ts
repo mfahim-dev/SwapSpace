@@ -32,7 +32,7 @@ interface ListingTypeRule {
 export const LISTING_TYPE_RULES: Record<ListingType, ListingTypeRule> = {
   physical_resource: {
     label: "Physical item",
-    description: "Books, calculators, lab kits: anything you can hand over in person",
+    description: "Books, lab kits, drawing tools: anything you can hand over in person",
     allowedExchangeModes: ["swap", "lend", "give_away"],
     requiresCondition: true,
     requiresRightsDeclaration: false,
