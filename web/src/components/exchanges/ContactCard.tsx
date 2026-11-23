@@ -329,7 +329,7 @@ function ShareForm({
           <p>{problem}</p>
         </Alert>
       )}
-      <div className="contact-form__fields">
+      <div className="field-grid">
         <TextField
           label="WhatsApp number"
           inputMode="tel"

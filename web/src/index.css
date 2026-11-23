@@ -58,6 +58,11 @@ h1 { font-size: var(--text-2xl); font-weight: var(--weight-display); line-height
 h2 { font-size: var(--text-xl); line-height: 1.2; letter-spacing: -0.03em; }
 h3 { font-size: var(--text-lg); line-height: 1.25; letter-spacing: -0.02em; }
 em { font-style: normal; font-weight: 600; }
+/* Form groups: no browser frame or inset, so a group's legend lines up with the field labels
+   around it (the browser's 2px legend padding showed in the staff dialogs), and min-width: 0 so a
+   group can shrink on phones (a fieldset's default minimum width is its content's). */
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+legend { padding: 0; }
 p { margin: 0 0 var(--space-4); }
 strong, b { font-weight: 600; }
 a { color: var(--color-primary); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
@@ -796,7 +801,9 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .textarea:focus-visible { border-color: var(--color-primary); }
 .input[aria-invalid='true'],
 .textarea[aria-invalid='true'] { border: 2px solid var(--color-danger-solid); }
-.input:read-only { background: var(--color-surface-muted); color: var(--color-text-muted); }
+/* Only real text boxes: ":read-only" also matches every <button>, so dropdowns styled as .input
+   (SelectMenu) looked greyed out next to white text boxes. */
+input.input:read-only { background: var(--color-surface-muted); color: var(--color-text-muted); }
 /* Sign-up code (AUTH-02): big, evenly spaced digits that are easy to check against the email. */
 .input--code {
   font-family: var(--font-mono);
@@ -1442,12 +1449,24 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .section-head .detail-section-title + .section-intro { margin-top: var(--space-1); }
 /* Study and languages: programme + semester side by side, each "who can see it" a small
    pill in its label row (like professional profile forms). */
-.details-grid { display: grid; gap: var(--space-5) var(--space-6); }
-@media (min-width: 40rem) {
-  .details-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .details-grid > .detail-field--wide { grid-column: 1 / -1; }
-}
 .detail-field { display: grid; gap: var(--space-2); align-content: start; min-width: 0; }
+/* Side-by-side fields (profile details, contact form). Each column's label, hint, box, error and
+   note under it sit on rows SHARED by both columns (CSS subgrid), so the two boxes always line up,
+   even when only one field has a hint or a longer label. Phones: one column, normal flow. */
+.field-grid { display: grid; gap: var(--space-5) var(--space-6); }
+@media (min-width: 40rem) {
+  .field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0; }
+  .field-grid > * { display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: 0; align-content: start; min-width: 0; }
+  .field-grid > :nth-child(n + 3) { margin-top: var(--space-5); }
+  /* Wrappers inside a column step aside, so their parts join the shared rows. */
+  .field-grid > * > :is(.field, .language-picker),
+  .field-grid .language-picker > .field { display: contents; }
+  .field-grid .field > .field__row { grid-row: 1; }
+  .field-grid .field > .field__hint { grid-row: 2; margin-top: var(--space-2); }
+  .field-grid .field > :is(.input, .textarea, .select-menu) { grid-row: 3; margin-top: var(--space-2); }
+  .field-grid .field > .field__error { grid-row: 4; margin-top: var(--space-2); }
+  .field-grid :is(.suggestion-hint, .language-picker__tags) { grid-row: 5; margin-top: var(--space-2); }
+}
 /* Section title on the left, its one "who can see" menu on the right (wraps on phones). */
 .section-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3) var(--space-6); }
 .section-head h2 { margin-bottom: 0; }
@@ -1691,7 +1710,9 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .hint-box svg { flex: none; margin-top: 0.1rem; }
 
 /* --- Editor layout: form + sticky live preview ------------------------ */
-.editor-layout { display: grid; gap: var(--space-8); align-items: start; }
+/* minmax(0, 1fr): without it the one phone column grows to the widest preview card and the
+   whole form scrolls sideways at 360px (found by the 2026-11-23 alignment audit). */
+.editor-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); align-items: start; }
 @media (min-width: 64rem) {
   .editor-layout { grid-template-columns: minmax(0, 1fr) 22rem; }
   .editor-aside { position: sticky; top: calc(var(--header-height) + var(--space-6)); }
@@ -2161,7 +2182,13 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
   cursor: pointer;
 }
 .select-menu.is-open .select-menu__button { border-color: var(--color-primary); }
-.select-menu__value { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Long labels shorten with "…" instead of widening the page. contain: inline-size keeps the text
+   out of the field's intrinsic width (a phone column no longer grows to fit it; found at 360px by
+   the 2026-11-23 alignment audit). Compact menus are pills that should fit their text. */
+.select-menu__value,
+.select-menu__placeholder { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.select-menu:not(.select-menu--compact) :is(.select-menu__value, .select-menu__placeholder) { flex: 1 1 auto; contain: inline-size; }
+.select-menu__value { font-weight: 500; }
 .select-menu__placeholder { color: var(--color-placeholder); }
 .select-menu__chevron { flex: none; color: var(--color-text-muted); transition: transform var(--dur-base) var(--ease-out); }
 .select-menu.is-open .select-menu__chevron { transform: rotate(180deg); }
@@ -2676,10 +2703,6 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .contact-link__value { font-weight: 600; overflow-wrap: anywhere; flex: 1; }
 .contact-form { display: grid; gap: var(--space-4); }
 .contact-form > p { margin: 0; }
-.contact-form__fields { display: grid; gap: var(--space-4); }
-@media (min-width: 40rem) {
-  .contact-form__fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 .contact-note { padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
 
 /* The request: the note in the requester's words, then the terms */

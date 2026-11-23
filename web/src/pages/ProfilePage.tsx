@@ -506,7 +506,7 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
               )}
 
               {opts && (
-                <div className="details-grid">
+                <div className="field-grid">
                   <div className="detail-field">
                     {/* Typed, not picked: there is no list for admins to keep up to date. */}
                     <TextField
