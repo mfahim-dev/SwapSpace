@@ -5,6 +5,11 @@ import type { AuthUser } from "./tokenVerifier.js";
 export interface AccountInfo {
   role: Role;
   accountStatus: AccountStatus;
+  // Account deletion (docs/account-deletion.md): the end of the 7 days while it's scheduled,
+  // and when it was deleted. Optional so a plain { role, accountStatus } still describes a
+  // normal account.
+  deletionDueAt?: Date | null;
+  deletedAt?: Date | null;
 }
 
 // What controllers see on req.auth: who they are (from the token) + their role (from OUR db).

@@ -119,7 +119,7 @@ describe("listMatches: what is loaded", () => {
     expect(args.where).toEqual({
       status: "active",
       ownerId: { not: sara.userId },
-      owner: { accountStatus: "active" },
+      owner: { accountStatus: "active", deletionDueAt: null },
       categoryId: { in: [DATABASES, MATHS] }, // each category once
       exchangeModes: { hasSome: ["free_help", "skill_exchange"] }, // each mode once
       exchangeRequests: { none: { requesterId: sara.userId, status: { in: ["pending", "accepted", "in_progress"] } } },

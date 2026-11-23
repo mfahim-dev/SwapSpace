@@ -12,6 +12,15 @@ export function suspendedMessage(supportEmail?: string | null): string {
     : "Your account is suspended. Contact a SwapSpace admin if you think this is a mistake.";
 }
 
+// While an account waits to be deleted (docs/account-deletion.md D6) only these routes work,
+// so the website can show "Keep my account" and nothing else.
+const ALLOWED_WHILE_LEAVING = new Set(["GET /api/v1/me", "GET /api/v1/me/deletion", "POST /api/v1/me/deletion/cancel"]);
+
+function routeKey(method: string, originalUrl: string): string {
+  const path = originalUrl.split("?")[0]!.replace(/\/+$/, "");
+  return `${method} ${path}`;
+}
+
 interface RequireAuthOptions {
   verifier: TokenVerifier | null;
   allowedEmailDomains: readonly string[];
@@ -24,6 +33,8 @@ interface RequireAuthOptions {
 //   2. the token must be genuine (signature etc.)  -> else 401 INVALID_TOKEN / TOKEN_EXPIRED
 //   3. the email must be from our campus           -> else 403 EMAIL_DOMAIN_NOT_ALLOWED
 //   4. the account must not be suspended           -> else 403 ACCOUNT_SUSPENDED
+//   5. not deleted (an old token)                   -> else 401 ACCOUNT_DELETED
+//   6. while deletion is scheduled, only "keep it"  -> else 403 ACCOUNT_DELETION_SCHEDULED
 // On success: req.auth = { userId, email, role } for the controllers after it.
 // All settings are parameters so tests can pass their own.
 export function createRequireAuth({
@@ -64,6 +75,18 @@ export function createRequireAuth({
         403,
         "ACCOUNT_SUSPENDED",
         suspendedMessage(supportEmail),
+      );
+    }
+
+    if (account.deletedAt) {
+      throw new AppError(401, "ACCOUNT_DELETED", "This account has been deleted. You can sign up again any time.");
+    }
+    if (account.deletionDueAt && !ALLOWED_WHILE_LEAVING.has(routeKey(req.method, req.originalUrl))) {
+      throw new AppError(
+        403,
+        "ACCOUNT_DELETION_SCHEDULED",
+        "Your account is set to be deleted. Keep your account to use SwapSpace again.",
+        { deletionDueAt: account.deletionDueAt.toISOString() },
       );
     }
 

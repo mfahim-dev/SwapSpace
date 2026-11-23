@@ -48,6 +48,8 @@ export interface MyProfile {
   // Which staff areas the website shows (account menu links). The routes check again.
   viewerCan: { moderate: boolean; administer: boolean; manageAdmins: boolean };
   isSuperAdmin: boolean;
+  // Set while the account is waiting to be deleted (docs/account-deletion.md D6).
+  deletion: { requestedAt: string; dueAt: string } | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -89,6 +91,10 @@ function toMyProfile(profile: ProfileRow, suggested: MyProfile["suggested"], pho
       manageAdmins: profile.isSuperAdmin, // make / change / suspend admins, hand over the role
     },
     isSuperAdmin: profile.isSuperAdmin,
+    deletion:
+      profile.deletionRequestedAt && profile.deletionDueAt
+        ? { requestedAt: profile.deletionRequestedAt.toISOString(), dueAt: profile.deletionDueAt.toISOString() }
+        : null,
     createdAt: profile.createdAt.toISOString(),
     updatedAt: profile.updatedAt.toISOString(),
   };
@@ -152,8 +158,8 @@ export async function requireCompleteProfile(userId: string, action: string): Pr
 // Used by requireAuth on every signed-in request: role and status from our database.
 // Creates the profile on the first visit, so a brand-new user is a normal active member.
 export async function getAccountForAuth(auth: AuthUser): Promise<AccountInfo> {
-  const { role, accountStatus } = await findOrCreateProfileRow(auth);
-  return { role, accountStatus };
+  const { role, accountStatus, deletionDueAt, deletedAt } = await findOrCreateProfileRow(auth);
+  return { role, accountStatus, deletionDueAt, deletedAt };
 }
 
 // The programme name most often typed by active students whose registration number has the

@@ -19,7 +19,7 @@ import { isRecordNotFound, isStaff } from "./serviceHelpers.js";
 // the owner chose. Files are deleted from storage AFTER the database change commits, so a
 // failed transaction never leaves a row pointing to a missing file.
 
-async function removeFiles(paths: (string | null | undefined)[]) {
+export async function removeFiles(paths: (string | null | undefined)[]) {
   const list = paths.filter((p): p is string => Boolean(p));
   if (list.length === 0) return;
   try {

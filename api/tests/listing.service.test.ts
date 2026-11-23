@@ -538,7 +538,7 @@ describe("browseListings", () => {
     const page = await browseListings(bilal, defaults);
 
     expect(db.listing.findMany).toHaveBeenCalledWith({
-      where: { status: "active", owner: { accountStatus: "active" }, AND: [] },
+      where: { status: "active", owner: { accountStatus: "active", deletionDueAt: null }, AND: [] },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       skip: 0,
       take: 20,

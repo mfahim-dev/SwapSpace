@@ -1,10 +1,13 @@
 import { reportError } from "../lib/errorTracking.js";
+import { finishDueDeletions, purgeStaleDeletionCodes } from "../services/accountDeletion.service.js";
 import { purgeExpiredContactShares } from "../services/exchange.service.js";
 
 // Background clean-up that keeps the privacy page's promises true without anyone running a
 // script by hand (docs/exchange-flow.md E6, /privacy):
 //   - shared contacts are deleted once the exchange was cancelled / declined, or completed
 //     more than 7 days ago (the API already hides them; this removes the data itself).
+//   - accounts whose 7-day deletion grace period is over are erased (docs/account-deletion.md D8);
+//   - unused "delete my account" codes older than a day are removed.
 // Every task is idempotent (running it twice does nothing extra), so it is safe to run on
 // every start and then every hour. The free Render instance stays awake (ops/keepalive), and
 // a restart simply runs the tasks again.
@@ -14,7 +17,11 @@ export interface CleanupTask {
   run: () => Promise<number>; // how many rows it removed or changed
 }
 
-export const CLEANUP_TASKS: CleanupTask[] = [{ name: "expired contact shares", run: () => purgeExpiredContactShares() }];
+export const CLEANUP_TASKS: CleanupTask[] = [
+  { name: "expired contact shares", run: () => purgeExpiredContactShares() },
+  { name: "due account deletions", run: () => finishDueDeletions() },
+  { name: "stale deletion codes", run: () => purgeStaleDeletionCodes() },
+];
 
 const FIRST_RUN_DELAY_MS = 60_000; // let the server finish starting first
 export const CLEANUP_INTERVAL_MS = 60 * 60 * 1000; // hourly: one small query per task

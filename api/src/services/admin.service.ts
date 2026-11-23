@@ -87,6 +87,7 @@ export async function listUsers(viewer: SignedInUser, query: AdminUsersQuery): P
   const db = requireDatabase();
   const pattern = query.q ? escapeLike(query.q) : undefined;
   const where: Prisma.ProfileWhereInput = {
+    deletedAt: null, // deleted accounts are only "Deleted student" rows; nothing to manage
     ...(query.role ? { role: query.role } : {}),
     ...(query.status ? { accountStatus: query.status } : {}),
     ...(pattern

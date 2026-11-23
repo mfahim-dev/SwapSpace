@@ -259,14 +259,14 @@ export async function createExchangeRequest(
 
   const listing = await db.listing.findUnique({
     where: { id: input.listingId },
-    select: { id: true, ownerId: true, status: true, exchangeModes: true, owner: { select: { accountStatus: true } } },
+    select: { id: true, ownerId: true, status: true, exchangeModes: true, owner: { select: { accountStatus: true, deletionDueAt: true } } },
   });
   if (!listing) throw listingNotFound();
   if (listing.ownerId === viewer.userId) {
     throw new AppError(409, "OWN_LISTING", "You can't request an exchange on your own listing");
   }
   // Archived listings and suspended owners' listings are invisible to other students.
-  if (listing.status !== "active" || listing.owner.accountStatus !== "active") throw listingNotFound();
+  if (listing.status !== "active" || listing.owner.accountStatus !== "active" || listing.owner.deletionDueAt) throw listingNotFound();
 
   if (!listing.exchangeModes.includes(input.mode)) {
     throw fieldError("mode", `This listing isn't offered as "${EXCHANGE_MODE_LABELS[input.mode].label}"`);

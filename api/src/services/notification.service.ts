@@ -27,7 +27,9 @@ export function notifyExchange(notices: ExchangeNotice[]): void {
   });
 }
 
-const person = { select: { id: true, email: true, displayName: true, accountStatus: true, emailNotifications: true } };
+const person = {
+  select: { id: true, email: true, displayName: true, accountStatus: true, deletionDueAt: true, deletedAt: true, emailNotifications: true },
+};
 
 // Returns how many emails were sent (for tests). One failed email doesn't stop the others.
 export async function sendExchangeEmails(notices: ExchangeNotice[], mailer: Mailer): Promise<number> {
@@ -54,7 +56,7 @@ export async function sendExchangeEmails(notices: ExchangeNotice[], mailer: Mail
     if (!plan) continue;
     const to = row[plan.recipient];
     // Their choice (profile switch), and never to a suspended account.
-    if (!to.emailNotifications || to.accountStatus !== "active") continue;
+    if (!to.emailNotifications || to.accountStatus !== "active" || to.deletionDueAt || to.deletedAt) continue;
 
     const email = renderExchangeEmail(plan, {
       exchange: `${origin}/exchanges/${row.id}`,

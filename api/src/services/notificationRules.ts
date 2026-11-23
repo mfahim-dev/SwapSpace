@@ -159,6 +159,16 @@ export function exchangeEmailFor(event: EmailEvent, exchange: ExchangeForEmail):
         actionLabel: "See the request",
         tag,
       };
+    case "account_closing":
+      // The actor is leaving SwapSpace (their account will be deleted); tell the other side.
+      if (!actor) return null;
+      return {
+        recipient: other(actor),
+        subject: `Your exchange for ${title} was cancelled`,
+        lines: [`${actorName} is leaving SwapSpace, so the request was closed.`],
+        actionLabel: "See the request",
+        tag,
+      };
     default:
       // started, completed, meeting_confirmed, contact_shared, contact_removed: site only.
       return null;

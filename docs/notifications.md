@@ -24,6 +24,7 @@ opening the site; these emails close that gap.
 | `listing_archived` | requester | Your request for “…” was cancelled | See the request |
 | `listing_hidden` | requester | same; never names the moderator | See the request |
 | `account_suspended` | the other side | Your exchange for “…” was cancelled ("no longer active", never "suspended") | See the request |
+| `account_closing` | the other side | Your exchange for “…” was cancelled ("<name> is leaving SwapSpace") | See the request |
 
 **No email:** `started`, `completed`, `meeting_confirmed`, `contact_shared`, `contact_removed`
 (the site shows them). The person who acted never gets an email about their own action.
@@ -68,3 +69,11 @@ a switch "Email me when an exchange needs me" that saves at once, with a status 
 3. Render → `swapspace-api` → Environment: `BREVO_API_KEY` = the key,
    `EMAIL_FROM_ADDRESS` = `notifications@swapspace.page`. Save (Render redeploys).
 4. Test: send a request from a second account; the first gets the email within a minute.
+
+## Account emails (docs/account-deletion.md)
+
+Not exchange emails, so the profile switch doesn't stop them (they're about the account itself):
+the 6-digit "delete my account" code (sent and awaited by `POST /me/deletion/code`), "Your account
+will be deleted on <date>" (after scheduling) and "Your account has been deleted" (after the final
+step, to the old address). Rendered by `accountDeletionRules.ts`, same look as the exchange emails.
+

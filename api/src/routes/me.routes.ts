@@ -1,5 +1,12 @@
 import express, { Router, type RequestHandler } from "express";
 import { getMe, getMyListings, getMyNeeds, postMyPhoto, removeMyPhoto, updateMe } from "../controllers/me.controller.js";
+import {
+  getDeletion,
+  postDeletion,
+  postDeletionCancel,
+  postDeletionCode,
+  postDeletionCodeVerify,
+} from "../controllers/accountDeletion.controller.js";
 import { exchangeWriteLimiter } from "../middleware/rateLimit.js";
 import { PHOTO_LIMITS } from "../services/photoRules.js";
 
@@ -18,5 +25,11 @@ export function createMeRouter(requireAuth: RequestHandler) {
     postMyPhoto,
   );
   router.delete("/photo", exchangeWriteLimiter, removeMyPhoto);
+  // Deleting the account (docs/account-deletion.md): status, email code, schedule, keep it.
+  router.get("/deletion", getDeletion);
+  router.post("/deletion/code", exchangeWriteLimiter, postDeletionCode);
+  router.post("/deletion/code/verify", exchangeWriteLimiter, postDeletionCodeVerify);
+  router.post("/deletion", exchangeWriteLimiter, postDeletion);
+  router.post("/deletion/cancel", exchangeWriteLimiter, postDeletionCancel);
   return router;
 }

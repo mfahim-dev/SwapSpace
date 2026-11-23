@@ -6,6 +6,22 @@ import { AppError } from "../../utils/AppError.js";
 export interface AuthUser {
   userId: string;
   email: string;
+  // When this session last proved the password (Supabase's "amr" claim, seconds since 1970).
+  // Used to confirm a sensitive step, e.g. deleting the account (docs/account-deletion.md D4).
+  passwordAt?: number | null;
+}
+
+// Supabase lists how the session was proven: [{ method: "password", timestamp: 1700000000 }, ...]
+export function passwordTimestamp(amr: unknown): number | null {
+  if (!Array.isArray(amr)) return null;
+  let latest: number | null = null;
+  for (const entry of amr) {
+    if (entry && typeof entry === "object" && (entry as { method?: unknown }).method === "password") {
+      const at = (entry as { timestamp?: unknown }).timestamp;
+      if (typeof at === "number" && Number.isFinite(at) && (latest === null || at > latest)) latest = at;
+    }
+  }
+  return latest;
 }
 
 export type TokenVerifier = (token: string) => Promise<AuthUser>;
@@ -34,7 +50,9 @@ export function createTokenVerifier({ keys, issuer }: VerifierOptions): TokenVer
         throw new AppError(401, "INVALID_TOKEN", "Anonymous sessions cannot use SwapSpace");
       }
 
-      return { userId: payload.sub, email: payload.email.toLowerCase() };
+      const passwordAt = passwordTimestamp(payload.amr);
+      // Only present when the token says so, so every other caller sees the same { userId, email }.
+      return { userId: payload.sub, email: payload.email.toLowerCase(), ...(passwordAt ? { passwordAt } : {}) };
     } catch (err) {
       if (err instanceof AppError) throw err;
       if (err instanceof errors.JWTExpired) {
