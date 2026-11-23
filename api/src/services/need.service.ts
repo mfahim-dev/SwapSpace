@@ -223,7 +223,7 @@ export async function browseNeeds(viewer: SignedInUser, query: BrowseListingsQue
 
   const where: Prisma.NeedWhereInput = {
     status: "open",
-    owner: { accountStatus: "active" }, // suspended students' needs disappear at once
+    owner: { accountStatus: "active", deletionDueAt: null }, // suspended or leaving students' needs disappear at once
     ...(categoryId ? { categoryId } : {}),
     ...(query.type ? { desiredTypes: { hasSome: query.type } } : {}),
     ...(query.mode ? { acceptableModes: { hasSome: query.mode } } : {}),

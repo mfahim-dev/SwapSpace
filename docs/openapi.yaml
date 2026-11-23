@@ -1590,6 +1590,61 @@ paths:
         "200": { description: "Your photo state.", content: { application/json: { schema: { $ref: "#/components/schemas/MyPhoto" } } } }
         "401": { $ref: "#/components/responses/Unauthenticated" }
 
+  /api/v1/me/deletion:
+    get:
+      summary: Account deletion status and what blocks starting (docs/account-deletion.md)
+      description: |
+        `status` none | scheduled, `deletionDueAt`, `canStart`, `available` (email + Auth admin set up),
+        `blockers { staff, openExchanges[{ id, title, status }] }`, the current `code` (sentAt, expiresAt, verified,
+        verifiedUntil) and `limits` (gracePeriodDays, codeLength, codeMinutes, passwordMinutes). Works while scheduled.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: "The deletion status." }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+    post:
+      summary: Schedule the deletion (7-day grace period)
+      description: |
+        Needs a code verified in the last 15 minutes AND a token whose `amr` claim shows the password was entered in the
+        last 10 minutes (sign in again first). Cancels pending requests (event `account_closing`), emails the date.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: "`{ deletionDueAt }`." }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "`CODE_NOT_VERIFIED` / `PASSWORD_CHECK_REQUIRED`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "`STAFF_ACCOUNT` / `OPEN_EXCHANGES` (details.exchanges) / `DELETION_SCHEDULED`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "`DELETION_NOT_AVAILABLE`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/me/deletion/code:
+    post:
+      summary: Email a 6-digit code to confirm deleting the account
+      security: [{ bearerAuth: [] }]
+      responses:
+        "202": { description: "`{ sentTo, expiresAt }` (15 minutes)." }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "409": { description: "`STAFF_ACCOUNT` / `OPEN_EXCHANGES` / `DELETION_SCHEDULED`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "`CODE_RECENTLY_SENT` (one a minute) / `TOO_MANY_CODES` (5 a day).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "502": { description: "`EMAIL_FAILED`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "`DELETION_NOT_AVAILABLE`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/me/deletion/code/verify:
+    post:
+      summary: Check the emailed code
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [code], properties: { code: { type: string, example: "482913" } } } } }
+      responses:
+        "200": { description: "`{ verifiedUntil }` (15 minutes)." }
+        "400": { description: "Not 6 digits, or `WRONG_CODE` (details.attemptsLeft).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "409": { description: "`CODE_EXPIRED` (expired or 5 wrong tries) / `DELETION_SCHEDULED`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/me/deletion/cancel:
+    post:
+      summary: Keep my account (during the 7 days)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: "`{ status: none }`." }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "409": { description: "`NOT_SCHEDULED` (also once the 7 days are over).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
   /api/v1/me:
     get:
       summary: Get my profile

@@ -32,59 +32,67 @@ enum ProfileVisibility {
 // this table stores everything SwapSpace itself needs to know.
 model Profile {
   // Same UUID as the Supabase Auth user (the token's "sub" claim), so no extra lookup table.
-  id                  String             @id @db.Uuid
+  id                  String               @id @db.Uuid
   // Private: only ever returned to the owner (GET /me), never on public listings.
-  email               String             @unique
+  email               String               @unique
   // Null until the user picks one, so we never guess a public name from their email.
-  displayName         String?            @map("display_name") @db.VarChar(50)
-  bio                 String?            @db.VarChar(300)
+  displayName         String?              @map("display_name") @db.VarChar(50)
+  bio                 String?              @db.VarChar(300)
   // Private, only ever returned to the owner (GET /me). They only PREFILL the share form on
   // an exchange; sharing is always a choice per exchange (docs/exchange-flow.md E5).
-  whatsappE164        String?            @map("whatsapp_e164") @db.VarChar(16)
-  instagramHandle     String?            @map("instagram_handle") @db.VarChar(30)
+  whatsappE164        String?              @map("whatsapp_e164") @db.VarChar(16)
+  instagramHandle     String?              @map("instagram_handle") @db.VarChar(30)
   // Which campus the student is usually at (optional). Used by suggestions ("You're both at
   // Dhamtour"); null = not said, which simply gives no same-campus points.
-  campusId            String?            @map("campus_id") @db.Uuid
-  campus              Campus?            @relation(fields: [campusId], references: [id], onDelete: Restrict)
+  campusId            String?              @map("campus_id") @db.Uuid
+  campus              Campus?              @relation(fields: [campusId], references: [id], onDelete: Restrict)
   // Optional profile details (docs/profile-photo.md §2), each with its own visibility.
   // Allowed values live in services/profileRules.ts and are mirrored by CHECKs.
-  headline            String?            @db.VarChar(80)
+  headline            String?              @db.VarChar(80)
   // Typed by the student (e.g. "BS Computer Science"): no admin-managed list, so nobody has
   // to keep departments up to date (user decision 2026-11-19).
-  programme           String?            @db.VarChar(80)
-  semester            String?            @db.VarChar(10)
-  languages           String[]           @default([]) @db.VarChar(20)
-  gender              String?            @db.VarChar(10)
-  programmeVisibility ProfileVisibility  @default(everyone) @map("programme_visibility")
-  semesterVisibility  ProfileVisibility  @default(everyone) @map("semester_visibility")
-  languagesVisibility ProfileVisibility  @default(everyone) @map("languages_visibility")
-  genderVisibility    ProfileVisibility  @default(only_me) @map("gender_visibility")
+  programme           String?              @db.VarChar(80)
+  semester            String?              @db.VarChar(10)
+  languages           String[]             @default([]) @db.VarChar(20)
+  gender              String?              @db.VarChar(10)
+  programmeVisibility ProfileVisibility    @default(everyone) @map("programme_visibility")
+  semesterVisibility  ProfileVisibility    @default(everyone) @map("semester_visibility")
+  languagesVisibility ProfileVisibility    @default(everyone) @map("languages_visibility")
+  genderVisibility    ProfileVisibility    @default(only_me) @map("gender_visibility")
   // Who sees the approved photo: everyone or partners (never only_me: CHECK). Privacy by
   // default; the upload form asks the student every time.
-  photoVisibility     ProfileVisibility  @default(partners) @map("photo_visibility")
+  photoVisibility     ProfileVisibility    @default(partners) @map("photo_visibility")
   // Exchange emails ("you have a new request"...; docs/notifications.md). On by default,
   // switched off on the profile page.
-  emailNotifications  Boolean            @default(true) @map("email_notifications")
-  role                Role               @default(member)
+  emailNotifications  Boolean              @default(true) @map("email_notifications")
+  role                Role                 @default(member)
   // The one super admin (M6e): an admin who also manages the other admins and can't be
   // demoted or suspended, only hand the role over. At most one (unique index), always an
   // active admin (CHECK). Not a fourth role, so every "is an admin" check stays the same.
-  isSuperAdmin        Boolean            @default(false) @map("is_super_admin")
-  accountStatus       AccountStatus      @default(active) @map("account_status")
-  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+  isSuperAdmin        Boolean              @default(false) @map("is_super_admin")
+  accountStatus       AccountStatus        @default(active) @map("account_status")
+  // Self-service account deletion (docs/account-deletion.md). Both set while the 7-day grace
+  // period runs (the account is "leaving": its posts are hidden, only Keep my account works);
+  // both null otherwise (CHECK). deletedAt is set once the personal data was erased; the row
+  // stays as "Deleted student" because exchanges, reports and the audit log point to it.
+  deletionRequestedAt DateTime?            @map("deletion_requested_at") @db.Timestamptz
+  deletionDueAt       DateTime?            @map("deletion_due_at") @db.Timestamptz
+  deletedAt           DateTime?            @map("deleted_at") @db.Timestamptz
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime             @updatedAt @map("updated_at") @db.Timestamptz
   listings            Listing[]
   needs               Need[]
-  sentRequests        ExchangeRequest[]  @relation("ExchangeRequester")
-  receivedRequests    ExchangeRequest[]  @relation("ExchangeOwner")
+  sentRequests        ExchangeRequest[]    @relation("ExchangeRequester")
+  receivedRequests    ExchangeRequest[]    @relation("ExchangeOwner")
   exchangeEvents      ExchangeEvent[]
-  proposedMeetings    ExchangeRequest[]  @relation("MeetingProposer")
+  proposedMeetings    ExchangeRequest[]    @relation("MeetingProposer")
   contactShares       ContactShare[]
-  reportsMade         Report[]           @relation("Reporter")
-  reportsAbout        Report[]           @relation("ReportedUser")
-  moderationActs      ModerationAction[] @relation("ModerationActor")
+  reportsMade         Report[]             @relation("Reporter")
+  reportsAbout        Report[]             @relation("ReportedUser")
+  moderationActs      ModerationAction[]   @relation("ModerationActor")
   appeals             Appeal[]
   photos              ProfilePhoto[]
+  deletionCode        AccountDeletionCode?
 
   @@index([campusId]) // foreign keys get an index (Postgres does not add one by itself)
   @@map("profiles")
@@ -354,6 +362,7 @@ enum ExchangeEventType {
   contact_removed // a participant stopped sharing
   listing_hidden // a moderator hid the listing, which cancelled this pending request (M6c)
   account_suspended // the actor's account was suspended, which cancelled this pending request (M6c)
+  account_closing // the actor asked to delete their account, which cancelled this pending request
 }
 
 model ExchangeEvent {
@@ -562,4 +571,21 @@ model Appeal {
   @@index([status, createdAt]) // the staff queue
   @@index([appellantId])
   @@map("appeals")
+}
+
+// The emailed 6-digit code that confirms "delete my account" (docs/account-deletion.md D3).
+// One row per student: a new code replaces the old one. Only a hash is stored. The send
+// counters are the daily limit (5 per 24 h), kept here so restarts can't reset them.
+model AccountDeletionCode {
+  userId          String    @id @map("user_id") @db.Uuid
+  user            Profile   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash        String    @map("code_hash") @db.Char(64)
+  sentAt          DateTime  @map("sent_at") @db.Timestamptz
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz
+  attempts        Int       @default(0)
+  verifiedAt      DateTime? @map("verified_at") @db.Timestamptz
+  windowStartedAt DateTime  @map("window_started_at") @db.Timestamptz
+  sentInWindow    Int       @default(1) @map("sent_in_window")
+
+  @@map("account_deletion_codes")
 }

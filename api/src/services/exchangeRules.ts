@@ -119,6 +119,11 @@ export const EXCHANGE_EVENT_TEXT: Record<ExchangeEventType, { you: string; other
     you: "Your account was suspended, so this request was cancelled",
     other: "{name}'s account was suspended, so this request was cancelled",
   },
+  // The student asked to delete their account (docs/account-deletion.md D5).
+  account_closing: {
+    you: "You chose to delete your account, so this request was cancelled",
+    other: "{name} is leaving SwapSpace, so this request was cancelled",
+  },
 };
 
 export const TERMINAL_STATUSES: readonly ExchangeStatus[] = ["completed", "rejected", "cancelled"];

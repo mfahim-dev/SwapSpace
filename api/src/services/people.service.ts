@@ -92,10 +92,12 @@ export async function getPublicProfile(viewer: SignedInUser, id: string): Promis
   if (!z.uuid().safeParse(id).success) throw notFound();
   const db = requireDatabase();
   const row = await db.profile.findUnique({ where: { id }, include: { campus: true } });
-  // Suspended students disappear for other students (like their posts); staff still see them.
-  // A profile without a display name was never set up: there is nothing to show yet.
+  // Suspended and leaving students disappear for other students (like their posts); staff
+  // still see them. A deleted account has nothing left to show, to anyone. A profile without
+  // a display name was never set up: there is nothing to show yet.
   const isSelf = row?.id === viewer.userId;
-  if (!row || (!isSelf && (!row.displayName || (row.accountStatus !== "active" && !isStaff(viewer))))) {
+  const hidden = row ? row.accountStatus !== "active" || Boolean(row.deletionDueAt) : true;
+  if (!row || row.deletedAt || (!isSelf && (!row.displayName || (hidden && !isStaff(viewer))))) {
     throw notFound();
   }
 

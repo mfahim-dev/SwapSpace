@@ -312,7 +312,7 @@ export async function browseListings(viewer: SignedInUser, query: BrowseListings
 
   const where: Prisma.ListingWhereInput = {
     status: "active", // archived listings are never browsable
-    owner: { accountStatus: "active" }, // a suspended student's listings disappear at once
+    owner: { accountStatus: "active", deletionDueAt: null }, // suspended or leaving students' listings disappear at once
     ...(categoryId ? { categoryId } : {}),
     ...(query.type ? { type: { in: query.type } } : {}),
     // "Any of these" (OR) within one filter; different filters combine with AND.

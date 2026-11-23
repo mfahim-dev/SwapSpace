@@ -164,7 +164,7 @@ describe("listMyNeeds / browseNeeds", () => {
     const where = db.need.findMany.mock.calls[0]![0].where;
     expect(where).toMatchObject({
       status: "open",
-      owner: { accountStatus: "active" },
+      owner: { accountStatus: "active", deletionDueAt: null },
       categoryId: CATEGORY_ID,
       desiredTypes: { hasSome: ["skill"] },
       acceptableModes: { hasSome: ["free_help"] },

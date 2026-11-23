@@ -92,7 +92,7 @@ export async function listMatches(viewer: SignedInUser, query: MatchesQuery): Pr
       where: {
         status: "active",
         ownerId: { not: viewer.userId },
-        owner: { accountStatus: "active" }, // suspended students' listings are never suggested
+        owner: { accountStatus: "active", deletionDueAt: null }, // suspended or leaving students' listings are never suggested
         categoryId: { in: [...new Set(needs.map((need) => need.categoryId))] },
         exchangeModes: { hasSome: [...new Set(needs.flatMap((need) => need.acceptableModes))] },
         exchangeRequests: { none: { requesterId: viewer.userId, status: { in: [...OPEN_STATUSES] } } },
