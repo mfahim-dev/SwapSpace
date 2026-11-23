@@ -4,6 +4,7 @@ import type { MyProfile } from '../api/me'
 import { Icon } from '../components/ui/Icon'
 import { LoadingScreen } from '../components/ui/Feedback'
 import { AccountBlockedScreen } from './AccountBlockedScreen'
+import { AccountLeavingScreen } from './AccountLeavingScreen'
 import { useAuth } from './AuthContext'
 import { loginPathFor } from './redirect'
 
@@ -12,7 +13,8 @@ interface RequireSignedInProps {
 }
 
 // Wraps pages that need a signed-in, allowed account. Covers every state:
-// loading, signed out (-> login, then back here), blocked (403), error (retry), ready.
+// loading, signed out (-> login, then back here), blocked (403), error (retry), waiting to
+// be deleted (Keep my account), ready.
 // This is only for a good experience: the API checks the token on every request anyway.
 export function RequireSignedIn({ children }: RequireSignedInProps) {
   const { session, account, reloadAccount } = useAuth()
@@ -25,6 +27,8 @@ export function RequireSignedIn({ children }: RequireSignedInProps) {
 
   switch (account.status) {
     case 'ready':
+      // Waiting to be deleted: only "Keep my account" works (the API refuses the rest).
+      if (account.profile?.deletion) return <AccountLeavingScreen dueAt={account.profile.deletion.dueAt} />
       return <>{children(account.profile)}</>
     case 'blocked':
       return <AccountBlockedScreen code={account.code} message={account.message} />

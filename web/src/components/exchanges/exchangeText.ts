@@ -62,6 +62,7 @@ const EVENT_ICONS: Record<string, IconName> = {
   listing_archived: 'archive',
   listing_hidden: 'shield',
   account_suspended: 'ban',
+  account_closing: 'logout',
   meeting_proposed: 'calendar',
   meeting_confirmed: 'calendar',
   contact_shared: 'user',

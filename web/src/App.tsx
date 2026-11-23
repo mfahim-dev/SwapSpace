@@ -29,6 +29,7 @@ import { ModerationPage } from './pages/moderation/ModerationPage'
 import { ReportCasePage } from './pages/moderation/ReportCasePage'
 import { HelpPage } from './pages/HelpPage'
 import { PrivacyPage } from './pages/PrivacyPage'
+import { DeleteAccountPage } from './pages/DeleteAccountPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -54,6 +55,7 @@ export function AppRoutes() {
           <Route path="signup/check-email" element={<Navigate to="/signup/verify" replace />} />
           <Route path="auth/confirmed" element={<AuthConfirmedPage />} />
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="profile/delete" element={<DeleteAccountPage />} />
           <Route path="people/:id" element={<PersonPage />} />
           <Route path="listings" element={<BrowsePage />} />
           <Route path="listings/new" element={<CreateListingPage />} />

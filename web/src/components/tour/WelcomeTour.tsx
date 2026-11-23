@@ -29,8 +29,8 @@ const STEPS: Step[] = [
     title: (name) => `Welcome to SwapSpace, ${name}`,
     body: (
       <>
-        This is where students share what they have and ask for what they need: books, lab kits, notes, or an
-        hour of help with Python. No money, ever. This tour takes about a minute.
+        This is where students share what they have and ask for what they need: books, lab kits, notes, or an hour of
+        help with Python. No money, ever. This tour takes about a minute.
       </>
     ),
     art: (
@@ -50,8 +50,8 @@ const STEPS: Step[] = [
     title: () => 'First, a little about you',
     body: (
       <>
-        Add your name and your campus on your profile. You need both before you post or request anything, and they
-        help people recognise who they are meeting. A photo is optional.
+        Add your name and your campus on your profile. You need both before you post or request anything, and they help
+        people recognise who they are meeting. A photo is optional.
       </>
     ),
     art: (
@@ -72,8 +72,8 @@ const STEPS: Step[] = [
     body: (
       <>
         Press <strong>Post</strong> at the top of any page. Offer something you have as a <strong>listing</strong>, or
-        ask for something you need as a <strong>need</strong>. You choose how it changes hands: swap, lend, give away
-        or help.
+        ask for something you need as a <strong>need</strong>. You choose how it changes hands: swap, lend, give away or
+        help.
       </>
     ),
     art: (
@@ -147,7 +147,8 @@ const STEPS: Step[] = [
 
 export function WelcomeTour() {
   const { session, account } = useAuth()
-  const ready = session.status === 'signedIn' && account.status === 'ready'
+  // Not for an account waiting to be deleted: its only screen is "Keep my account".
+  const ready = session.status === 'signedIn' && account.status === 'ready' && !account.profile?.deletion
   const [open, close] = useWelcomeTourOpen(ready ? session.userId : null)
   if (!ready || !open) return null
   const profile = account.profile

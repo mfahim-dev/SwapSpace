@@ -34,6 +34,9 @@ export interface MyProfile {
   // Which staff areas to show (the API checks again on every staff route).
   viewerCan?: { moderate: boolean; administer: boolean; manageAdmins?: boolean }
   isSuperAdmin?: boolean
+  // Set while the account waits to be deleted (docs/account-deletion.md): only "Keep my
+  // account" works until then.
+  deletion?: { requestedAt: string; dueAt: string } | null
   createdAt: string
   updatedAt: string
 }
