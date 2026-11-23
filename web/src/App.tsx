@@ -28,6 +28,7 @@ import { PhotosPage } from './pages/moderation/PhotosPage'
 import { ModerationPage } from './pages/moderation/ModerationPage'
 import { ReportCasePage } from './pages/moderation/ReportCasePage'
 import { HelpPage } from './pages/HelpPage'
+import { PrivacyPage } from './pages/PrivacyPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -79,6 +80,7 @@ export function AppRoutes() {
           <Route path="admin/spots" element={<AdminSpotsPage />} />
           <Route path="admin/audit" element={<AdminAuditPage />} />
           <Route path="help" element={<HelpPage />} />
+          <Route path="privacy" element={<PrivacyPage />} />
           <Route path="status" element={<StatusPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

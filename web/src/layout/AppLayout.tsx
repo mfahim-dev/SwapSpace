@@ -20,7 +20,7 @@ export function AppLayout() {
 
   // Signed-in screens sit on the alternate background with cards on surface; the landing,
   // auth pages and Help stay on the plain background (DESIGN.md v3 §4.4).
-  const appSurface = session.status === 'signedIn' && !pathname.startsWith('/help')
+  const appSurface = session.status === 'signedIn' && !pathname.startsWith('/help') && !pathname.startsWith('/privacy')
   useEffect(() => {
     document.body.classList.toggle('app-surface', appSurface)
     return () => document.body.classList.remove('app-surface')

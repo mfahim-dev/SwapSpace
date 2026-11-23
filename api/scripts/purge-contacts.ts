@@ -4,7 +4,8 @@
 //   npm run contacts:purge
 //
 // The API already HIDES these; this removes the data itself (data minimisation).
-// Run it daily; a scheduled job can call the same function later.
+// The API also runs this every hour by itself (src/jobs/cleanupJobs.ts); this script is for
+// running it by hand.
 import { prisma } from "../src/lib/prisma.js";
 import { purgeExpiredContactShares } from "../src/services/exchange.service.js";
 

@@ -48,6 +48,9 @@ export function SiteFooter() {
                 <Link to="/help#report-heading">How to report</Link>
               </li>
               <li>
+                <Link to="/privacy">Privacy</Link>
+              </li>
+              <li>
                 <a href={FEEDBACK_FORM_URL}>Give feedback (Google Form)</a>
               </li>
             </ul>
@@ -115,6 +118,9 @@ export function SiteFooter() {
               </li>
               <li>
                 <Link to="/help#report-heading">How to report</Link>
+              </li>
+              <li>
+                <Link to="/privacy">Privacy</Link>
               </li>
             </ul>
           </nav>
