@@ -1,5 +1,8 @@
 /// <reference types="vite/client" />
 
+// web/package.json's version, put in by vite.config.ts (`define`).
+declare const __APP_VERSION__: string
+
 interface ImportMetaEnv {
   readonly VITE_API_ORIGIN?: string
   readonly VITE_SUPABASE_URL?: string
