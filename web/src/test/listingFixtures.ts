@@ -23,7 +23,7 @@ export const OPTIONS: ListingOptions = {
     {
       value: 'physical_resource',
       label: 'Physical item',
-      description: 'Books, calculators, lab kits',
+      description: 'Books, lab kits, drawing tools',
       allowedExchangeModes: ['swap', 'lend', 'give_away'],
       requiresCondition: true,
       requiresRightsDeclaration: false,

@@ -145,7 +145,7 @@ model Category {
 
 // What is being offered. Needs ("I'm looking for...") get their own table in M3e.
 enum ListingType {
-  physical_resource // books, calculators, lab kits
+  physical_resource // books, lab kits, drawing tools
   digital_resource // the owner's own notes/slides (rights declaration required)
   skill // tutoring, programming help, design feedback
 }

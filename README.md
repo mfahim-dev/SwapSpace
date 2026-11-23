@@ -2,7 +2,7 @@
 
 *Share what you know. Exchange what you need.*
 
-A campus platform where students offer and request **resources** (books, notes, calculators) and **skills** (tutoring, programming help), then exchange them through a tracked lifecycle. No money involved. A **Past Papers** section is designed for a future version ([spec](docs/past-papers.md)). How students connect and meet is specified in [docs/exchange-flow.md](docs/exchange-flow.md); reports and moderation in [docs/moderation.md](docs/moderation.md); profile photos and details (after M6) in [docs/profile-photo.md](docs/profile-photo.md). Coursework project (HCI + App Development), piloted on one campus (`@cuiatd.edu.pk` emails only).
+A campus platform where students offer and request **resources** (books, notes, lab kits) and **skills** (tutoring, programming help), then exchange them through a tracked lifecycle. No money involved. A **Past Papers** section is designed for a future version ([spec](docs/past-papers.md)). How students connect and meet is specified in [docs/exchange-flow.md](docs/exchange-flow.md); reports and moderation in [docs/moderation.md](docs/moderation.md); profile photos and details (after M6) in [docs/profile-photo.md](docs/profile-photo.md). Coursework project (HCI + App Development), piloted on one campus (`@cuiatd.edu.pk` emails only).
 
 | Folder | What |
 |---|---|

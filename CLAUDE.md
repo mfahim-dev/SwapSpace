@@ -1,6 +1,6 @@
 # SwapSpace
 
-Campus platform where university students offer and request **resources** (books, calculators, notes) and **skills** (tutoring, programming help, design feedback), then exchange them through a tracked lifecycle. A **Past Papers** section (moderated library of past exam papers) is planned for a **future version (v2)**, not v1.
+Campus platform where university students offer and request **resources** (books, notes, lab kits) and **skills** (tutoring, programming help, design feedback), then exchange them through a tracked lifecycle. A **Past Papers** section (moderated library of past exam papers) is planned for a **future version (v2)**, not v1.
 
 Tagline: *Share what you know. Exchange what you need.*
 

@@ -155,7 +155,7 @@ The **built** header is: Logo · Browse · My posts · **Post** · profile chip 
 ### 5.1 Listing types (offers) and the "Need" marker
 | Type | Label | Description | Pill colour / icon |
 |---|---|---|---|
-| physical_resource | Physical item | Books, calculators, lab kits: anything you can hand over in person | info (indigo) / calculator |
+| physical_resource | Physical item | Books, lab kits, drawing tools: anything you can hand over in person | info (indigo) / calculator |
 | digital_resource | Digital notes | Your own original notes, slides or files. No pirated or copyrighted books. | success (green) / file |
 | skill | Skill or help | Tutoring, programming help, design feedback and similar | primary soft / sparkles |
 | (need) | Need | a request, not an offer | warning (amber) / search |
@@ -297,7 +297,7 @@ Programming & Software · Databases · Networks & Computer Systems · AI & Data 
 
 #### POST-01 Post chooser (built)
 - **Route:** `/post`. "What would you like to post?" · "Offer something you have or know, or ask for something you need."
-- Two big cards: **Offer something** ("A book, your own notes, a calculator, or help with a subject you know.") → POST-02. **Ask for something** ("Looking for a book, someone's notes, or help before a quiz? Let others find your request.") → POST-03.
+- Two big cards: **Offer something** ("A book, your own notes, a lab kit, or help with a subject you know.") → POST-02. **Ask for something** ("Looking for a book, someone's notes, or help before a quiz? Let others find your request.") → POST-03.
 
 #### POST-02 Listing form: create and edit (built)
 - **Routes:** `/listings/new`, `/listings/:id/edit`. **Layout:** form plus a sticky **live preview** card (desktop) / preview under the form (phone).
@@ -329,7 +329,7 @@ Programming & Software · Databases · Networks & Computer Systems · AI & Data 
 
 #### BRW-01 Browse (built)
 - **Routes:** `/listings`, `/needs`. h1 "Browse" plus a **Listings | Needs** switch (search and filters carry over).
-- **Search:** "Search: e.g. SQL, calculator, Discrete Maths notes" (runs on submit).
+- **Search:** "Search: e.g. SQL, Arduino, Discrete Maths notes" (runs on submit).
 - **Filters** (a side panel on desktop, a "Filters" disclosure with a count on phone):
   - Category
   - Type (chips)

@@ -191,7 +191,7 @@ function Hero({ statusLabels }: { statusLabels: string[] }) {
             </span>
           </span>
         </h1>
-        <p className="lp-lead">Books, calculators, notes and skills, exchanged between students. No money, ever.</p>
+        <p className="lp-lead">Books, notes, lab kits and skills, exchanged between students. No money, ever.</p>
         {/* Everything past this page needs a campus account, so the actions are joining and
             learning more, never links that would bounce visitors to a login. */}
         <div className="lp-cta">
@@ -337,7 +337,7 @@ function Stage({ statusLabels }: { statusLabels: string[] }) {
 
 /* ------------------------------------- Statement ------------------------------------- */
 
-const STATEMENT_LEAD = 'A calculator in a drawer. Notes from last semester. Two free hours and a good grasp of Python.'
+const STATEMENT_LEAD = 'An Arduino kit from a finished project. Notes from last semester. Two free hours and a good grasp of Python.'
 const STATEMENT_STRONG = 'Someone on campus needs exactly that.'
 
 function Words({ text }: { text: string }) {
@@ -371,7 +371,7 @@ function Statement() {
 const SAMPLE_ITEMS = [
   { title: 'Linear Algebra and Its Applications, 5th ed.', mode: 'Lend' },
   { title: 'Arduino Uno starter kit', mode: 'Swap' },
-  { title: 'Casio fx-991ES Plus calculator', mode: 'Give away' },
+  { title: 'Lab coat, size M', mode: 'Give away' },
 ]
 const SKILLS = [
   ['Python basics', 'SQL joins', 'Calculus II', 'Design feedback', 'Git and GitHub'],
