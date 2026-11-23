@@ -22,13 +22,23 @@ describe('SiteHeader', () => {
 
     const post = screen.getByRole('link', { name: 'Post a listing or need' })
     const theme = screen.getByRole('button', { name: /^Switch to (dark|light) theme$/ })
-    const account = screen.getByRole('button', { name: 'Your account' })
+    const account = screen.getByRole('button', { name: /^Your account/ })
     expect(post.compareDocumentPosition(theme) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(theme.compareDocumentPosition(account) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
     await userEvent.click(account)
     expect(screen.getByRole('menuitem', { name: 'Take the tour' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: /mode$/ })).not.toBeInTheDocument()
+  })
+
+  it('names the account button with the initials it shows (WCAG 2.5.3 Label in Name)', () => {
+    const profile = { ...SARA, displayName: 'Sara Khan' }
+    renderWithAuth(<SiteHeader />, { session: SIGNED_IN, account: { status: 'ready', profile } })
+
+    const account = screen.getByRole('button', { name: /^Your account, / })
+    const shown = account.querySelector('.avatar')?.textContent ?? ''
+    expect(shown).not.toBe('')
+    expect(account).toHaveAccessibleName(`Your account, ${shown}`)
   })
 
   it.each([
@@ -52,7 +62,7 @@ describe('SiteHeader', () => {
     localStorage.clear()
     renderWithAuth(<SiteHeader />, { session: SIGNED_IN, account: { status: 'ready', profile: SARA } })
 
-    await user.click(screen.getByRole('button', { name: 'Your account' }))
+    await user.click(screen.getByRole('button', { name: /^Your account/ }))
     const toggle = screen.getByRole('menuitemcheckbox', { name: 'Search with / shortcut' })
     expect(toggle).toHaveAttribute('aria-checked', 'true') // on by default
 
@@ -68,18 +78,18 @@ describe('SiteHeader', () => {
       session: SIGNED_IN,
       account: { status: 'ready', profile: MODERATOR },
     })
-    await user.click(screen.getByRole('button', { name: 'Your account' }))
+    await user.click(screen.getByRole('button', { name: /^Your account/ }))
     expect(screen.getByRole('menuitem', { name: 'Moderation' })).toHaveAttribute('href', '/moderation')
     expect(screen.queryByRole('menuitem', { name: 'Admin' })).not.toBeInTheDocument() // moderators: no Admin link
     unmount()
 
     const admin = renderWithAuth(<SiteHeader />, { session: SIGNED_IN, account: { status: 'ready', profile: ADMIN } })
-    await user.click(screen.getByRole('button', { name: 'Your account' }))
+    await user.click(screen.getByRole('button', { name: /^Your account/ }))
     expect(screen.getByRole('menuitem', { name: 'Admin' })).toHaveAttribute('href', '/admin/users')
     admin.unmount()
 
     renderWithAuth(<SiteHeader />, { session: SIGNED_IN, account: { status: 'ready', profile: MEMBER } })
-    await user.click(screen.getByRole('button', { name: 'Your account' }))
+    await user.click(screen.getByRole('button', { name: /^Your account/ }))
     expect(screen.queryByRole('menuitem', { name: 'Moderation' })).not.toBeInTheDocument()
   })
 

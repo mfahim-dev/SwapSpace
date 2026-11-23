@@ -9,7 +9,7 @@ and that report uses **real results only** — never invent findings.
 screenshot), state the gaps honestly as "known limitations / future work", and let the M7 test
 confirm or challenge them.
 
-Date: 2026-11-20 (first version 2026-11-09). Scope: v1 as built and live at swapspace.page —
+Date: 2026-11-23 (first version 2026-11-09; automated accessibility check added 2026-11-23). Scope: v1 as built and live at swapspace.page —
 auth with a 6-digit sign-up code, profile + photo, listings and needs, browse/search, the exchange
 flow, suggestions (matching), reports + moderation + appeals, exchange emails, design v3 and the
 phone layout. Refers to `DESIGN.md` v3 (the UI source of truth; its §8 has a shorter coverage
@@ -202,7 +202,7 @@ the tasks (they should: the tour repeats what's on the screens).
 | **Hick's Law** (fewer choices = faster) | Main nav is **4 items** (Home / Browse / Exchanges / My posts) plus **Post**; everything else is in the account menu; posting starts with a **two-way** chooser (offer or ask). | — |
 | **Miller's Law** (~7±2 in memory) | Phone numbers shown **chunked** ("+92 312 3456789"); forms grouped into sections; availability reduced from 21 time slots to **7 chips**. | — |
 | **Visual hierarchy** | Large, tight **Geist** page titles (36–52px) set the top; the **primary pill button is the highest-contrast** element; "Your move" uses the selected style; status badges carry icon + word. | — |
-| **Accessibility** (WCAG 2.2 AA) | Contrast **measured in both themes** (DESIGN.md §2.2); colour never the only cue; 3px focus ring with 3px offset; full keyboard support; semantic HTML (`fieldset`/`legend`, `<dialog>`, real radios/checkboxes); `aria-live` result counts, `role="alert"` errors, `role="status"` lines; screen-reader sentence for availability; text resizes to 200%; **reduced motion** respected; the `/` shortcut can be turned off. | No automated accessibility test in CI, and no test with a screen-reader user yet. |
+| **Accessibility** (WCAG 2.2 AA) | Contrast **measured in both themes** (DESIGN.md §2.2); colour never the only cue; 3px focus ring with 3px offset; full keyboard support; semantic HTML (`fieldset`/`legend`, `<dialog>`, real radios/checkboxes); `aria-live` result counts, `role="alert"` errors, `role="status"` lines; screen-reader sentence for availability; text resizes to 200%; **reduced motion** respected; the `/` shortcut can be turned off. | **Automated check (2026-11-23):** axe-core, WCAG 2.2 A + AA rules, 22 screens × light/dark × desktop/phone = 88 checks, all pass after 2 fixes (`e2e/a11y/README.md`). Not yet: a manual screen-reader pass, a test with a screen-reader user, and staff screens in the automated check. |
 | **Feedback & affordance** | Hover, press (.97) and `:focus-visible` states on every control; busy states; links in running text are underlined; a clickable card's title is the link; tags vs chips never share a look. | — |
 
 ---
@@ -220,12 +220,33 @@ overclaiming:
    confirmation dialogs.
 5. **No chat, by design** — students share WhatsApp / Instagram / university email after
    acceptance. Some may expect in-app messaging; M7 should check.
-6. **Accessibility not tested with assistive-technology users** and not checked automatically in
-   CI; contrast is measured with the WCAG formula.
+6. **Accessibility not tested with assistive-technology users.** An automated axe-core check
+   (WCAG 2.2 A + AA, 88 screen/theme/size combinations) passes since 2026-11-23, after it found
+   and we fixed two problems (the account button's name didn't include the initials it shows;
+   low contrast in one dark-theme landing tile). Automated checks catch only part of the problems
+   (roughly half, by axe's makers' estimate), so they don't prove the site is easy with a
+   screen reader: do the manual check below and report what it finds. Staff screens
+   (moderation, admin) aren't in the automated check yet.
 7. **Suggestion scores are untuned heuristics** (category 40, type 20, mode 15, …); tune them
    after real use.
 8. **Live API can be slow on the first request** (free hosting sleeps when idle; ~27 s seen on
    2026-11-20). Fix the keep-alive before M7, or timings will measure server wake-up, not design.
+
+## Screen-reader check (manual, still to do)
+An automated check can't tell whether a task *makes sense* when heard instead of seen. Before
+claiming "works with screen readers" in the report, do this once (about an hour) and write down
+what really happened:
+
+- **Tools:** NVDA (free) with Chrome or Firefox on Windows; or VoiceOver on a Mac (Cmd+F5) or an
+  iPhone (Settings → Accessibility); TalkBack on Android. Name the tool and version in the report.
+- **Do the five usability tasks without looking at the screen**, using only the keyboard (desktop)
+  or swipe gestures (phone): post an offer; find Python help and read the terms; open a suggestion
+  and explain why it appears; send a request and find its status; report a listing.
+- **Note for each task:** done or not; where you got lost; anything announced wrongly, twice or
+  not at all (e.g. the status after Accept, the result count after a filter, errors in a form,
+  dialogs opening and closing, the date picker).
+- **Report it as an expert check by the developer**, not as a test with a screen-reader user.
+  Testing with a real screen-reader user stays future work unless one takes part in M7.
 
 ## How M7 will validate this
 Run the standard tasks (post an offer; find Python help and read the terms; open a suggestion and

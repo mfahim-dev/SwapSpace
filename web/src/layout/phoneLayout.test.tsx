@@ -57,7 +57,7 @@ describe('phones: header and footer', () => {
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Post a listing or need' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Switch to (dark|light) theme$/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Your account' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Your account/ })).toBeInTheDocument()
   })
 
   it('shows a short footer to signed-in students, still with the safety line', () => {

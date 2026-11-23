@@ -100,7 +100,9 @@ export function UserMenu({
         className="avatar-button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Your account"
+        // The initials you can see are part of the name (WCAG 2.5.3 "Label in Name"), so someone
+        // using voice control can say "click SK" and a screen reader matches what's on screen.
+        aria-label={photoUrl ? 'Your account' : `Your account, ${initials}`}
         onClick={() => setOpen((v) => !v)}
         onKeyDown={onButtonKey}
       >

@@ -1062,7 +1062,7 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .lp-tile h3 { margin: 0; max-width: 15em; font-size: var(--text-tile); line-height: 1.12; letter-spacing: -0.035em; }
 .lp-tile--items { grid-column: span 7; }
 .lp-tile--skills { grid-column: span 5; background: var(--color-brand); color: var(--color-on-brand); }
-.lp-tile--skills .lp-tile__eyebrow { color: rgb(255 255 255 / 0.82); }
+.lp-tile--skills .lp-tile__eyebrow { color: rgb(255 255 255 / 0.9); } /* 4.7:1 on the dark theme's lighter blue */
 .lp-tile--notes,
 .lp-tile--modes,
 .lp-tile--why { grid-column: span 4; }
@@ -1100,6 +1100,8 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .lp-tile--skills:hover .lp-marquee__row { animation-play-state: paused; }
 @keyframes lp-slide { to { transform: translateX(-50%); } }
 .lp-skill { padding: 0.6rem 1rem; border-radius: var(--radius-pill); background: rgb(255 255 255 / 0.16); font-size: var(--text-secondary); font-weight: 500; white-space: nowrap; }
+/* The dark theme's blue is lighter, so a softer chip keeps white text at 4.75:1 (WCAG AA) */
+:root[data-theme='dark'] .lp-skill { background: rgb(255 255 255 / 0.08); }
 .lp-rights { display: flex; flex-direction: column; gap: 12px; }
 .lp-rights__row { display: flex; gap: 12px; margin: 0; padding: 16px; border-radius: 18px; background: var(--color-surface-muted); font-size: var(--text-secondary); font-weight: 500; line-height: 1.4; }
 .lp-check { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: var(--radius-xs); background: var(--color-brand); color: var(--color-on-brand); }

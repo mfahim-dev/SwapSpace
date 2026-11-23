@@ -1,5 +1,8 @@
 # End-to-end test
 
+(The **accessibility check** lives here too, but needs no database or keys: `npm run test:a11y`,
+see [`a11y/README.md`](a11y/README.md).)
+
 One test, `tests/exchange.spec.ts`, plays the M8 demo in a real browser (Chromium, through
 [Playwright](https://playwright.dev)) against the real website, the real API and the real database:
 

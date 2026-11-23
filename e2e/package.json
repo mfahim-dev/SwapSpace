@@ -2,14 +2,17 @@
   "name": "swapspace-e2e",
   "private": true,
   "type": "module",
-  "description": "End-to-end test: one complete exchange in a real browser (see README.md)",
+  "description": "End-to-end test (one complete exchange) and the accessibility check (see README.md, a11y/README.md)",
   "scripts": {
     "test": "playwright test",
     "test:headed": "playwright test --headed",
     "report": "playwright show-report",
-    "clean": "npm --prefix ../api run -s e2e:accounts -- clean"
+    "clean": "npm --prefix ../api run -s e2e:accounts -- clean",
+    "test:a11y": "playwright test -c playwright.a11y.config.ts",
+    "report:a11y": "playwright show-report playwright-report-a11y"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
     "@playwright/test": "1.55.1",
     "@types/node": "24.19.2"
   }
