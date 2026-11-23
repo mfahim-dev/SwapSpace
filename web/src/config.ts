@@ -18,5 +18,10 @@ export const SENTRY_DSN: string | undefined = import.meta.env.VITE_SENTRY_DSN ||
 export const FEEDBACK_FORM_URL =
   'https://docs.google.com/forms/d/e/1FAIpQLSddlI7jkLQTehGXDHMj3spAvOfMrrZeMBkgzElTWLQYw1g_yw/viewform'
 
+// The version shown in the footer. The number comes from web/package.json (bump it there);
+// at the v1 release (M8) set package.json to 1.0.0 and RELEASE_STAGE to ''.
+export const APP_VERSION: string = __APP_VERSION__
+export const RELEASE_STAGE = 'Beta'
+
 // Cloudflare Web Analytics (cookieless page views; off when unset or in development).
 export const CF_ANALYTICS_TOKEN: string | undefined = import.meta.env.VITE_CF_ANALYTICS_TOKEN || undefined

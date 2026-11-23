@@ -1,15 +1,29 @@
 import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { BrandLockup } from '../components/ui/BrandLogo'
-import { FEEDBACK_FORM_URL } from '../config'
+import { APP_VERSION, FEEDBACK_FORM_URL, RELEASE_STAGE } from '../config'
 import { PHONE_QUERY, useMediaQuery } from '../lib/useMediaQuery'
 
 // The footer: who we are and the safety line on the left; help and trust links in two short
-// columns; a bottom bar with the pilot note. It doesn't repeat the header's navigation, and
+// columns; a bottom bar with the campus note and the version. It doesn't repeat the header's navigation, and
 // it only links to pages that exist ("How it works" / "Trust and safety" are landing
 // sections, so only signed-out visitors get them).
 // Worked out once when the site loads (not on every render).
 const YEAR = new Date().getFullYear()
+
+// "Beta · v0.9.0" (just "v1.0.0" once RELEASE_STAGE is empty). The dot is hidden from screen readers.
+function VersionTag() {
+  return (
+    <span className="site-footer__version">
+      {RELEASE_STAGE && (
+        <>
+          {RELEASE_STAGE} <span aria-hidden="true">·</span>{' '}
+        </>
+      )}
+      v{APP_VERSION}
+    </span>
+  )
+}
 
 export function SiteFooter() {
   const { session } = useAuth()
@@ -41,7 +55,10 @@ export function SiteFooter() {
           <p className="site-footer__fine">
             Being a campus member is a signal, not a safety guarantee, so meet at a listed campus spot.
           </p>
-          <p className="site-footer__fine">© {YEAR} SwapSpace · No money, no ads. Campus email only.</p>
+          <p className="site-footer__fine site-footer__line">
+            <span>© {YEAR} SwapSpace · No money, no ads. Campus email only.</span>
+            <VersionTag />
+          </p>
         </div>
       </footer>
     )
@@ -105,7 +122,10 @@ export function SiteFooter() {
 
         <div className="site-footer__bottom">
           <p>© {YEAR} SwapSpace · For COMSATS Abbottabad students</p>
-          <p>No money, no ads. Campus email only.</p>
+          <p className="site-footer__line">
+            <span>No money, no ads. Campus email only.</span>
+            <VersionTag />
+          </p>
         </div>
       </div>
     </footer>

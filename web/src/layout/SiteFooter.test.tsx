@@ -1,6 +1,8 @@
 import { screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { APP_VERSION } from '../config'
 import { renderWithAuth, SIGNED_IN } from '../test/renderWithAuth'
+import { stubPhoneScreen } from '../test/phoneScreen'
 import { SiteFooter } from './SiteFooter'
 
 describe('SiteFooter', () => {
@@ -25,5 +27,25 @@ describe('SiteFooter', () => {
     expect(screen.queryByRole('link', { name: 'How it works' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Our promises' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Meeting safely' })).toBeInTheDocument()
+  })
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  const versionTag = (el: Element | null) =>
+    el?.className === 'site-footer__version' && el.textContent === `Beta · v${APP_VERSION}`
+
+  it('shows the release stage and the version from package.json', () => {
+    renderWithAuth(<SiteFooter />)
+
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/)
+    expect(screen.getByText((_, el) => versionTag(el))).toBeInTheDocument()
+  })
+
+  it('shows the version in the short phone footer too', () => {
+    stubPhoneScreen()
+    renderWithAuth(<SiteFooter />, { session: SIGNED_IN })
+
+    expect(screen.queryByRole('navigation', { name: 'Trust and safety' })).not.toBeInTheDocument()
+    expect(screen.getByText((_, el) => versionTag(el))).toBeInTheDocument()
   })
 })

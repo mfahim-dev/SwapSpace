@@ -545,6 +545,20 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
   font-size: var(--text-xs);
 }
 .site-footer__bottom p { margin: 0; }
+/* The line that ends with the version tag: when it wraps, the tag starts the next line flush left. */
+.site-footer__line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+/* The version: a small mono tag at the end of the bottom line. */
+.site-footer__version {
+  display: inline-block;
+  padding: 1px var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+}
 
 /* =====================================================================
    Buttons (DESIGN.md §6.1): pills, Geist 600; 48 default, 44 small, 58 large; never wrap.
