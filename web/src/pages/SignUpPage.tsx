@@ -155,7 +155,7 @@ export function SignUpPage() {
         </button>
         <p className="small muted" style={{ margin: 0 }}>
           We'll email you a 6-digit code to confirm it's really you. Your email stays private: other students never see
-          it.
+          it. <Link to="/privacy">How we handle your data</Link>
         </p>
       </form>
 

@@ -69,6 +69,7 @@ describe('phones: header and footer', () => {
       'How an exchange works',
       'Meeting safely',
       'How to report',
+      'Privacy',
       'Give feedback (Google Form)',
     ])
     expect(screen.getByText(/a signal, not a safety guarantee/)).toBeInTheDocument()

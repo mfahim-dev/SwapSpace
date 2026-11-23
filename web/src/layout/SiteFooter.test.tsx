@@ -18,6 +18,7 @@ describe('SiteFooter', () => {
     )
     const trust = screen.getByRole('navigation', { name: 'Trust and safety' })
     expect(within(trust).getByRole('link', { name: 'How to report' })).toHaveAttribute('href', '/help#report-heading')
+    expect(within(trust).getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy')
     expect(screen.getByText(/a signal, not a safety guarantee/)).toBeInTheDocument()
   })
 
@@ -46,6 +47,7 @@ describe('SiteFooter', () => {
     renderWithAuth(<SiteFooter />, { session: SIGNED_IN })
 
     expect(screen.queryByRole('navigation', { name: 'Trust and safety' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy')
     expect(screen.getByText((_, el) => versionTag(el))).toBeInTheDocument()
   })
 })
