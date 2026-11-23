@@ -2952,6 +2952,21 @@ h2[id] { scroll-margin-top: calc(var(--header-height, 4rem) + var(--space-4)); }
 .help-steps p { margin: 0; font-size: var(--text-read); line-height: 1.65; }
 .help-list { display: grid; gap: var(--space-2); margin: 0; padding-left: 1.25rem; font-size: var(--text-read); line-height: 1.65; }
 .help-page__next { margin-top: var(--space-10); }
+/* Profile → Account: the quiet way out; the steps live on /profile/delete. */
+.profile-delete { display: grid; gap: var(--space-3); justify-items: start; margin-top: var(--space-5); padding-top: var(--space-5); border-top: 1px solid var(--color-border); }
+.profile-delete p { margin: 0; }
+/* /profile/delete */
+.delete-account .card + .card,
+.delete-account .card + .alert,
+.delete-account .alert + .card { margin-top: var(--space-5); }
+.delete-account .card > p { margin: 0 0 var(--space-4); }
+.delete-account__step { display: grid; gap: var(--space-4); }
+.delete-account__step > * { margin: 0; }
+.delete-account__step .form-actions { margin: 0; }
+.delete-account__form { gap: var(--space-5); }
+.delete-account__form > p { margin: 0; }
+.delete-account__open { display: grid; gap: var(--space-3); margin: var(--space-4) 0 0; padding: 0; list-style: none; }
+.delete-account__open li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-4); }
 /* PRIV-01 Privacy: the Help page's reading layout, with the short version in a card first. */
 .privacy-text { margin: 0 0 var(--space-3); font-size: var(--text-read); line-height: 1.65; }
 .privacy-summary { margin-top: var(--space-8); }

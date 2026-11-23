@@ -635,6 +635,14 @@ function ProfileEditor({ profile }: { profile: MyProfile }) {
                 <dd>{formatDate(profile.createdAt)}</dd>
               </div>
             </dl>
+            <div className="profile-delete">
+              <p className="small muted">
+                Leaving SwapSpace? You can delete your account and personal details, with a week to change your mind.
+              </p>
+              <Link to="/profile/delete" className="button button--secondary button--sm button--danger-text">
+                Delete account…
+              </Link>
+            </div>
           </section>
         </div>
 

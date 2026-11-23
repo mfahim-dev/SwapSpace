@@ -145,6 +145,12 @@ export function PrivacyPage() {
           <li>
             Everything else stays while you have an account, so you and your exchange partners can see your history.
           </li>
+          <li>
+            If you delete your account, you have 7 days to change your mind. After that your email, name, profile
+            details, photo, contact details and posts are deleted for good, and so is your sign-in. Exchanges you were
+            part of stay in the other student's history as “Deleted student”, and reports and moderators' records stay
+            without your details.
+          </li>
           <li>Our hosting services keep technical logs (such as IP addresses) to protect the site.</li>
         </ul>
       </section>
@@ -160,8 +166,10 @@ export function PrivacyPage() {
           <li>Turn exchange emails off on your profile.</li>
           <li>Archive or close your posts, and withdraw or cancel requests.</li>
           <li>
-            To delete your account, or to ask what we keep about you, write to {support} from your university email.
+            Delete your account from your <Link to="/profile">profile</Link> (Account → Delete account). We email you a
+            code, ask for your password, and give you 7 days to change your mind.
           </li>
+          <li>To ask what we keep about you, write to {support} from your university email.</li>
         </ul>
       </section>
 
