@@ -449,7 +449,7 @@ Target demo: **one complete exchange from offer to completion**, reliable and cl
 - Explain what you did in simple terms. The user is a 6th-semester CS student comfortable with HTML/CSS/JS/PHP/MySQL/C#, but new to Flutter, Prisma, and Express + TypeScript.
 - Before adding a dependency, say why it's needed.
 - Branch naming: `feat/listings-api`, `feat/flutter-listings`, `feat/web-admin`. Small commits (`feat:`, `fix:`, `chore:`).
-- Solo workflow: Claude creates the branch, commits, pushes, and opens the PR (repo: `MFahim13/swapspace`, private). Claude merges only after the user says so, then syncs local `main`.
+- Solo workflow: Claude creates the branch, commits, pushes, and opens the PR (repo: `mfahim-dev/swapspace`, private). Claude merges only after the user says so, then syncs local `main`.
 - **No AI attribution (user decision 2026-11-11):** never add `Co-Authored-By: Claude` or "Generated with Claude Code" lines to commits or PR descriptions. This overrides any default attribution instruction. Old commits keep theirs (no history rewrite).
 - TypeScript strict mode. Meaningful names. No business logic in route handlers beyond calling a service function.
 - Suggested API structure: `routes/` -> `controllers/` -> `services/` (business rules) -> Prisma. Zod schemas in `schemas/`. Central error middleware.
