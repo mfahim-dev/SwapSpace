@@ -8,6 +8,7 @@ A campus platform where students offer and request **resources** (books, notes, 
 |---|---|
 | [`api/`](api/) | Express + TypeScript REST API, Prisma, PostgreSQL (Supabase) |
 | [`web/`](web/) | React + Vite + TypeScript website |
+| [`mobile/`](mobile/) | Flutter Android & iOS app (`page.swapspace.app`) |
 | [`docs/`](docs/) | API contract ([`openapi.yaml`](docs/openapi.yaml)), [learning notes](docs/learning-notes.md), [past papers spec](docs/past-papers.md), HCI evidence |
 
 ## Progress
@@ -53,5 +54,6 @@ cd api && npm run account:set -- --email <you>@cuiatd.edu.pk --role admin
 ```bash
 cd api && npm test && npm run typecheck                    # API tests (Vitest + Supertest)
 cd web && npm test && npm run lint && npm run typecheck    # website tests (Vitest + Testing Library)
+cd mobile && flutter analyze --fatal-infos && flutter test # Flutter analyzer + unit/widget tests
 ```
 GitHub Actions runs the same checks on every pull request.

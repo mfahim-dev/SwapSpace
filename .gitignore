@@ -8,6 +8,8 @@ dist/
 .env
 .env.*
 !.env.example
+mobile/env.local.json
+mobile/env.*.local.json
 
 # Prisma generated client
 api/src/generated/
