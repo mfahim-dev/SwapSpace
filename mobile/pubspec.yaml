@@ -1,0 +1,45 @@
+name: swapspace_mobile
+description: "SwapSpace — campus resource & skill exchange app for COMSATS Abbottabad students."
+publish_to: 'none'
+
+version: 0.9.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  cupertino_icons: ^1.0.8
+  # HTTP client with interceptors for Bearer JWT auth, 401 refresh retry, and raw photo uploads.
+  dio: ^5.8.0
+  # State management and dependency injection (plain providers, no build_runner codegen).
+  flutter_riverpod: ^2.6.1
+  # Declarative routing with StatefulShellRoute for the 5-tab mobile navigation bar.
+  go_router: ^14.8.1
+  # Persists lightweight UI preferences (light/dark theme, welcome tour flag, first-time hints).
+  shared_preferences: ^2.5.3
+  # Crisp SVG rendering for the SwapSpace brand mark and lockups.
+  flutter_svg: ^2.1.0
+  # Lucide outline icon set matching DESIGN.md v3 §7 (2px stroke, round caps).
+  lucide_icons_flutter: ^3.1.9
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/brand/
+
+  fonts:
+    - family: Geist
+      fonts:
+        - asset: assets/fonts/Geist-Variable.ttf
+    - family: GeistMono
+      fonts:
+        - asset: assets/fonts/GeistMono-Variable.ttf

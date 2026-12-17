@@ -198,13 +198,17 @@ Coursework project for **HCI** and **App Development**. **Solo developer** (M.Fa
 - **UI rules:** follow `DESIGN.md` v3 (tokens, type, components, motion budgets, real photos, HCI rules); **both light and dark themes** on every screen, WCAG AA measured in both; reduced motion respected; check 360 (works) / 390 (landing + exchange path) / 768 / 1366 / 1920px. Emails are stored lowercase (API) but shown with COMSATS registration numbers uppercased (`web/src/lib/displayEmail.ts`).
 - Every new table gets `ENABLE ROW LEVEL SECURITY` (no policies) in its migration, so Supabase's auto Data API can't expose it.
 - **Migration folder names must sort after every existing one** (they run in name order). `20261108160000_availability_weekly_grid` was hand-named with a time later than real time, so any migration created on 2026-11-08 before 16:00 must be renamed to sort after it (as done for `20261108170000_add_needs`). Check `ls prisma/migrations` after every `migrate dev --create-only`.
-- **DECIDED (2026-11-07): Website only** (React + Vite + TS in `web/`). Do **not** create `mobile/` for now.
-- **Keep it app-ready:** a Flutter app may be added later against the same API. So:
+- **DECIDED (2026-12-16, supersedes 2026-11-07 Website only): Website (`web/`) + Flutter mobile app (`mobile/`, Android & iOS, `page.swapspace.app`).**
+  - Scope for mobile v1: complete student experience (Auth + Turnstile WebView, Home, Browse Listings/Needs, Post/Edit, Suggestions, Exchanges + Meeting + Mutual Contacts, Profile + Photo + Account deletion, Report/Appeal, Help/Privacy); Moderation & Admin staff screens deferred to Phase 2 (staff get an "Open on web" shortcut in the menu).
+  - Architecture: feature-first folders, plain handwritten Dart models and standard `flutter_riverpod` providers (no `build_runner` codegen), `dio`, `go_router`, `supabase_flutter`. Config via `--dart-define-from-file=env.local.json` (defaults `API_ORIGIN` to `https://api.swapspace.page`).
+  - **Firebase strategy (2026-12-16):** Express + PostgreSQL + Supabase Auth remain the single source of truth for data and shared accounts. Firebase powers native mobile infrastructure: FCM push notifications (triggered from `api/src/services/notification.service.ts` via a small `device_tokens` table, Slice F5a/F5b) and Crashlytics (non-PII).
+  - Slice F1 (`feat/flutter-skeleton`): Android + iOS scaffold (`page.swapspace.app`), DESIGN.md v3 light/dark `SwapColors` + self-hosted Geist / Geist Mono fonts + brand SVGs, `AppConfig`, `ApiClient` (Bearer + `401 TOKEN_EXPIRED` retry + raw bytes upload), `displayEmail` / `campusTime` / `availabilityChips` ports, 5-tab shell, live `GET /health` System Status screen, `.github/workflows/mobile-ci.yml`.
+- **Keep it app-ready:** both `web/` and `mobile/` talk to the same authoritative API. So:
   - Bearer-token auth (`Authorization: Bearer <jwt>`), not cookie-only sessions.
-  - All rules in `api/`; the web client stays a thin display layer.
-  - Keep the API contract documented (OpenAPI in `docs/`) so a second client can be built from it.
+  - All rules in `api/`; clients stay thin display layers.
+  - Keep the API contract documented (OpenAPI in `docs/`) so every client stays in sync.
   - Uploads via the API / signed URLs, not browser-only tricks.
-  - Enum values (statuses, modes, types) come from the API, never hard-coded business meaning in the client.
+  - Enum values (statuses, modes, types) come from the API, never hard-coded business meaning in a client.
 - Update this section whenever the decision changes.
 
 ---

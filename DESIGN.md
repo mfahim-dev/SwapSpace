@@ -6,7 +6,7 @@ Single source of truth for UI. Read before touching any `web/` screen. If a rule
 
 - **Reference prototype:** was `docs/prototypes/landing-v3.html` (removed 2026-11-16 after the build; in git history) (the "SwapSpace Landing Prototype" page: one HTML file with all CSS and JS). It shows the look and the motion. This file states the rules. Where the two differ, this file wins; known differences are listed in §14.
 - **History:** move the old `DESIGN.md` to `docs/design-v2.md` and keep it as history.
-- **Scope:** web only (`web/`). No `mobile/`. Past Papers is v2 of the product: do not design it.
+- **Scope:** website (`web/`) and Flutter mobile app (`mobile/`, Android & iOS, using the same v3 tokens, Geist typography, and mobile UX patterns). Past Papers is v2 of the product: do not design it.
 - **What v3 does not change:** routes, screen IDs, API contracts, labels and limits from the API, `viewerCan`, vocabulary, the HCI rules, and class names where they can be kept. v3 changes how things look and move, not what they do. Screen list and flows stay in `docs/prototype-spec.md`; this file wins on look and wording.
 
 ---
