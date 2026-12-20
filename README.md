@@ -11,21 +11,7 @@ A campus platform where students offer and request **resources** (books, notes, 
 | [`mobile/`](mobile/) | Flutter Android & iOS app (`page.swapspace.app`) |
 | [`docs/`](docs/) | API contract ([`openapi.yaml`](docs/openapi.yaml)), [learning notes](docs/learning-notes.md), [past papers spec](docs/past-papers.md), HCI evidence |
 
-## Progress
-
-| Milestone | Status |
-|---|---|
-| M1 Skeleton (API `/health`, database, website) | ✅ Done |
-| M2 Auth, profile, roles | ✅ Done |
-| M3 Listings and needs, search/filter | ✅ Done |
-| M4 Exchange workflow | ✅ Done |
-| M5 Matching with reasons | ✅ Done |
-| M6 Reports and moderation ([spec](docs/moderation.md)) | 🚧 In progress |
-| M7 HCI refinement | Planned |
-| M8 Release (v1) | Planned |
-| v2 Past papers ([spec](docs/past-papers.md)) | Future version |
-
-**Working today:** sign up with a campus email + email confirmation, log in/out, profile (display name, bio, live preview), roles (member/moderator/admin) and account suspension, **post listings (offers) and needs (requests), edit/archive/close them, see your own under My posts, and browse/search everyone's with filters**, **request an exchange and follow it to completion** (accept/decline, meeting place and time, mutual contact sharing, both sides confirm), **suggestions for your open needs with the reasons why** (mutual matches marked, "Not useful" + Undo), a help page on how an exchange works, light/dark themes, responsive from phone to large monitor.
+**Live at [swapspace.page](https://swapspace.page):** sign up with a campus email (`@cuiatd.edu.pk`) + 6-digit verification code, log in/out, student profile with photo & study details, self-service account deletion, **listings (offers) and needs (requests)** with search and filters, **tracked exchanges** (accept/decline, campus meeting spot and PKT time, mutual contact sharing, both sides confirm, email updates), **explainable suggestions** for open needs (mutual matches marked, "Not useful" + Undo), **reports, appeals, moderation, and admin tools**, Help and Privacy pages, light/dark themes, and responsive mobile/desktop layouts. The Flutter Android & iOS client lives in [`mobile/`](mobile/).
 
 ## Run locally
 
