@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { APP_VERSION } from '../config'
+import { APP_VERSION, RELEASE_STAGE } from '../config'
 import { renderWithAuth, SIGNED_IN } from '../test/renderWithAuth'
 import { stubPhoneScreen } from '../test/phoneScreen'
 import { SiteFooter } from './SiteFooter'
@@ -32,13 +32,15 @@ describe('SiteFooter', () => {
 
   afterEach(() => vi.unstubAllGlobals())
 
+  const expectedVersion = RELEASE_STAGE ? `${RELEASE_STAGE} · v${APP_VERSION}` : `v${APP_VERSION}`
   const versionTag = (el: Element | null) =>
-    el?.className === 'site-footer__version' && el.textContent === `Beta · v${APP_VERSION}`
+    el?.className === 'site-footer__version' && el.textContent === expectedVersion
 
-  it('shows the release stage and the version from package.json', () => {
+  it('shows the version from package.json without a Beta label after v1 release', () => {
     renderWithAuth(<SiteFooter />)
 
     expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/)
+    expect(RELEASE_STAGE).toBe('')
     expect(screen.getByText((_, el) => versionTag(el))).toBeInTheDocument()
   })
 

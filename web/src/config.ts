@@ -21,7 +21,7 @@ export const FEEDBACK_FORM_URL =
 // The version shown in the footer. The number comes from web/package.json (bump it there);
 // at the v1 release (M8) set package.json to 1.0.0 and RELEASE_STAGE to ''.
 export const APP_VERSION: string = __APP_VERSION__
-export const RELEASE_STAGE = 'Beta'
+export const RELEASE_STAGE = ''
 
 // Cloudflare Web Analytics (cookieless page views; off when unset or in development).
 export const CF_ANALYTICS_TOKEN: string | undefined = import.meta.env.VITE_CF_ANALYTICS_TOKEN || undefined
