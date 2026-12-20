@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/config/app_config.dart';
+import '../../core/firebase/firebase_bootstrap.dart';
 import '../../core/network/api_error.dart';
 import '../../core/theme/swap_colors.dart';
 import '../../core/theme/swap_typography.dart';
@@ -185,14 +186,15 @@ class _StatusReportCard extends StatelessWidget {
   }
 }
 
-class _EnvironmentCard extends StatelessWidget {
+class _EnvironmentCard extends ConsumerWidget {
   const _EnvironmentCard({required this.config});
 
   final AppConfig config;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
+    final firebase = ref.watch(firebaseBootstrapProvider);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -204,13 +206,20 @@ class _EnvironmentCard extends StatelessWidget {
               style: SwapTypography.microLabel(c.textMuted),
             ),
             const SizedBox(height: 12),
-            _FactRow(label: 'API origin', value: config.apiOrigin),
+            _FactRow(label: 'Web Service API', value: config.apiOrigin),
             const Divider(height: 24),
             _FactRow(
-              label: 'Sign-in service',
-              value: config.isSupabaseConfigured
-                  ? 'Configured'
-                  : 'Not set in env.local.json',
+              label: 'Firebase',
+              value: firebase.isInitialized
+                  ? 'Connected'
+                  : 'Run flutterfire configure',
+            ),
+            const Divider(height: 24),
+            _FactRow(
+              label: 'Campus domains',
+              value: config.restrictsEmailDomain
+                  ? config.allowedEmailDomains.map((d) => '@$d').join(', ')
+                  : 'Any email (dev mode)',
             ),
             const Divider(height: 24),
             Row(

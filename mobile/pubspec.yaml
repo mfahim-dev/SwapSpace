@@ -12,18 +12,26 @@ dependencies:
     sdk: flutter
   material_ui: ^1.1.0
   cupertino_icons: ^1.0.8
-  # HTTP client with interceptors for Bearer JWT auth, 401 refresh retry, and raw photo uploads.
+  # HTTP client for the live SwapSpace Express REST API (web service integration).
   dio: ^5.8.0
   # State management and dependency injection (plain providers, no build_runner codegen).
   flutter_riverpod: ^2.6.1
-  # Declarative routing with StatefulShellRoute for the 5-tab mobile navigation bar.
+  # Declarative named routing with StatefulShellRoute for the 5-tab mobile navigation bar.
   go_router: ^14.8.1
-  # Persists lightweight UI preferences (light/dark theme, welcome tour flag, first-time hints).
+  # Persists lightweight UI preferences (light/dark theme, onboarding hints).
   shared_preferences: ^2.5.3
   # Crisp SVG rendering for the SwapSpace brand mark and lockups.
   flutter_svg: ^2.1.0
   # Lucide outline icon set matching DESIGN.md v3 §7 (2px stroke, round caps).
   lucide_icons_flutter: ^3.1.9
+  # Firebase core initialization for Android & iOS (Spark free plan).
+  firebase_core: ^3.13.0
+  # Firebase Authentication for campus email sign-up, login, password reset, and logout.
+  firebase_auth: ^5.5.2
+  # Cloud Firestore real-time database for live CRUD (users, listings, needs, exchanges, saved).
+  cloud_firestore: ^5.6.6
+  # Picks a profile photo from camera or gallery (compressed thumbnail saved to Firestore).
+  image_picker: ^1.1.2
 
 dev_dependencies:
   flutter_test:

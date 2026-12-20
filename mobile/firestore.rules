@@ -1,0 +1,71 @@
+rules_version = '2';
+
+// SwapSpace Mobile — Cloud Firestore Security Rules (Firebase Spark plan).
+// Paste or deploy these rules in Firebase Console -> Firestore Database -> Rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Student profiles: any signed-in student can view profiles;
+    // only the account owner can create or edit their own document.
+    match /users/{uid} {
+      allow read: if isSignedIn();
+      allow create, update: if isOwner(uid);
+      allow delete: if false;
+
+      // Personal saved bookmarks & editable study notes (full owner CRUD).
+      match /saved/{postId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      // Dismissed suggestions ("Not useful" / Undo).
+      match /dismissedSuggestions/{key} {
+        allow read, write: if isOwner(uid);
+      }
+    }
+
+    // Listings (offers): signed-in students can browse; only owner can create/update/delete.
+    match /listings/{listingId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.ownerId == request.auth.uid;
+      allow update, delete: if isSignedIn()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Needs (requests): signed-in students can browse; only owner can create/update/delete.
+    match /needs/{needId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.ownerId == request.auth.uid;
+      allow update, delete: if isSignedIn()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Exchanges: private to the two participants (requester & listing owner).
+    match /exchanges/{exchangeId} {
+      allow read: if isSignedIn()
+        && request.auth.uid in resource.data.participants;
+      allow create: if isSignedIn()
+        && request.resource.data.requesterId == request.auth.uid
+        && request.auth.uid in request.resource.data.participants
+        && request.resource.data.ownerId != request.auth.uid;
+      allow update: if isSignedIn()
+        && request.auth.uid in resource.data.participants;
+      allow delete: if false;
+    }
+
+    // Reports: any signed-in student may file a report; reporter identity is never publicly readable.
+    match /reports/{reportId} {
+      allow create: if isSignedIn()
+        && request.resource.data.reporterId == request.auth.uid;
+      allow read, update, delete: if false;
+    }
+  }
+}

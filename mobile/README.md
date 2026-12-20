@@ -1,18 +1,29 @@
 # SwapSpace Mobile (Flutter)
 
-Android and iOS client (`page.swapspace.app`) for SwapSpace, built against the single authoritative Express API (`api/`) and Supabase Auth.
+Android and iOS client (`page.swapspace.app`) for SwapSpace, built with **Firebase Authentication + Cloud Firestore** (Spark free plan) for live real-time CRUD and integrated with SwapSpace's live **Express REST API** (`https://api.swapspace.page`) as its Web Service.
 
-## Setup
+## One-time Firebase setup (Spark free plan — no credit card)
+
+1. Create a Firebase project in [Firebase Console](https://console.firebase.google.com).
+2. Enable **Authentication → Sign-in method → Email/Password**.
+3. Create a **Cloud Firestore** database (e.g. `asia-southeast1` Singapore), then paste the rules from [`firestore.rules`](firestore.rules) into **Firestore → Rules** and publish.
+4. Register Android (`page.swapspace.app`) and iOS (`page.swapspace.app`) apps using FlutterFire CLI:
+   ```bash
+   dart pub global activate flutterfire_cli
+   cd mobile
+   flutterfire configure --android-package-name=page.swapspace.app --ios-bundle-id=page.swapspace.app
+   ```
+   This places `android/app/google-services.json` and `ios/Runner/GoogleService-Info.plist`.
+
+## Local config
 
 1. Copy `env.example.json` to `env.local.json` (gitignored):
    ```bash
    cp env.example.json env.local.json
    ```
-2. Fill in `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `TURNSTILE_SITE_KEY` (same public values used in `web/.env.local`).
-   - `API_ORIGIN` defaults to `https://api.swapspace.page` so physical phones work right away.
-   - For a local API running on port `4000`:
-     - **Android emulator:** set `"API_ORIGIN": "http://10.0.2.2:4000"`
-     - **iOS Simulator:** set `"API_ORIGIN": "http://localhost:4000"`
+2. Default values:
+   - `API_ORIGIN`: `https://api.swapspace.page` (or `http://10.0.2.2:4000` for Android emulator / `http://localhost:4000` for iOS Simulator against a local API)
+   - `ALLOWED_EMAIL_DOMAINS`: `cuiatd.edu.pk` (set to `""` to allow any email during local testing)
 
 ## Run locally
 
@@ -37,9 +48,3 @@ flutter analyze --fatal-infos
 flutter test
 flutter build apk --debug
 ```
-
-## Architecture notes
-
-- **Thin client:** all business rules, allowed modes, status labels, permissions (`viewerCan`), and exchange `nextStep` prompts come from `/api/v1`.
-- **Feature-first layout:** `lib/core/` (config, Design v3 theme tokens, Dio API client, router, shared widgets, PKT/email/availability helpers) + `lib/features/` (plain handwritten Dart models + standard Riverpod providers, no `build_runner` codegen).
-- **Firebase (planned in Slice F5):** Express + PostgreSQL + Supabase Auth remain the source of truth; Firebase will power native FCM push notifications (triggered from `api/src/services/notification.service.ts`) and Crashlytics.
