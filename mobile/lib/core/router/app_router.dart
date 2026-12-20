@@ -1,19 +1,99 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../features/auth/auth_provider.dart';
+import '../../features/auth/forgot_password_screen.dart';
+import '../../features/auth/login_screen.dart';
+import '../../features/auth/signup_screen.dart';
+import '../../features/auth/welcome_screen.dart';
+import '../../features/help/help_screen.dart';
+import '../../features/help/privacy_screen.dart';
 import '../../features/home/skeleton_tab_screen.dart';
+import '../../features/profile/person_profile_screen.dart';
+import '../../features/profile/profile_screen.dart';
 import '../../features/status/status_screen.dart';
 import '../widgets/swap_scaffold.dart';
+import 'app_routes.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 
+const Set<String> _publicPaths = {
+  '/welcome',
+  '/login',
+  '/signup',
+  '/forgot-password',
+  '/help',
+  '/privacy',
+  '/status',
+};
+
+const Set<String> _authOnlyPaths = {
+  '/welcome',
+  '/login',
+  '/signup',
+  '/forgot-password',
+};
+
+class _RouterRefreshStream extends ChangeNotifier {
+  _RouterRefreshStream(Stream<dynamic> stream) {
+    _sub = stream.listen((_) => notifyListeners());
+  }
+
+  late final StreamSubscription<dynamic> _sub;
+
+  @override
+  void dispose() {
+    unawaited(_sub.cancel());
+    super.dispose();
+  }
+}
+
 final appRouterProvider = Provider<GoRouter>((ref) {
+  final authRepo = ref.watch(authRepositoryProvider);
+  final refreshListenable = _RouterRefreshStream(authRepo.authStateChanges());
+  ref.onDispose(refreshListenable.dispose);
+
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
-    initialLocation: '/home',
+    initialLocation: authRepo.currentUser != null ? '/home' : '/welcome',
+    refreshListenable: refreshListenable,
+    redirect: (context, state) {
+      final signedIn = authRepo.currentUser != null;
+      final path = state.uri.path;
+
+      if (!signedIn && !_publicPaths.contains(path)) {
+        return '/welcome';
+      }
+      if (signedIn && _authOnlyPaths.contains(path)) {
+        return '/home';
+      }
+      return null;
+    },
     routes: [
+      GoRoute(
+        name: AppRoutes.welcome,
+        path: '/welcome',
+        builder: (context, state) => const WelcomeScreen(),
+      ),
+      GoRoute(
+        name: AppRoutes.login,
+        path: '/login',
+        builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        name: AppRoutes.signup,
+        path: '/signup',
+        builder: (context, state) => const SignUpScreen(),
+      ),
+      GoRoute(
+        name: AppRoutes.forgotPassword,
+        path: '/forgot-password',
+        builder: (context, state) => const ForgotPasswordScreen(),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return SwapShellScaffold(navigationShell: navigationShell);
@@ -22,12 +102,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
+                name: AppRoutes.home,
                 path: '/home',
                 builder: (context, state) => const SkeletonTabScreen(
                   eyebrow: 'Campus exchange',
                   title: 'Home',
                   description:
-                      'Your move counts, pending exchanges, suggestions for your open needs, and new posts on campus will appear here.',
+                      'Your move counts, pending exchanges, suggestions for your open needs, and live Firestore posts will appear here.',
                   icon: LucideIcons.house,
                   plannedSlice: 'Slice F3',
                   showStatusAction: true,
@@ -38,6 +119,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
+                name: AppRoutes.browse,
                 path: '/browse',
                 builder: (context, state) => const SkeletonTabScreen(
                   eyebrow: 'Listings & needs',
@@ -53,6 +135,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
+                name: AppRoutes.post,
                 path: '/post',
                 builder: (context, state) => const SkeletonTabScreen(
                   eyebrow: 'Share or ask',
@@ -68,6 +151,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
+                name: AppRoutes.exchanges,
                 path: '/exchanges',
                 builder: (context, state) => const SkeletonTabScreen(
                   eyebrow: 'Tracked lifecycle',
@@ -83,6 +167,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
+                name: AppRoutes.myPosts,
                 path: '/my-posts',
                 builder: (context, state) => const SkeletonTabScreen(
                   eyebrow: 'Your activity',
@@ -98,6 +183,33 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(
+        name: AppRoutes.profile,
+        path: '/profile',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const ProfileScreen(),
+      ),
+      GoRoute(
+        name: AppRoutes.personProfile,
+        path: '/people/:uid',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => PersonProfileScreen(
+          uid: state.pathParameters['uid'] ?? '',
+        ),
+      ),
+      GoRoute(
+        name: AppRoutes.help,
+        path: '/help',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const HelpScreen(),
+      ),
+      GoRoute(
+        name: AppRoutes.privacy,
+        path: '/privacy',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const PrivacyScreen(),
+      ),
+      GoRoute(
+        name: AppRoutes.status,
         path: '/status',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => const StatusScreen(),
