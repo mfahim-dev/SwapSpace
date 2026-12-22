@@ -11,6 +11,15 @@ abstract final class AppRoutes {
   static const String exchanges = 'exchanges';
   static const String myPosts = 'myPosts';
 
+  static const String newListing = 'newListing';
+  static const String listingDetail = 'listingDetail';
+  static const String editListing = 'editListing';
+
+  static const String newNeed = 'newNeed';
+  static const String needDetail = 'needDetail';
+  static const String editNeed = 'editNeed';
+
+  static const String saved = 'saved';
   static const String profile = 'profile';
   static const String personProfile = 'personProfile';
   static const String help = 'help';
