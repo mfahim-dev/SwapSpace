@@ -19,6 +19,7 @@ class SwapSpaceApp extends ConsumerWidget {
       theme: SwapTheme.light(),
       darkTheme: SwapTheme.dark(),
       themeMode: themeMode,
+      themeAnimationDuration: Duration.zero,
       routerConfig: router,
     );
   }

@@ -9,6 +9,7 @@ import '../../features/auth/auth_provider.dart';
 import '../../features/auth/forgot_password_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/signup_screen.dart';
+import '../../features/auth/verify_email_screen.dart';
 import '../../features/auth/welcome_screen.dart';
 import '../../features/browse/browse_screen.dart';
 import '../../features/help/help_screen.dart';
@@ -22,6 +23,7 @@ import '../../features/my_posts/post_chooser_screen.dart';
 import '../../features/needs/need_detail_screen.dart';
 import '../../features/needs/need_form_screen.dart';
 import '../../features/profile/person_profile_screen.dart';
+import '../../features/profile/profile_repository.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/saved/saved_screen.dart';
 import '../../features/status/status_screen.dart';
@@ -47,12 +49,21 @@ const Set<String> _authOnlyPaths = {
   '/forgot-password',
 };
 
-class _RouterRefreshStream extends ChangeNotifier {
-  _RouterRefreshStream(Stream<dynamic> stream) {
-    _sub = stream.listen((_) => notifyListeners());
+const Set<String> _unverifiedAllowedPaths = {
+  '/verify-email',
+  '/help',
+  '/privacy',
+  '/status',
+};
+
+class _RouterRefreshNotifier extends ChangeNotifier {
+  _RouterRefreshNotifier(Stream<dynamic> authStream) {
+    _sub = authStream.listen((_) => notifyListeners());
   }
 
   late final StreamSubscription<dynamic> _sub;
+
+  void ping() => notifyListeners();
 
   @override
   void dispose() {
@@ -63,12 +74,26 @@ class _RouterRefreshStream extends ChangeNotifier {
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final authRepo = ref.watch(authRepositoryProvider);
-  final refreshListenable = _RouterRefreshStream(authRepo.authStateChanges());
+  final refreshListenable = _RouterRefreshNotifier(authRepo.authStateChanges());
+  ref.listen(myProfileProvider, (_, _) => refreshListenable.ping());
   ref.onDispose(refreshListenable.dispose);
+
+  bool isUserVerified() {
+    final user = authRepo.currentUser;
+    if (user == null) return false;
+    if (user.emailVerified) return true;
+    final profile = ref.read(myProfileProvider).valueOrNull;
+    return profile?.emailVerified == true;
+  }
+
+  final initialUser = authRepo.currentUser;
+  final initialLocation = initialUser == null
+      ? '/welcome'
+      : (isUserVerified() ? '/home' : '/verify-email');
 
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
-    initialLocation: authRepo.currentUser != null ? '/home' : '/welcome',
+    initialLocation: initialLocation,
     refreshListenable: refreshListenable,
     redirect: (context, state) {
       final signedIn = authRepo.currentUser != null;
@@ -77,7 +102,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (!signedIn && !_publicPaths.contains(path)) {
         return '/welcome';
       }
-      if (signedIn && _authOnlyPaths.contains(path)) {
+      if (!signedIn) {
+        return null;
+      }
+
+      final verified = isUserVerified();
+      if (!verified) {
+        if (_unverifiedAllowedPaths.contains(path)) return null;
+        return '/verify-email';
+      }
+
+      if (_authOnlyPaths.contains(path) || path == '/verify-email') {
         return '/home';
       }
       return null;
@@ -102,6 +137,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         name: AppRoutes.forgotPassword,
         path: '/forgot-password',
         builder: (context, state) => const ForgotPasswordScreen(),
+      ),
+      GoRoute(
+        name: AppRoutes.verifyEmail,
+        path: '/verify-email',
+        builder: (context, state) => const VerifyEmailScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {

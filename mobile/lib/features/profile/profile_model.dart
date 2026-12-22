@@ -8,6 +8,7 @@ final class StudentProfile {
     required this.uid,
     required this.email,
     required this.displayName,
+    this.emailVerified = false,
     this.campusId,
     this.campusName,
     this.headline,
@@ -31,6 +32,7 @@ final class StudentProfile {
       uid: uid,
       email: (data['email'] as String? ?? '').toLowerCase(),
       displayName: (data['displayName'] as String? ?? '').trim(),
+      emailVerified: data['emailVerified'] == true,
       campusId: _cleanOptional(data['campusId'] as String?),
       campusName: _cleanOptional(data['campusName'] as String?),
       headline: _cleanOptional(data['headline'] as String?),
@@ -51,6 +53,7 @@ final class StudentProfile {
   final String uid;
   final String email;
   final String displayName;
+  final bool emailVerified;
   final String? campusId;
   final String? campusName;
   final String? headline;
@@ -97,6 +100,7 @@ final class StudentProfile {
 
   StudentProfile copyWith({
     String? displayName,
+    bool? emailVerified,
     String? campusId,
     String? campusName,
     String? headline,
@@ -113,6 +117,7 @@ final class StudentProfile {
       uid: uid,
       email: email,
       displayName: displayName ?? this.displayName,
+      emailVerified: emailVerified ?? this.emailVerified,
       campusId: campusId ?? this.campusId,
       campusName: campusName ?? this.campusName,
       headline: headline ?? this.headline,

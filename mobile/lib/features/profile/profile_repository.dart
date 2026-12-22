@@ -9,6 +9,7 @@ abstract interface class ProfileRepository {
   Stream<StudentProfile?> watchProfile(String uid);
   Future<void> saveProfile(StudentProfile profile);
   Future<void> updatePhoto(String uid, String? photoBase64);
+  Future<void> markEmailVerified(String uid);
 }
 
 class FirestoreProfileRepository implements ProfileRepository {
@@ -50,6 +51,19 @@ class FirestoreProfileRepository implements ProfileRepository {
       SetOptions(merge: true),
     );
   }
+
+  @override
+  Future<void> markEmailVerified(String uid) async {
+    final now = FieldValue.serverTimestamp();
+    await _doc(uid).set(
+      {
+        'emailVerified': true,
+        'emailVerifiedAt': now,
+        'updatedAt': now,
+      },
+      SetOptions(merge: true),
+    );
+  }
 }
 
 class UnconfiguredProfileRepository implements ProfileRepository {
@@ -64,6 +78,9 @@ class UnconfiguredProfileRepository implements ProfileRepository {
 
   @override
   Future<void> updatePhoto(String uid, String? photoBase64) async {}
+
+  @override
+  Future<void> markEmailVerified(String uid) async {}
 }
 
 final profileRepositoryProvider = Provider<ProfileRepository>((ref) {

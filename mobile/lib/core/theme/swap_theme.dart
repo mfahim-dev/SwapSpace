@@ -13,9 +13,12 @@ abstract final class SwapTheme {
   static const double radiusLg = 20;
   static const double radiusXl = 28;
 
-  static ThemeData light() => _build(SwapColors.light, Brightness.light);
+  static final ThemeData _lightTheme = _build(SwapColors.light, Brightness.light);
+  static final ThemeData _darkTheme = _build(SwapColors.dark, Brightness.dark);
 
-  static ThemeData dark() => _build(SwapColors.dark, Brightness.dark);
+  static ThemeData light() => _lightTheme;
+
+  static ThemeData dark() => _darkTheme;
 
   static ThemeData _build(SwapColors c, Brightness brightness) {
     final textTheme = SwapTypography.textTheme(c);

@@ -77,11 +77,13 @@ class FirebaseAuthRepository implements AuthRepository {
       await user.updateDisplayName(cleanName);
 
       // Seed the student's Firestore profile document immediately so it appears
-      // live in Cloud Firestore upon sign-up.
+      // live in Cloud Firestore upon sign-up. Verification uses SwapSpace's
+      // branded 6-digit code via the Express API instead of Firebase's generic link.
       final now = FieldValue.serverTimestamp();
       await _firestore.collection('users').doc(user.uid).set({
         'email': normalizedEmail,
         'displayName': cleanName,
+        'emailVerified': false,
         'campusId': null,
         'campusName': null,
         'headline': null,
@@ -94,11 +96,6 @@ class FirebaseAuthRepository implements AuthRepository {
         'createdAt': now,
         'updatedAt': now,
       }, SetOptions(merge: true));
-
-      // Non-blocking verification email (best-effort; never blocks live demos).
-      try {
-        await user.sendEmailVerification();
-      } catch (_) {}
 
       await user.reload();
       return _mapUser(_auth.currentUser) ??
@@ -149,6 +146,7 @@ class FirebaseAuthRepository implements AuthRepository {
         await docRef.set({
           'email': normalizedEmail,
           'displayName': user.displayName ?? '',
+          'emailVerified': user.emailVerified,
           'campusId': null,
           'campusName': null,
           'headline': null,
