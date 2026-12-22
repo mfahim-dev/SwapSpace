@@ -1,6 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import '../../core/router/app_routes.dart';
 import '../../core/theme/swap_colors.dart';

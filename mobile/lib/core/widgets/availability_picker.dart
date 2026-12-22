@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import '../../features/meta/listing_meta_model.dart';
 import '../theme/swap_colors.dart';

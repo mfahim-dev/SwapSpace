@@ -1,5 +1,5 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import '../../features/listings/listing_model.dart';
 import '../../features/meta/listing_meta_model.dart';
