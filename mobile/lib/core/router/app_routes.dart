@@ -4,6 +4,7 @@ abstract final class AppRoutes {
   static const String login = 'login';
   static const String signup = 'signup';
   static const String forgotPassword = 'forgotPassword';
+  static const String verifyEmail = 'verifyEmail';
 
   static const String home = 'home';
   static const String browse = 'browse';

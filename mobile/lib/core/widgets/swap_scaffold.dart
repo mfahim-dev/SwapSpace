@@ -1,9 +1,11 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:flutter/material.dart';
 
-import '../../features/auth/auth_error_messages.dart';
 import '../../features/auth/auth_provider.dart';
 import '../../features/profile/profile_repository.dart';
 import '../config/app_config.dart';
@@ -14,7 +16,6 @@ import '../theme/theme_provider.dart';
 import '../utils/display_email.dart';
 import 'swap_avatar.dart';
 import 'swap_brand_mark.dart';
-import 'swap_notice.dart';
 
 /// Shared signed-in app shell matching DESIGN.md v3 §14 phone layout +
 /// MAD Navigation Drawer requirement:
@@ -62,6 +63,7 @@ class SwapShellScaffold extends ConsumerWidget {
                 ? LucideIcons.sun
                 : LucideIcons.moon,
             onPressed: () {
+              unawaited(HapticFeedback.selectionClick());
               ref.read(themeModeProvider.notifier).toggle(brightness);
             },
           ),
@@ -85,13 +87,7 @@ class SwapShellScaffold extends ConsumerWidget {
           const SizedBox(width: 12),
         ],
       ),
-      body: Column(
-        children: [
-          if (authUser != null && !authUser.emailVerified)
-            const _VerifyEmailBanner(),
-          Expanded(child: navigationShell),
-        ],
-      ),
+      body: navigationShell,
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: c.navBg,
@@ -141,85 +137,10 @@ class SwapShellScaffold extends ConsumerWidget {
   }
 
   void _goToBranch(int index) {
+    unawaited(HapticFeedback.selectionClick());
     navigationShell.goBranch(
       index,
       initialLocation: index == navigationShell.currentIndex,
-    );
-  }
-}
-
-class _VerifyEmailBanner extends ConsumerStatefulWidget {
-  const _VerifyEmailBanner();
-
-  @override
-  ConsumerState<_VerifyEmailBanner> createState() => _VerifyEmailBannerState();
-}
-
-class _VerifyEmailBannerState extends ConsumerState<_VerifyEmailBanner> {
-  bool _busy = false;
-  String? _feedback;
-
-  Future<void> _resend() async {
-    setState(() {
-      _busy = true;
-      _feedback = null;
-    });
-    try {
-      await ref.read(authRepositoryProvider).resendVerificationEmail();
-      if (mounted) {
-        setState(() => _feedback = 'Verification email sent.');
-      }
-    } on AuthFailure catch (e) {
-      if (mounted) {
-        setState(() => _feedback = e.message);
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _checkAgain() async {
-    setState(() {
-      _busy = true;
-      _feedback = null;
-    });
-    try {
-      final user = await ref.read(authRepositoryProvider).reloadUser();
-      if (mounted && user != null && !user.emailVerified) {
-        setState(() => _feedback = 'Not verified yet — check your inbox.');
-      }
-    } on AuthFailure catch (e) {
-      if (mounted) {
-        setState(() => _feedback = e.message);
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: SwapNotice(
-        tone: SwapNoticeTone.warning,
-        title: 'Confirm your campus email',
-        message: _feedback ??
-            'We emailed a verification link to confirm your account. You can keep exploring while you verify.',
-        action: Wrap(
-          spacing: 8,
-          children: [
-            TextButton(
-              onPressed: _busy ? null : _checkAgain,
-              child: const Text("I've verified"),
-            ),
-            TextButton(
-              onPressed: _busy ? null : _resend,
-              child: const Text('Resend email'),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

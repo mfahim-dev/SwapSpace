@@ -11,6 +11,7 @@ import { getAccountForAuth } from "./services/profile.service.js";
 import { createRequireAuth } from "./middleware/requireAuth.js";
 import { createApiV1Router } from "./routes/index.js";
 import { createGlobalLimiter } from "./middleware/rateLimit.js";
+import type { Mailer } from "./lib/mailer.js";
 
 interface AppOptions {
   // Checks login tokens. Defaults to Supabase; tests pass one that trusts a local key.
@@ -22,6 +23,8 @@ interface AppOptions {
   // Where suspended students are told to write. Defaults to SUPPORT_EMAIL from .env; null = none
   // (tests pass null so a developer's own .env can't change their results).
   supportEmail?: string | null;
+  // Optional mailer override for mobile OTP tests.
+  getMailerFn?: () => Mailer | null;
 }
 
 // Builds the Express app without starting a server, so tests can use it directly.
@@ -30,6 +33,7 @@ export function createApp({
   allowedEmailDomains = env.ALLOWED_EMAIL_DOMAINS,
   lookupAccount = getAccountForAuth,
   supportEmail = env.SUPPORT_EMAIL,
+  getMailerFn,
 }: AppOptions = {}) {
   const app = express();
 
@@ -52,7 +56,7 @@ export function createApp({
   app.use(
     "/api/v1",
     createGlobalLimiter({ verifier: tokenVerifier }),
-    createApiV1Router({ requireAuth, allowedEmailDomains, supportEmail }),
+    createApiV1Router({ requireAuth, allowedEmailDomains, supportEmail, getMailerFn }),
   );
 
   app.use(notFound);

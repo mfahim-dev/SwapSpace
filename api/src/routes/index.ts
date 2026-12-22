@@ -11,22 +11,26 @@ import { createListingOptionsRouter } from "./listingOptions.routes.js";
 import { createListingsRouter } from "./listings.routes.js";
 import { createMatchesRouter } from "./matches.routes.js";
 import { createMeRouter } from "./me.routes.js";
+import { createMobileOtpRouter } from "./mobileOtp.routes.js";
 import { createNeedsRouter } from "./needs.routes.js";
 import { createProfileOptionsRouter, createProfilesRouter } from "./profiles.routes.js";
 import { createReportOptionsRouter } from "./reportOptions.routes.js";
 import { createReportsRouter } from "./reports.routes.js";
+import type { Mailer } from "../lib/mailer.js";
 
 interface ApiV1Deps {
   requireAuth: RequestHandler;
   allowedEmailDomains: readonly string[];
   supportEmail?: string | null;
+  getMailerFn?: () => Mailer | null;
 }
 
 // All versioned endpoints live under /api/v1.
 // Feature routers (listings, needs, ...) get mounted here in later milestones.
-export function createApiV1Router({ requireAuth, allowedEmailDomains, supportEmail }: ApiV1Deps) {
+export function createApiV1Router({ requireAuth, allowedEmailDomains, supportEmail, getMailerFn }: ApiV1Deps) {
   const router = Router();
   router.use("/auth", createAuthRouter(allowedEmailDomains, supportEmail)); // public
+  router.use("/mobile-otp", createMobileOtpRouter({ allowedEmailDomains, getMailerFn })); // public, rate-limited
   router.use("/categories", createCategoriesRouter()); // public
   router.use("/campuses", createCampusesRouter()); // public
   router.use("/listing-options", createListingOptionsRouter()); // public

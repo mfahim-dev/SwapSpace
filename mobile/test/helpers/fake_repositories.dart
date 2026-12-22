@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:swapspace_mobile/core/network/api_error.dart';
 import 'package:swapspace_mobile/features/auth/auth_error_messages.dart';
 import 'package:swapspace_mobile/features/auth/auth_repository.dart';
 import 'package:swapspace_mobile/features/auth/auth_user.dart';
+import 'package:swapspace_mobile/features/auth/mobile_otp_repository.dart';
 import 'package:swapspace_mobile/features/listings/listing_model.dart';
 import 'package:swapspace_mobile/features/listings/listing_repository.dart';
 import 'package:swapspace_mobile/features/meta/listing_meta_model.dart';
@@ -96,6 +98,42 @@ class FakeAuthRepository implements AuthRepository {
   }
 }
 
+class FakeMobileOtpRepository implements MobileOtpRepository {
+  FakeMobileOtpRepository({this.expectedCode = '482910'});
+
+  final String expectedCode;
+  int sendCount = 0;
+
+  @override
+  Future<MobileOtpChallenge> sendCode({
+    required String email,
+    String? displayName,
+  }) async {
+    sendCount += 1;
+    return const MobileOtpChallenge(
+      challengeToken: 'fake-challenge-token',
+      expiresInSeconds: 600,
+      retryAfterSeconds: 45,
+    );
+  }
+
+  @override
+  Future<void> verifyCode({
+    required String email,
+    required String code,
+    required String challengeToken,
+  }) async {
+    if (code.trim() != expectedCode ||
+        challengeToken != 'fake-challenge-token') {
+      throw const ApiError(
+        status: 400,
+        code: 'INVALID_OTP',
+        message: 'That 6-digit code is incorrect (4 tries left).',
+      );
+    }
+  }
+}
+
 class FakeProfileRepository implements ProfileRepository {
   FakeProfileRepository({Map<String, StudentProfile>? initial})
       : _store = {...?initial};
@@ -131,6 +169,21 @@ class FakeProfileRepository implements ProfileRepository {
     final updated = photoBase64 == null
         ? current.copyWith(clearPhoto: true)
         : current.copyWith(photoBase64: photoBase64);
+    _store[uid] = updated;
+    _controllerFor(uid).add(updated);
+  }
+
+  @override
+  Future<void> markEmailVerified(String uid) async {
+    final current = _store[uid];
+    final updated = current != null
+        ? current.copyWith(emailVerified: true)
+        : StudentProfile(
+            uid: uid,
+            email: '',
+            displayName: '',
+            emailVerified: true,
+          );
     _store[uid] = updated;
     _controllerFor(uid).add(updated);
   }
