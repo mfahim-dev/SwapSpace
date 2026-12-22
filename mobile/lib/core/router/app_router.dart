@@ -10,11 +10,20 @@ import '../../features/auth/forgot_password_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/signup_screen.dart';
 import '../../features/auth/welcome_screen.dart';
+import '../../features/browse/browse_screen.dart';
 import '../../features/help/help_screen.dart';
 import '../../features/help/privacy_screen.dart';
+import '../../features/home/home_screen.dart';
 import '../../features/home/skeleton_tab_screen.dart';
+import '../../features/listings/listing_detail_screen.dart';
+import '../../features/listings/listing_form_screen.dart';
+import '../../features/my_posts/my_posts_screen.dart';
+import '../../features/my_posts/post_chooser_screen.dart';
+import '../../features/needs/need_detail_screen.dart';
+import '../../features/needs/need_form_screen.dart';
 import '../../features/profile/person_profile_screen.dart';
 import '../../features/profile/profile_screen.dart';
+import '../../features/saved/saved_screen.dart';
 import '../../features/status/status_screen.dart';
 import '../widgets/swap_scaffold.dart';
 import 'app_routes.dart';
@@ -104,15 +113,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 name: AppRoutes.home,
                 path: '/home',
-                builder: (context, state) => const SkeletonTabScreen(
-                  eyebrow: 'Campus exchange',
-                  title: 'Home',
-                  description:
-                      'Your move counts, pending exchanges, suggestions for your open needs, and live Firestore posts will appear here.',
-                  icon: LucideIcons.house,
-                  plannedSlice: 'Slice F3',
-                  showStatusAction: true,
-                ),
+                builder: (context, state) => const HomeScreen(),
               ),
             ],
           ),
@@ -121,14 +122,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 name: AppRoutes.browse,
                 path: '/browse',
-                builder: (context, state) => const SkeletonTabScreen(
-                  eyebrow: 'Listings & needs',
-                  title: 'Browse',
-                  description:
-                      'Search and filter books, lab kits, original notes, and skills offered or requested across campus.',
-                  icon: LucideIcons.compass,
-                  plannedSlice: 'Slice F3',
-                ),
+                builder: (context, state) => const BrowseScreen(),
               ),
             ],
           ),
@@ -137,14 +131,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 name: AppRoutes.post,
                 path: '/post',
-                builder: (context, state) => const SkeletonTabScreen(
-                  eyebrow: 'Share or ask',
-                  title: 'Post something',
-                  description:
-                      'Offer an item, notes, or a skill—or post a need so matching offers can find you.',
-                  icon: LucideIcons.plus,
-                  plannedSlice: 'Slice F3',
-                ),
+                builder: (context, state) => const PostChooserScreen(),
               ),
             ],
           ),
@@ -169,18 +156,61 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 name: AppRoutes.myPosts,
                 path: '/my-posts',
-                builder: (context, state) => const SkeletonTabScreen(
-                  eyebrow: 'Your activity',
-                  title: 'My posts',
-                  description:
-                      'Manage your active and archived listings and open or closed needs in one place.',
-                  icon: LucideIcons.layers,
-                  plannedSlice: 'Slice F3',
-                ),
+                builder: (context, state) => const MyPostsScreen(),
               ),
             ],
           ),
         ],
+      ),
+      GoRoute(
+        name: AppRoutes.newListing,
+        path: '/listings/new',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const ListingFormScreen(),
+      ),
+      GoRoute(
+        name: AppRoutes.listingDetail,
+        path: '/listings/:id',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => ListingDetailScreen(
+          listingId: state.pathParameters['id'] ?? '',
+        ),
+      ),
+      GoRoute(
+        name: AppRoutes.editListing,
+        path: '/listings/:id/edit',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => ListingFormScreen(
+          listingId: state.pathParameters['id'],
+        ),
+      ),
+      GoRoute(
+        name: AppRoutes.newNeed,
+        path: '/needs/new',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const NeedFormScreen(),
+      ),
+      GoRoute(
+        name: AppRoutes.needDetail,
+        path: '/needs/:id',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => NeedDetailScreen(
+          needId: state.pathParameters['id'] ?? '',
+        ),
+      ),
+      GoRoute(
+        name: AppRoutes.editNeed,
+        path: '/needs/:id/edit',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => NeedFormScreen(
+          needId: state.pathParameters['id'],
+        ),
+      ),
+      GoRoute(
+        name: AppRoutes.saved,
+        path: '/saved',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const SavedScreen(),
       ),
       GoRoute(
         name: AppRoutes.profile,

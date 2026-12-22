@@ -307,6 +307,16 @@ class _SwapNavigationDrawer extends ConsumerWidget {
                   ),
                   ListTile(
                     leading: Icon(
+                      LucideIcons.bookmark,
+                      size: 20,
+                      color: c.text,
+                    ),
+                    title: const Text('Saved posts'),
+                    subtitle: const Text('Bookmarks & private notes'),
+                    onTap: () => goNamed(AppRoutes.saved),
+                  ),
+                  ListTile(
+                    leading: Icon(
                       LucideIcons.activity,
                       size: 20,
                       color: c.text,

@@ -7,9 +7,13 @@ import 'package:swapspace_mobile/core/theme/swap_colors.dart';
 import 'package:swapspace_mobile/core/theme/theme_provider.dart';
 import 'package:swapspace_mobile/features/auth/auth_provider.dart';
 import 'package:swapspace_mobile/features/auth/auth_user.dart';
+import 'package:swapspace_mobile/features/listings/listing_repository.dart';
+import 'package:swapspace_mobile/features/meta/listing_meta_repository.dart';
+import 'package:swapspace_mobile/features/needs/need_repository.dart';
 import 'package:swapspace_mobile/features/profile/campus_repository.dart';
 import 'package:swapspace_mobile/features/profile/profile_model.dart';
 import 'package:swapspace_mobile/features/profile/profile_repository.dart';
+import 'package:swapspace_mobile/features/saved/saved_repository.dart';
 
 import 'helpers/fake_repositories.dart';
 
@@ -27,6 +31,26 @@ const _profile = StudentProfile(
   campusId: 'main',
   campusName: 'Main campus',
 );
+
+List<Override> _signedInOverrides({
+  required SharedPreferences prefs,
+  required FakeAuthRepository auth,
+  required FakeProfileRepository profile,
+  required FakeListingRepository listings,
+  required FakeNeedRepository needs,
+  required FakeSavedRepository saved,
+}) {
+  return [
+    sharedPreferencesProvider.overrideWithValue(prefs),
+    authRepositoryProvider.overrideWithValue(auth),
+    profileRepositoryProvider.overrideWithValue(profile),
+    campusRepositoryProvider.overrideWithValue(FakeCampusRepository()),
+    listingMetaRepositoryProvider.overrideWithValue(FakeListingMetaRepository()),
+    listingRepositoryProvider.overrideWithValue(listings),
+    needRepositoryProvider.overrideWithValue(needs),
+    savedRepositoryProvider.overrideWithValue(saved),
+  ];
+}
 
 void main() {
   testWidgets('signed-out visitors land on Welcome screen', (tester) async {
@@ -64,9 +88,15 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final fakeAuth = FakeAuthRepository(initialUser: _signedInUser);
     final fakeProfile = FakeProfileRepository(initial: {'u1': _profile});
+    final fakeListings = FakeListingRepository();
+    final fakeNeeds = FakeNeedRepository();
+    final fakeSaved = FakeSavedRepository();
     addTearDown(() {
       fakeAuth.dispose();
       fakeProfile.dispose();
+      fakeListings.dispose();
+      fakeNeeds.dispose();
+      fakeSaved.dispose();
     });
 
     tester.view.physicalSize = const Size(360, 800);
@@ -78,26 +108,28 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-          authRepositoryProvider.overrideWithValue(fakeAuth),
-          profileRepositoryProvider.overrideWithValue(fakeProfile),
-          campusRepositoryProvider.overrideWithValue(FakeCampusRepository()),
-        ],
+        overrides: _signedInOverrides(
+          prefs: prefs,
+          auth: fakeAuth,
+          profile: fakeProfile,
+          listings: fakeListings,
+          needs: fakeNeeds,
+          saved: fakeSaved,
+        ),
         child: const SwapSpaceApp(),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Home is next'), findsOneWidget);
+    expect(find.text('New on campus'), findsOneWidget);
 
     await tester.tap(find.text('Browse'));
     await tester.pumpAndSettle();
-    expect(find.text('Browse is next'), findsOneWidget);
+    expect(find.text('CAMPUS CATALOGUE'), findsOneWidget);
 
     await tester.tap(find.text('Post'));
     await tester.pumpAndSettle();
-    expect(find.text('Post something is next'), findsOneWidget);
+    expect(find.text('Offer something'), findsOneWidget);
 
     await tester.tap(find.text('Exchanges'));
     await tester.pumpAndSettle();
@@ -105,7 +137,7 @@ void main() {
 
     await tester.tap(find.text('My posts'));
     await tester.pumpAndSettle();
-    expect(find.text('My posts is next'), findsOneWidget);
+    expect(find.text('YOUR ACTIVITY'), findsOneWidget);
   });
 
   testWidgets('opens Navigation Drawer, visits Help, and logs out to Welcome', (
@@ -115,9 +147,15 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final fakeAuth = FakeAuthRepository(initialUser: _signedInUser);
     final fakeProfile = FakeProfileRepository(initial: {'u1': _profile});
+    final fakeListings = FakeListingRepository();
+    final fakeNeeds = FakeNeedRepository();
+    final fakeSaved = FakeSavedRepository();
     addTearDown(() {
       fakeAuth.dispose();
       fakeProfile.dispose();
+      fakeListings.dispose();
+      fakeNeeds.dispose();
+      fakeSaved.dispose();
     });
 
     tester.view.physicalSize = const Size(430, 932);
@@ -129,12 +167,14 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-          authRepositoryProvider.overrideWithValue(fakeAuth),
-          profileRepositoryProvider.overrideWithValue(fakeProfile),
-          campusRepositoryProvider.overrideWithValue(FakeCampusRepository()),
-        ],
+        overrides: _signedInOverrides(
+          prefs: prefs,
+          auth: fakeAuth,
+          profile: fakeProfile,
+          listings: fakeListings,
+          needs: fakeNeeds,
+          saved: fakeSaved,
+        ),
         child: const SwapSpaceApp(),
       ),
     );
@@ -143,14 +183,13 @@ void main() {
     await tester.tap(find.byTooltip('Open menu'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Muhammad Fahim'), findsOneWidget);
-    expect(find.text('SP24-BCS-084@cuiatd.edu.pk'), findsOneWidget);
+    expect(find.text('Saved posts'), findsOneWidget);
+    expect(find.text('SP24-BCS-084@cuiatd.edu.pk'), findsAtLeastNWidgets(1));
 
     await tester.tap(find.text('How an exchange works'));
     await tester.pumpAndSettle();
     expect(find.text('Send a request'), findsOneWidget);
 
-    // Pop back to shell and test Log out from drawer.
     await tester.pageBack();
     await tester.pumpAndSettle();
 
@@ -170,19 +209,27 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final fakeAuth = FakeAuthRepository(initialUser: _signedInUser);
     final fakeProfile = FakeProfileRepository(initial: {'u1': _profile});
+    final fakeListings = FakeListingRepository();
+    final fakeNeeds = FakeNeedRepository();
+    final fakeSaved = FakeSavedRepository();
     addTearDown(() {
       fakeAuth.dispose();
       fakeProfile.dispose();
+      fakeListings.dispose();
+      fakeNeeds.dispose();
+      fakeSaved.dispose();
     });
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-          authRepositoryProvider.overrideWithValue(fakeAuth),
-          profileRepositoryProvider.overrideWithValue(fakeProfile),
-          campusRepositoryProvider.overrideWithValue(FakeCampusRepository()),
-        ],
+        overrides: _signedInOverrides(
+          prefs: prefs,
+          auth: fakeAuth,
+          profile: fakeProfile,
+          listings: fakeListings,
+          needs: fakeNeeds,
+          saved: fakeSaved,
+        ),
         child: const SwapSpaceApp(),
       ),
     );

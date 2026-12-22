@@ -3,10 +3,17 @@ import 'dart:async';
 import 'package:swapspace_mobile/features/auth/auth_error_messages.dart';
 import 'package:swapspace_mobile/features/auth/auth_repository.dart';
 import 'package:swapspace_mobile/features/auth/auth_user.dart';
+import 'package:swapspace_mobile/features/listings/listing_model.dart';
+import 'package:swapspace_mobile/features/listings/listing_repository.dart';
+import 'package:swapspace_mobile/features/meta/listing_meta_model.dart';
+import 'package:swapspace_mobile/features/meta/listing_meta_repository.dart';
+import 'package:swapspace_mobile/features/needs/need_model.dart';
+import 'package:swapspace_mobile/features/needs/need_repository.dart';
 import 'package:swapspace_mobile/features/profile/campus_model.dart';
 import 'package:swapspace_mobile/features/profile/campus_repository.dart';
 import 'package:swapspace_mobile/features/profile/profile_model.dart';
 import 'package:swapspace_mobile/features/profile/profile_repository.dart';
+import 'package:swapspace_mobile/features/saved/saved_repository.dart';
 
 class FakeAuthRepository implements AuthRepository {
   FakeAuthRepository({
@@ -142,4 +149,231 @@ class FakeCampusRepository implements CampusRepository {
 
   @override
   Future<ProfileMetaBundle> fetchProfileMeta() async => bundle;
+}
+
+class FakeListingMetaRepository implements ListingMetaRepository {
+  FakeListingMetaRepository([ListingMetaBundle? bundle])
+      : bundle = bundle ?? ListingMetaBundle.fallback;
+
+  final ListingMetaBundle bundle;
+
+  @override
+  Future<ListingMetaBundle> fetchListingMeta() async => bundle;
+}
+
+class FakeListingRepository implements ListingRepository {
+  FakeListingRepository({List<Listing> initial = const []})
+      : _items = List<Listing>.from(initial);
+
+  final List<Listing> _items;
+  final StreamController<List<Listing>> _controller =
+      StreamController<List<Listing>>.broadcast();
+  int _seq = 1;
+
+  List<Listing> get items => List.unmodifiable(_items);
+
+  void _emit() => _controller.add(List.unmodifiable(_items));
+
+  @override
+  Stream<List<Listing>> watchAllListings() async* {
+    yield List.unmodifiable(_items);
+    yield* _controller.stream;
+  }
+
+  @override
+  Stream<Listing?> watchListing(String id) async* {
+    yield _findById(id);
+    yield* _controller.stream.map((_) => _findById(id));
+  }
+
+  Listing? _findById(String id) {
+    for (final item in _items) {
+      if (item.id == id) return item;
+    }
+    return null;
+  }
+
+  @override
+  Future<Listing> createListing(Listing draft) async {
+    final now = DateTime.now().toUtc();
+    final created = Listing(
+      id: 'listing-${_seq++}',
+      ownerId: draft.ownerId,
+      ownerName: draft.ownerName,
+      ownerCampus: draft.ownerCampus,
+      type: draft.type,
+      categorySlug: draft.categorySlug,
+      categoryName: draft.categoryName,
+      title: draft.title,
+      description: draft.description,
+      exchangeModes: draft.exchangeModes,
+      condition: draft.condition,
+      availability: draft.availability,
+      rightsDeclared: draft.rightsDeclared,
+      status: 'active',
+      createdAt: now,
+      updatedAt: now,
+    );
+    _items.insert(0, created);
+    _emit();
+    return created;
+  }
+
+  @override
+  Future<void> updateListing(Listing listing) async {
+    final idx = _items.indexWhere((e) => e.id == listing.id);
+    if (idx >= 0) {
+      _items[idx] = listing.copyWith(updatedAt: DateTime.now().toUtc());
+      _emit();
+    }
+  }
+
+  @override
+  Future<void> setStatus(String id, String status) async {
+    final idx = _items.indexWhere((e) => e.id == id);
+    if (idx >= 0) {
+      _items[idx] = _items[idx].copyWith(status: status);
+      _emit();
+    }
+  }
+
+  @override
+  Future<void> deleteListing(String id) async {
+    _items.removeWhere((e) => e.id == id);
+    _emit();
+  }
+
+  void dispose() {
+    unawaited(_controller.close());
+  }
+}
+
+class FakeNeedRepository implements NeedRepository {
+  FakeNeedRepository({List<Need> initial = const []})
+      : _items = List<Need>.from(initial);
+
+  final List<Need> _items;
+  final StreamController<List<Need>> _controller =
+      StreamController<List<Need>>.broadcast();
+  int _seq = 1;
+
+  List<Need> get items => List.unmodifiable(_items);
+
+  void _emit() => _controller.add(List.unmodifiable(_items));
+
+  @override
+  Stream<List<Need>> watchAllNeeds() async* {
+    yield List.unmodifiable(_items);
+    yield* _controller.stream;
+  }
+
+  @override
+  Stream<Need?> watchNeed(String id) async* {
+    yield _findById(id);
+    yield* _controller.stream.map((_) => _findById(id));
+  }
+
+  Need? _findById(String id) {
+    for (final item in _items) {
+      if (item.id == id) return item;
+    }
+    return null;
+  }
+
+  @override
+  Future<Need> createNeed(Need draft) async {
+    final now = DateTime.now().toUtc();
+    final created = Need(
+      id: 'need-${_seq++}',
+      ownerId: draft.ownerId,
+      ownerName: draft.ownerName,
+      ownerCampus: draft.ownerCampus,
+      categorySlug: draft.categorySlug,
+      categoryName: draft.categoryName,
+      title: draft.title,
+      description: draft.description,
+      desiredTypes: draft.desiredTypes,
+      acceptableModes: draft.acceptableModes,
+      availability: draft.availability,
+      status: 'open',
+      createdAt: now,
+      updatedAt: now,
+    );
+    _items.insert(0, created);
+    _emit();
+    return created;
+  }
+
+  @override
+  Future<void> updateNeed(Need need) async {
+    final idx = _items.indexWhere((e) => e.id == need.id);
+    if (idx >= 0) {
+      _items[idx] = need.copyWith(updatedAt: DateTime.now().toUtc());
+      _emit();
+    }
+  }
+
+  @override
+  Future<void> setStatus(String id, String status) async {
+    final idx = _items.indexWhere((e) => e.id == id);
+    if (idx >= 0) {
+      _items[idx] = _items[idx].copyWith(status: status);
+      _emit();
+    }
+  }
+
+  @override
+  Future<void> deleteNeed(String id) async {
+    _items.removeWhere((e) => e.id == id);
+    _emit();
+  }
+
+  void dispose() {
+    unawaited(_controller.close());
+  }
+}
+
+class FakeSavedRepository implements SavedRepository {
+  FakeSavedRepository({List<SavedPost> initial = const []})
+      : _items = List<SavedPost>.from(initial);
+
+  final List<SavedPost> _items;
+  final StreamController<List<SavedPost>> _controller =
+      StreamController<List<SavedPost>>.broadcast();
+
+  List<SavedPost> get items => List.unmodifiable(_items);
+
+  void _emit() => _controller.add(List.unmodifiable(_items));
+
+  @override
+  Stream<List<SavedPost>> watchSaved(String uid) async* {
+    yield List.unmodifiable(_items);
+    yield* _controller.stream;
+  }
+
+  @override
+  Future<void> savePost(String uid, SavedPost post) async {
+    _items.removeWhere((s) => s.postId == post.postId);
+    _items.insert(0, post);
+    _emit();
+  }
+
+  @override
+  Future<void> updateNote(String uid, String postId, String note) async {
+    final idx = _items.indexWhere((s) => s.postId == postId);
+    if (idx >= 0) {
+      _items[idx] = _items[idx].copyWith(note: note.trim());
+      _emit();
+    }
+  }
+
+  @override
+  Future<void> removeSaved(String uid, String postId) async {
+    _items.removeWhere((s) => s.postId == postId);
+    _emit();
+  }
+
+  void dispose() {
+    unawaited(_controller.close());
+  }
 }
