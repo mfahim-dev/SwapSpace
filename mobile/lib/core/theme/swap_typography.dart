@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'swap_colors.dart';
 
 /// SwapSpace DESIGN.md v3 §3.2 app typography scale.

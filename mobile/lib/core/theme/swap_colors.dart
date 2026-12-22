@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 /// SwapSpace DESIGN.md v3 colour tokens (exact light & dark pairs from
 /// `web/src/styles/tokens.css`, measured for WCAG 2.2 AA contrast in both themes).

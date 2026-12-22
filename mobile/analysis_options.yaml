@@ -1,6 +1,11 @@
 include: package:flutter_lints/flutter.yaml
 
 analyzer:
+  # Keep package:flutter/material.dart compatible across Flutter 3.38 (Dart 3.10)
+  # and Flutter 3.50+ (where flutter/material.dart was deprecated in favour of
+  # package:material_ui).
+  errors:
+    deprecated_member_use: ignore
   exclude:
     - build/**
     - android/**
