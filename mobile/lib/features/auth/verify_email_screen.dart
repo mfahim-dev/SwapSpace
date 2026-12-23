@@ -32,6 +32,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
   final _formKey = GlobalKey<FormState>();
 
   String? _challengeToken;
+  bool _autoSendTriggered = false;
   bool _sending = false;
   bool _verifying = false;
   String? _error;
@@ -44,9 +45,26 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        unawaited(_sendCode());
+        _maybeAutoSend();
       }
     });
+  }
+
+  /// Only auto-send an OTP once `myProfileProvider` has finished loading and
+  /// confirmed the student is actually unverified. Prevents sending unwanted
+  /// OTP emails to already-verified returning students during cold start.
+  void _maybeAutoSend() {
+    if (_autoSendTriggered || !mounted) return;
+    final user = ref.read(currentAuthUserProvider);
+    if (user == null || user.emailVerified) return;
+    if (ref.read(sessionVerifiedUidsProvider).contains(user.uid)) return;
+
+    final profileAsync = ref.read(myProfileProvider);
+    if (profileAsync.isLoading) return;
+    if (profileAsync.valueOrNull?.emailVerified == true) return;
+
+    _autoSendTriggered = true;
+    unawaited(_sendCode());
   }
 
   @override
@@ -139,6 +157,9 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
             challengeToken: token,
           );
       await ref.read(profileRepositoryProvider).markEmailVerified(user.uid);
+      ref.read(sessionVerifiedUidsProvider.notifier).update(
+            (uids) => {...uids, user.uid},
+          );
       if (!mounted) return;
       unawaited(HapticFeedback.mediumImpact());
       context.goNamed(AppRoutes.home);
@@ -167,8 +188,19 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
     final c = context.colors;
     final textTheme = Theme.of(context).textTheme;
     final user = ref.watch(currentAuthUserProvider);
+    final profileAsync = ref.watch(myProfileProvider);
     final formattedEmail =
         user != null ? displayEmail(user.email) : 'your campus email';
+
+    ref.listen(myProfileProvider, (_, next) {
+      if (!next.isLoading) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAutoSend());
+      }
+    });
+
+    final waitingForProfile = user != null &&
+        !user.emailVerified &&
+        profileAsync.isLoading;
 
     return Scaffold(
       appBar: AppBar(
@@ -183,7 +215,21 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
         ],
       ),
       body: SafeArea(
-        child: Center(
+        child: waitingForProfile
+            ? Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(color: c.primary),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Checking your verification status…',
+                      style: textTheme.bodyMedium?.copyWith(color: c.textMuted),
+                    ),
+                  ],
+                ),
+              )
+            : Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
             child: ConstrainedBox(

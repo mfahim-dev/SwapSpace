@@ -76,12 +76,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   final authRepo = ref.watch(authRepositoryProvider);
   final refreshListenable = _RouterRefreshNotifier(authRepo.authStateChanges());
   ref.listen(myProfileProvider, (_, _) => refreshListenable.ping());
+  ref.listen(sessionVerifiedUidsProvider, (_, _) => refreshListenable.ping());
   ref.onDispose(refreshListenable.dispose);
 
   bool isUserVerified() {
     final user = authRepo.currentUser;
     if (user == null) return false;
     if (user.emailVerified) return true;
+    if (ref.read(sessionVerifiedUidsProvider).contains(user.uid)) return true;
     final profile = ref.read(myProfileProvider).valueOrNull;
     return profile?.emailVerified == true;
   }
