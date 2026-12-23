@@ -15,6 +15,8 @@ import '../auth/auth_provider.dart';
 import '../meta/listing_meta_model.dart';
 import '../meta/listing_meta_repository.dart';
 import '../profile/profile_repository.dart';
+import '../reports/report_options_model.dart';
+import '../reports/report_sheet.dart';
 import 'exchange_contact_card.dart';
 import 'exchange_meeting_card.dart';
 import 'exchange_model.dart';
@@ -131,9 +133,26 @@ class _ExchangeDetailScreenState extends ConsumerState<ExchangeDetailScreen> {
             (authUser != null ? emailName(authUser.email) : 'Student'));
     final viewerEmail = authUser?.email ?? '';
 
+    final loadedExchange = exchangeAsync.valueOrNull;
+
     return Scaffold(
       backgroundColor: c.bgAlt,
-      appBar: AppBar(title: const Text('Exchange')),
+      appBar: AppBar(
+        title: const Text('Exchange'),
+        actions: [
+          if (authUser != null && loadedExchange != null)
+            IconButton(
+              tooltip: 'Report ${loadedExchange.otherNameFor(viewerUid)}',
+              onPressed: () => showReportSheet(
+                context,
+                targetType: ReportTargetType.user,
+                targetId: loadedExchange.otherUidFor(viewerUid),
+                targetLabel: loadedExchange.otherNameFor(viewerUid),
+              ),
+              icon: Icon(LucideIcons.flag, size: 19, color: c.textMuted),
+            ),
+        ],
+      ),
       body: exchangeAsync.when(
         loading: () => Center(child: CircularProgressIndicator(color: c.primary)),
         error: (_, _) => const Padding(

@@ -27,6 +27,7 @@ import '../../features/profile/profile_repository.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/saved/saved_screen.dart';
 import '../../features/status/status_screen.dart';
+import '../../features/suggestions/suggestions_screen.dart';
 import '../widgets/swap_scaffold.dart';
 import 'app_routes.dart';
 
@@ -254,6 +255,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/saved',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => const SavedScreen(),
+      ),
+      GoRoute(
+        name: AppRoutes.suggestions,
+        path: '/suggestions',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const SuggestionsScreen(),
       ),
       GoRoute(
         name: AppRoutes.profile,

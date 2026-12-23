@@ -19,7 +19,12 @@ import 'package:swapspace_mobile/features/profile/campus_model.dart';
 import 'package:swapspace_mobile/features/profile/campus_repository.dart';
 import 'package:swapspace_mobile/features/profile/profile_model.dart';
 import 'package:swapspace_mobile/features/profile/profile_repository.dart';
+import 'package:swapspace_mobile/features/reports/report_options_model.dart';
+import 'package:swapspace_mobile/features/reports/report_options_repository.dart';
+import 'package:swapspace_mobile/features/reports/report_repository.dart';
 import 'package:swapspace_mobile/features/saved/saved_repository.dart';
+import 'package:swapspace_mobile/features/suggestions/dismissed_suggestions_repository.dart';
+import 'package:swapspace_mobile/features/suggestions/match_model.dart';
 
 class FakeAuthRepository implements AuthRepository {
   FakeAuthRepository({
@@ -1060,5 +1065,59 @@ class FakeExchangeRepository implements ExchangeRepository {
 
   void dispose() {
     unawaited(_controller.close());
+  }
+}
+
+class FakeDismissedSuggestionsRepository
+    implements DismissedSuggestionsRepository {
+  FakeDismissedSuggestionsRepository({Set<String> initial = const {}})
+      : _keys = Set<String>.from(initial);
+
+  final Set<String> _keys;
+  final StreamController<Set<String>> _controller =
+      StreamController<Set<String>>.broadcast();
+
+  Set<String> get keys => Set.unmodifiable(_keys);
+
+  void _emit() => _controller.add(Set.unmodifiable(_keys));
+
+  @override
+  Stream<Set<String>> watchDismissedKeys(String uid) async* {
+    yield Set.unmodifiable(_keys);
+    yield* _controller.stream;
+  }
+
+  @override
+  Future<void> dismiss(String uid, String needId, String listingId) async {
+    _keys.add(suggestionDismissalKey(needId, listingId));
+    _emit();
+  }
+
+  @override
+  Future<void> undoDismiss(String uid, String needId, String listingId) async {
+    _keys.remove(suggestionDismissalKey(needId, listingId));
+    _emit();
+  }
+
+  void dispose() {
+    unawaited(_controller.close());
+  }
+}
+
+class FakeReportOptionsRepository implements ReportOptionsRepository {
+  FakeReportOptionsRepository({this.bundle = ReportOptionsBundle.fallback});
+
+  final ReportOptionsBundle bundle;
+
+  @override
+  Future<ReportOptionsBundle> fetchReportOptions() async => bundle;
+}
+
+class FakeReportRepository implements ReportRepository {
+  final List<ReportDraft> submitted = [];
+
+  @override
+  Future<void> submitReport(ReportDraft draft) async {
+    submitted.add(draft);
   }
 }
