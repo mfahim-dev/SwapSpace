@@ -14,6 +14,11 @@ import '../../core/widgets/swap_badge.dart';
 import '../../core/widgets/swap_empty_state.dart';
 import '../../core/widgets/swap_notice.dart';
 import '../auth/auth_provider.dart';
+import '../exchanges/exchange_model.dart';
+import '../exchanges/exchange_options_model.dart';
+import '../exchanges/exchange_options_repository.dart';
+import '../exchanges/exchange_repository.dart';
+import '../exchanges/exchange_status_badge.dart';
 import '../listings/listing_repository.dart';
 import '../meta/listing_meta_model.dart';
 import '../meta/listing_meta_repository.dart';
@@ -39,11 +44,19 @@ class HomeScreen extends ConsumerWidget {
     final myListings = ref.watch(myListingsProvider).valueOrNull ?? const [];
     final myNeeds = ref.watch(myNeedsProvider).valueOrNull ?? const [];
     final savedPosts = ref.watch(mySavedPostsProvider).valueOrNull ?? const [];
+    final myExchanges =
+        ref.watch(myExchangesProvider).valueOrNull ?? const <ExchangeModel>[];
+    final exchangeOptions =
+        ref.watch(exchangeOptionsProvider).valueOrNull ??
+        ExchangeOptionsBundle.fallback;
+    final uid = authUser?.uid ?? '';
+    final openExchangesCount = myExchanges.where((e) => e.isOpen).length;
+    final actionNeededExchanges = myExchanges
+        .where((e) => e.needsViewerAction(uid))
+        .toList(growable: false);
 
     final myActiveCount = myListings.where((l) => l.isActive).length +
         myNeeds.where((n) => n.isOpen).length;
-    final openNeedsCount =
-        (ref.watch(openNeedsProvider).valueOrNull ?? const []).length;
     final savedIds = savedPosts.map((s) => s.postId).toSet();
 
     final displayName = profile?.effectiveName ??
@@ -119,9 +132,10 @@ class HomeScreen extends ConsumerWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: _OverviewTile(
-                      count: openNeedsCount,
-                      label: 'Campus needs',
-                      onTap: () => context.goNamed(AppRoutes.browse),
+                      count: openExchangesCount,
+                      label: 'Exchanges',
+                      highlighted: actionNeededExchanges.isNotEmpty,
+                      onTap: () => context.goNamed(AppRoutes.exchanges),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -135,6 +149,68 @@ class HomeScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            if (actionNeededExchanges.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  Text('Needs your action', style: textTheme.headlineMedium),
+                  TextButton(
+                    onPressed: () => context.goNamed(AppRoutes.exchanges),
+                    child: const Text('All exchanges →'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              for (final ex in actionNeededExchanges.take(3)) ...[
+                Card(
+                  clipBehavior: Clip.antiAlias,
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    title: Text(
+                      ex.listingTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleSmall,
+                    ),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          ExchangeStatusBadge(
+                            status: ex.status,
+                            options: exchangeOptions,
+                          ),
+                          Text(
+                            ex.otherNameFor(uid),
+                            style: textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    trailing: Icon(
+                      LucideIcons.chevronRight,
+                      size: 18,
+                      color: c.textMuted,
+                    ),
+                    onTap: () => context.pushNamed(
+                      AppRoutes.exchangeDetail,
+                      pathParameters: {'id': ex.id},
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ],
             const SizedBox(height: 28),
             Wrap(
               alignment: WrapAlignment.spaceBetween,

@@ -5,6 +5,10 @@ import 'package:swapspace_mobile/features/auth/auth_error_messages.dart';
 import 'package:swapspace_mobile/features/auth/auth_repository.dart';
 import 'package:swapspace_mobile/features/auth/auth_user.dart';
 import 'package:swapspace_mobile/features/auth/mobile_otp_repository.dart';
+import 'package:swapspace_mobile/features/exchanges/exchange_model.dart';
+import 'package:swapspace_mobile/features/exchanges/exchange_options_model.dart';
+import 'package:swapspace_mobile/features/exchanges/exchange_options_repository.dart';
+import 'package:swapspace_mobile/features/exchanges/exchange_repository.dart';
 import 'package:swapspace_mobile/features/listings/listing_model.dart';
 import 'package:swapspace_mobile/features/listings/listing_repository.dart';
 import 'package:swapspace_mobile/features/meta/listing_meta_model.dart';
@@ -424,6 +428,634 @@ class FakeSavedRepository implements SavedRepository {
   Future<void> removeSaved(String uid, String postId) async {
     _items.removeWhere((s) => s.postId == postId);
     _emit();
+  }
+
+  void dispose() {
+    unawaited(_controller.close());
+  }
+}
+
+class FakeExchangeOptionsRepository implements ExchangeOptionsRepository {
+  FakeExchangeOptionsRepository({
+    this.bundle = ExchangeOptionsBundle.fallback,
+  });
+
+  final ExchangeOptionsBundle bundle;
+
+  @override
+  Future<ExchangeOptionsBundle> fetchExchangeOptions() async => bundle;
+}
+
+class FakeExchangeRepository implements ExchangeRepository {
+  FakeExchangeRepository({List<ExchangeModel> initial = const []})
+      : _items = List<ExchangeModel>.from(initial);
+
+  final List<ExchangeModel> _items;
+  final StreamController<List<ExchangeModel>> _controller =
+      StreamController<List<ExchangeModel>>.broadcast();
+  int _nextId = 1;
+
+  List<ExchangeModel> get items => List.unmodifiable(_items);
+
+  void _emit() => _controller.add(List.unmodifiable(_items));
+
+  @override
+  Stream<List<ExchangeModel>> watchMyExchanges(String uid) async* {
+    yield _items.where((e) => e.participants.contains(uid)).toList();
+    yield* _controller.stream.map(
+      (list) => list.where((e) => e.participants.contains(uid)).toList(),
+    );
+  }
+
+  @override
+  Stream<ExchangeModel?> watchExchange(String id) async* {
+    ExchangeModel? findIn(List<ExchangeModel> list) {
+      for (final e in list) {
+        if (e.id == id) return e;
+      }
+      return null;
+    }
+
+    yield findIn(_items);
+    yield* _controller.stream.map(findIn);
+  }
+
+  ExchangeModel _require(String id) {
+    final idx = _items.indexWhere((e) => e.id == id);
+    if (idx < 0) throw const ExchangeException('Exchange not found.');
+    return _items[idx];
+  }
+
+  void _replace(ExchangeModel updated) {
+    final idx = _items.indexWhere((e) => e.id == updated.id);
+    if (idx >= 0) {
+      _items[idx] = updated;
+      _emit();
+    }
+  }
+
+  @override
+  Future<ExchangeModel> proposeExchange({
+    required Listing listing,
+    required String requesterId,
+    required String requesterName,
+    required String mode,
+    required String note,
+    String? offeredListingId,
+    String? offeredListingTitle,
+    String? returnDueOn,
+  }) async {
+    if (listing.ownerId == requesterId) {
+      throw const ExchangeException('You cannot request your own listing.');
+    }
+    final hasOpen = _items.any(
+      (e) =>
+          e.listingId == listing.id &&
+          e.requesterId == requesterId &&
+          e.isOpen,
+    );
+    if (hasOpen) {
+      throw const ExchangeException(
+        'You already have an open request on this listing.',
+      );
+    }
+    final now = DateTime.now().toUtc();
+    final created = ExchangeModel(
+      id: 'ex-${_nextId++}',
+      listingId: listing.id,
+      listingTitle: listing.title,
+      listingType: listing.type,
+      listingCategorySlug: listing.categorySlug,
+      listingCategoryName: listing.categoryName,
+      requesterId: requesterId,
+      requesterName: requesterName,
+      ownerId: listing.ownerId,
+      ownerName: listing.ownerName,
+      participants: [requesterId, listing.ownerId],
+      mode: mode,
+      note: note.trim(),
+      status: ExchangeStatus.pending,
+      offeredListingId: offeredListingId,
+      offeredListingTitle: offeredListingTitle,
+      returnDueOn: returnDueOn,
+      events: [
+        ExchangeEvent(
+          type: 'requested',
+          actorId: requesterId,
+          actorName: requesterName,
+          at: now,
+        ),
+      ],
+      createdAt: now,
+      updatedAt: now,
+    );
+    _items.insert(0, created);
+    _emit();
+    return created;
+  }
+
+  @override
+  Future<void> acceptExchange({
+    required String exchangeId,
+    required String actorId,
+    required String actorName,
+  }) async {
+    final cur = _require(exchangeId);
+    if (!cur.canAccept(actorId)) {
+      throw const ExchangeException('Cannot accept.');
+    }
+    final now = DateTime.now().toUtc();
+    _replace(
+      ExchangeModel(
+        id: cur.id,
+        listingId: cur.listingId,
+        listingTitle: cur.listingTitle,
+        listingType: cur.listingType,
+        listingCategorySlug: cur.listingCategorySlug,
+        listingCategoryName: cur.listingCategoryName,
+        requesterId: cur.requesterId,
+        requesterName: cur.requesterName,
+        ownerId: cur.ownerId,
+        ownerName: cur.ownerName,
+        participants: cur.participants,
+        mode: cur.mode,
+        note: cur.note,
+        status: ExchangeStatus.accepted,
+        offeredListingId: cur.offeredListingId,
+        offeredListingTitle: cur.offeredListingTitle,
+        returnDueOn: cur.returnDueOn,
+        acceptedAt: now,
+        events: [
+          ...cur.events,
+          ExchangeEvent(
+            type: 'accepted',
+            actorId: actorId,
+            actorName: actorName,
+            at: now,
+          ),
+        ],
+        createdAt: cur.createdAt,
+        updatedAt: now,
+      ),
+    );
+  }
+
+  @override
+  Future<void> declineExchange({
+    required String exchangeId,
+    required String actorId,
+    required String actorName,
+    String? reason,
+  }) async {
+    final cur = _require(exchangeId);
+    if (!cur.canDecline(actorId)) {
+      throw const ExchangeException('Cannot decline.');
+    }
+    final now = DateTime.now().toUtc();
+    _replace(
+      ExchangeModel(
+        id: cur.id,
+        listingId: cur.listingId,
+        listingTitle: cur.listingTitle,
+        listingType: cur.listingType,
+        listingCategorySlug: cur.listingCategorySlug,
+        listingCategoryName: cur.listingCategoryName,
+        requesterId: cur.requesterId,
+        requesterName: cur.requesterName,
+        ownerId: cur.ownerId,
+        ownerName: cur.ownerName,
+        participants: cur.participants,
+        mode: cur.mode,
+        note: cur.note,
+        status: ExchangeStatus.rejected,
+        declineReason: reason,
+        endedAt: now,
+        events: [
+          ...cur.events,
+          ExchangeEvent(
+            type: 'rejected',
+            actorId: actorId,
+            actorName: actorName,
+            at: now,
+            detail: reason,
+          ),
+        ],
+        createdAt: cur.createdAt,
+        updatedAt: now,
+      ),
+    );
+  }
+
+  @override
+  Future<void> withdrawExchange({
+    required String exchangeId,
+    required String actorId,
+    required String actorName,
+  }) async {
+    final cur = _require(exchangeId);
+    if (!cur.canWithdraw(actorId)) {
+      throw const ExchangeException('Cannot withdraw.');
+    }
+    final now = DateTime.now().toUtc();
+    _replace(
+      ExchangeModel(
+        id: cur.id,
+        listingId: cur.listingId,
+        listingTitle: cur.listingTitle,
+        listingType: cur.listingType,
+        listingCategorySlug: cur.listingCategorySlug,
+        listingCategoryName: cur.listingCategoryName,
+        requesterId: cur.requesterId,
+        requesterName: cur.requesterName,
+        ownerId: cur.ownerId,
+        ownerName: cur.ownerName,
+        participants: cur.participants,
+        mode: cur.mode,
+        note: cur.note,
+        status: ExchangeStatus.cancelled,
+        endedAt: now,
+        events: [
+          ...cur.events,
+          ExchangeEvent(
+            type: 'withdrawn',
+            actorId: actorId,
+            actorName: actorName,
+            at: now,
+          ),
+        ],
+        createdAt: cur.createdAt,
+        updatedAt: now,
+      ),
+    );
+  }
+
+  @override
+  Future<void> cancelExchange({
+    required String exchangeId,
+    required String actorId,
+    required String actorName,
+    String? reason,
+  }) async {
+    final cur = _require(exchangeId);
+    if (!cur.canCancel(actorId)) {
+      throw const ExchangeException('Cannot cancel.');
+    }
+    final now = DateTime.now().toUtc();
+    _replace(
+      ExchangeModel(
+        id: cur.id,
+        listingId: cur.listingId,
+        listingTitle: cur.listingTitle,
+        listingType: cur.listingType,
+        listingCategorySlug: cur.listingCategorySlug,
+        listingCategoryName: cur.listingCategoryName,
+        requesterId: cur.requesterId,
+        requesterName: cur.requesterName,
+        ownerId: cur.ownerId,
+        ownerName: cur.ownerName,
+        participants: cur.participants,
+        mode: cur.mode,
+        note: cur.note,
+        status: ExchangeStatus.cancelled,
+        cancelReason: reason,
+        endedAt: now,
+        events: [
+          ...cur.events,
+          ExchangeEvent(
+            type: 'cancelled',
+            actorId: actorId,
+            actorName: actorName,
+            at: now,
+            detail: reason,
+          ),
+        ],
+        createdAt: cur.createdAt,
+        updatedAt: now,
+      ),
+    );
+  }
+
+  @override
+  Future<void> proposeMeeting({
+    required String exchangeId,
+    required String actorId,
+    required String actorName,
+    required String format,
+    String? spotId,
+    String? spotName,
+    DateTime? meetingAt,
+  }) async {
+    final cur = _require(exchangeId);
+    final now = DateTime.now().toUtc();
+    _replace(
+      ExchangeModel(
+        id: cur.id,
+        listingId: cur.listingId,
+        listingTitle: cur.listingTitle,
+        listingType: cur.listingType,
+        listingCategorySlug: cur.listingCategorySlug,
+        listingCategoryName: cur.listingCategoryName,
+        requesterId: cur.requesterId,
+        requesterName: cur.requesterName,
+        ownerId: cur.ownerId,
+        ownerName: cur.ownerName,
+        participants: cur.participants,
+        mode: cur.mode,
+        note: cur.note,
+        status: cur.status,
+        offeredListingId: cur.offeredListingId,
+        offeredListingTitle: cur.offeredListingTitle,
+        returnDueOn: cur.returnDueOn,
+        meeting: MeetingPlan(
+          format: format,
+          spotId: spotId,
+          spotName: spotName,
+          meetingAt: meetingAt,
+          proposedById: actorId,
+          proposedByName: actorName,
+          proposedAt: now,
+        ),
+        requesterContact: cur.requesterContact,
+        ownerContact: cur.ownerContact,
+        acceptedAt: cur.acceptedAt,
+        events: [
+          ...cur.events,
+          ExchangeEvent(
+            type: 'meeting_proposed',
+            actorId: actorId,
+            actorName: actorName,
+            at: now,
+          ),
+        ],
+        createdAt: cur.createdAt,
+        updatedAt: now,
+      ),
+    );
+  }
+
+  @override
+  Future<void> confirmMeeting({
+    required String exchangeId,
+    required String actorId,
+    required String actorName,
+  }) async {
+    final cur = _require(exchangeId);
+    final m = cur.meeting;
+    if (m == null) throw const ExchangeException('No meeting to confirm.');
+    final now = DateTime.now().toUtc();
+    _replace(
+      ExchangeModel(
+        id: cur.id,
+        listingId: cur.listingId,
+        listingTitle: cur.listingTitle,
+        listingType: cur.listingType,
+        listingCategorySlug: cur.listingCategorySlug,
+        listingCategoryName: cur.listingCategoryName,
+        requesterId: cur.requesterId,
+        requesterName: cur.requesterName,
+        ownerId: cur.ownerId,
+        ownerName: cur.ownerName,
+        participants: cur.participants,
+        mode: cur.mode,
+        note: cur.note,
+        status: cur.status,
+        offeredListingId: cur.offeredListingId,
+        offeredListingTitle: cur.offeredListingTitle,
+        returnDueOn: cur.returnDueOn,
+        meeting: MeetingPlan(
+          format: m.format,
+          spotId: m.spotId,
+          spotName: m.spotName,
+          meetingAt: m.meetingAt,
+          proposedById: m.proposedById,
+          proposedByName: m.proposedByName,
+          proposedAt: m.proposedAt,
+          confirmedById: actorId,
+          confirmedAt: now,
+        ),
+        requesterContact: cur.requesterContact,
+        ownerContact: cur.ownerContact,
+        acceptedAt: cur.acceptedAt,
+        events: [
+          ...cur.events,
+          ExchangeEvent(
+            type: 'meeting_confirmed',
+            actorId: actorId,
+            actorName: actorName,
+            at: now,
+          ),
+        ],
+        createdAt: cur.createdAt,
+        updatedAt: now,
+      ),
+    );
+  }
+
+  @override
+  Future<void> shareContact({
+    required String exchangeId,
+    required String actorId,
+    required String actorName,
+    String? whatsappE164,
+    String? instagramHandle,
+    bool shareUniEmail = false,
+    String? uniEmail,
+  }) async {
+    final cur = _require(exchangeId);
+    final now = DateTime.now().toUtc();
+    final share = ContactShare(
+      whatsappE164: whatsappE164,
+      instagramHandle: instagramHandle,
+      shareUniEmail: shareUniEmail,
+      uniEmail: shareUniEmail ? uniEmail : null,
+      sharedAt: now,
+    );
+    _replace(
+      ExchangeModel(
+        id: cur.id,
+        listingId: cur.listingId,
+        listingTitle: cur.listingTitle,
+        listingType: cur.listingType,
+        listingCategorySlug: cur.listingCategorySlug,
+        listingCategoryName: cur.listingCategoryName,
+        requesterId: cur.requesterId,
+        requesterName: cur.requesterName,
+        ownerId: cur.ownerId,
+        ownerName: cur.ownerName,
+        participants: cur.participants,
+        mode: cur.mode,
+        note: cur.note,
+        status: cur.status,
+        offeredListingId: cur.offeredListingId,
+        offeredListingTitle: cur.offeredListingTitle,
+        returnDueOn: cur.returnDueOn,
+        meeting: cur.meeting,
+        requesterContact: cur.isOwner(actorId) ? cur.requesterContact : share,
+        ownerContact: cur.isOwner(actorId) ? share : cur.ownerContact,
+        requesterConfirmedAt: cur.requesterConfirmedAt,
+        ownerConfirmedAt: cur.ownerConfirmedAt,
+        acceptedAt: cur.acceptedAt,
+        events: [
+          ...cur.events,
+          ExchangeEvent(
+            type: 'contact_shared',
+            actorId: actorId,
+            actorName: actorName,
+            at: now,
+          ),
+        ],
+        createdAt: cur.createdAt,
+        updatedAt: now,
+      ),
+    );
+  }
+
+  @override
+  Future<void> removeContact({
+    required String exchangeId,
+    required String actorId,
+    required String actorName,
+  }) async {
+    final cur = _require(exchangeId);
+    final now = DateTime.now().toUtc();
+    _replace(
+      ExchangeModel(
+        id: cur.id,
+        listingId: cur.listingId,
+        listingTitle: cur.listingTitle,
+        listingType: cur.listingType,
+        listingCategorySlug: cur.listingCategorySlug,
+        listingCategoryName: cur.listingCategoryName,
+        requesterId: cur.requesterId,
+        requesterName: cur.requesterName,
+        ownerId: cur.ownerId,
+        ownerName: cur.ownerName,
+        participants: cur.participants,
+        mode: cur.mode,
+        note: cur.note,
+        status: cur.status,
+        offeredListingId: cur.offeredListingId,
+        offeredListingTitle: cur.offeredListingTitle,
+        returnDueOn: cur.returnDueOn,
+        meeting: cur.meeting,
+        requesterContact: cur.isOwner(actorId) ? cur.requesterContact : null,
+        ownerContact: cur.isOwner(actorId) ? null : cur.ownerContact,
+        requesterConfirmedAt: cur.requesterConfirmedAt,
+        ownerConfirmedAt: cur.ownerConfirmedAt,
+        acceptedAt: cur.acceptedAt,
+        events: [
+          ...cur.events,
+          ExchangeEvent(
+            type: 'contact_removed',
+            actorId: actorId,
+            actorName: actorName,
+            at: now,
+          ),
+        ],
+        createdAt: cur.createdAt,
+        updatedAt: now,
+      ),
+    );
+  }
+
+  @override
+  Future<void> markInProgress({
+    required String exchangeId,
+    required String actorId,
+    required String actorName,
+  }) async {
+    final cur = _require(exchangeId);
+    final now = DateTime.now().toUtc();
+    _replace(
+      ExchangeModel(
+        id: cur.id,
+        listingId: cur.listingId,
+        listingTitle: cur.listingTitle,
+        listingType: cur.listingType,
+        listingCategorySlug: cur.listingCategorySlug,
+        listingCategoryName: cur.listingCategoryName,
+        requesterId: cur.requesterId,
+        requesterName: cur.requesterName,
+        ownerId: cur.ownerId,
+        ownerName: cur.ownerName,
+        participants: cur.participants,
+        mode: cur.mode,
+        note: cur.note,
+        status: ExchangeStatus.inProgress,
+        offeredListingId: cur.offeredListingId,
+        offeredListingTitle: cur.offeredListingTitle,
+        returnDueOn: cur.returnDueOn,
+        meeting: cur.meeting,
+        requesterContact: cur.requesterContact,
+        ownerContact: cur.ownerContact,
+        acceptedAt: cur.acceptedAt,
+        events: [
+          ...cur.events,
+          ExchangeEvent(
+            type: 'started',
+            actorId: actorId,
+            actorName: actorName,
+            at: now,
+          ),
+        ],
+        createdAt: cur.createdAt,
+        updatedAt: now,
+      ),
+    );
+  }
+
+  @override
+  Future<void> confirmCompletion({
+    required String exchangeId,
+    required String actorId,
+    required String actorName,
+  }) async {
+    final cur = _require(exchangeId);
+    final now = DateTime.now().toUtc();
+    final isOwner = cur.isOwner(actorId);
+    final ownerDone = isOwner || cur.ownerConfirmedAt != null;
+    final reqDone = !isOwner || cur.requesterConfirmedAt != null;
+    final completes = cur.isGiveAway ? reqDone : (ownerDone && reqDone);
+
+    _replace(
+      ExchangeModel(
+        id: cur.id,
+        listingId: cur.listingId,
+        listingTitle: cur.listingTitle,
+        listingType: cur.listingType,
+        listingCategorySlug: cur.listingCategorySlug,
+        listingCategoryName: cur.listingCategoryName,
+        requesterId: cur.requesterId,
+        requesterName: cur.requesterName,
+        ownerId: cur.ownerId,
+        ownerName: cur.ownerName,
+        participants: cur.participants,
+        mode: cur.mode,
+        note: cur.note,
+        status: completes ? ExchangeStatus.completed : cur.status,
+        offeredListingId: cur.offeredListingId,
+        offeredListingTitle: cur.offeredListingTitle,
+        returnDueOn: cur.returnDueOn,
+        meeting: cur.meeting,
+        requesterContact: cur.requesterContact,
+        ownerContact: cur.ownerContact,
+        requesterConfirmedAt: !isOwner ? now : cur.requesterConfirmedAt,
+        ownerConfirmedAt: isOwner ? now : cur.ownerConfirmedAt,
+        acceptedAt: cur.acceptedAt,
+        endedAt: completes ? now : cur.endedAt,
+        events: [
+          ...cur.events,
+          ExchangeEvent(
+            type: completes ? 'completed' : 'completion_confirmed',
+            actorId: actorId,
+            actorName: actorName,
+            at: now,
+          ),
+        ],
+        createdAt: cur.createdAt,
+        updatedAt: now,
+      ),
+    );
   }
 
   void dispose() {
