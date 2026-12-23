@@ -10,6 +10,14 @@ import '../../core/theme/swap_typography.dart';
 import '../../core/utils/campus_time.dart';
 import '../../core/widgets/swap_badge.dart';
 import '../../core/widgets/swap_empty_state.dart';
+import '../exchanges/exchange_options_model.dart';
+import '../exchanges/exchange_options_repository.dart';
+import '../meta/listing_meta_model.dart';
+import '../meta/listing_meta_repository.dart';
+import '../profile/campus_model.dart';
+import '../profile/campus_repository.dart';
+import '../reports/report_options_model.dart';
+import '../reports/report_options_repository.dart';
 import 'health_model.dart';
 import 'health_repository.dart';
 
@@ -30,8 +38,17 @@ class StatusScreen extends ConsumerWidget {
         title: const Text('System status'),
       ),
       body: RefreshIndicator(
-        onRefresh: () => ref.refresh(healthStatusProvider.future),
+        onRefresh: () async {
+          await Future.wait([
+            ref.refresh(healthStatusProvider.future),
+            ref.refresh(listingMetaProvider.future),
+            ref.refresh(profileMetaProvider.future),
+            ref.refresh(exchangeOptionsProvider.future),
+            ref.refresh(reportOptionsProvider.future),
+          ]);
+        },
         child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(20),
           children: [
             Text(
@@ -66,6 +83,8 @@ class StatusScreen extends ConsumerWidget {
                 onRefresh: () => ref.invalidate(healthStatusProvider),
               ),
             ),
+            const SizedBox(height: 16),
+            const _ConnectedServicesCard(),
             const SizedBox(height: 16),
             _EnvironmentCard(config: config),
           ],
@@ -128,18 +147,17 @@ class _StatusReportCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                SwapBadge(
-                  label: report.isOk ? 'All systems working' : 'Degraded',
-                  icon: report.isOk
-                      ? LucideIcons.circleCheck
-                      : LucideIcons.triangleAlert,
-                  tone: report.isOk
-                      ? SwapBadgeTone.success
-                      : SwapBadgeTone.warning,
-                ),
-              ],
+            Align(
+              alignment: Alignment.centerLeft,
+              child: SwapBadge(
+                label: report.isOk ? 'All systems working' : 'Degraded',
+                icon: report.isOk
+                    ? LucideIcons.circleCheck
+                    : LucideIcons.triangleAlert,
+                tone: report.isOk
+                    ? SwapBadgeTone.success
+                    : SwapBadgeTone.warning,
+              ),
             ),
             const SizedBox(height: 16),
             _FactRow(
@@ -183,6 +201,62 @@ class _StatusReportCard extends StatelessWidget {
     final hours = minutes ~/ 60;
     final remMinutes = minutes % 60;
     return '${hours}h ${remMinutes}m';
+  }
+}
+
+class _ConnectedServicesCard extends ConsumerWidget {
+  const _ConnectedServicesCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final listingMeta =
+        ref.watch(listingMetaProvider).valueOrNull ?? ListingMetaBundle.fallback;
+    final profileMeta =
+        ref.watch(profileMetaProvider).valueOrNull ?? ProfileMetaBundle.fallback;
+    final exchangeOpts =
+        ref.watch(exchangeOptionsProvider).valueOrNull ??
+        ExchangeOptionsBundle.fallback;
+    final reportOpts =
+        ref.watch(reportOptionsProvider).valueOrNull ??
+        ReportOptionsBundle.fallback;
+
+    String syncLabel(bool live) => live ? 'Live API synced' : 'Offline fallback';
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'CONNECTED WEB SERVICES',
+              style: SwapTypography.microLabel(c.textMuted),
+            ),
+            const SizedBox(height: 12),
+            _FactRow(
+              label: 'Categories & rules',
+              value: syncLabel(listingMeta.fromLiveApi),
+            ),
+            const Divider(height: 24),
+            _FactRow(
+              label: 'Campuses & profile',
+              value: syncLabel(profileMeta.fromLiveApi),
+            ),
+            const Divider(height: 24),
+            _FactRow(
+              label: 'Exchange options',
+              value: syncLabel(exchangeOpts.fromLiveApi),
+            ),
+            const Divider(height: 24),
+            _FactRow(
+              label: 'Safety report rules',
+              value: syncLabel(reportOpts.fromLiveApi),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

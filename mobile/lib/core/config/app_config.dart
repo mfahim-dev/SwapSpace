@@ -10,8 +10,8 @@ final class AppConfig {
   const AppConfig({
     required this.apiOrigin,
     required this.allowedEmailDomains,
-    this.appVersion = '0.9.0',
-    this.releaseStage = 'Beta',
+    this.appVersion = '1.0.0',
+    this.releaseStage = '',
   });
 
   factory AppConfig.fromEnvironment() {

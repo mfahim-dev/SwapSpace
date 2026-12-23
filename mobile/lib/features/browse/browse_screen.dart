@@ -136,8 +136,11 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isWide = constraints.maxWidth >= 680;
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        return RefreshIndicator(
+          onRefresh: () => ref.refresh(listingMetaProvider.future),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
           children: [
             Text(
               'CAMPUS CATALOGUE',
@@ -353,6 +356,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                 },
               ),
           ],
+          ),
         );
       },
     );

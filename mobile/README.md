@@ -40,11 +40,21 @@ cd mobile/ios && pod install && cd ..
 flutter run -d ios --dart-define-from-file=env.local.json
 ```
 
-## Checks
+## Implemented features (Slices F1–F6)
+
+- **Auth & Verification:** Firebase Auth campus email sign-up/login/reset + branded 6-digit email OTP verification via SwapSpace’s Express API (`/api/v1/mobile-otp/*`).
+- **Profile & Public People:** Real-time Firestore profile (`users/{uid}`), compressed avatar picker, live `/api/v1/campuses` & `/api/v1/profile-options`, and `/people/:uid`.
+- **Browse, Listings, Needs & Saved:** Real-time Firestore CRUD for `listings/{id}`, `needs/{id}`, and `users/{uid}/saved/{postId}` private study notes, Hero category art, availability picker, search/filter/sort, and live `/api/v1/categories` & `/api/v1/listing-options`.
+- **Exchanges:** Full tracked lifecycle (`pending` → `accepted` → `in_progress` → `completed` / `rejected` / `cancelled`) at `exchanges/{id}`, campus meeting planner, mutual-reveal contact sharing (prefilled from private profile, 7-day completion window), and live `/api/v1/exchange-options`.
+- **Suggestions & Safety Reporting:** Deterministic explainable suggestions (no `%` scores), verified mutual matches, `Not useful` + `Undo` (`users/{uid}/dismissedSuggestions/{key}`), and private Firestore `reports/{id}` powered by `/api/v1/report-options`.
+- **System Status & Themes:** Light/dark DESIGN.md v3 themes (persisted), Navigation Drawer, pull-to-refresh, and live API/Firebase status check (`/status`).
+
+## Checks & Release Build
 
 ```bash
 cd mobile
 flutter analyze --fatal-infos
 flutter test
-flutter build apk --debug
+flutter build apk --debug --dart-define-from-file=env.local.json
+flutter build apk --release --dart-define-from-file=env.local.json
 ```
