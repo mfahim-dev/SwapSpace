@@ -15,7 +15,11 @@ import '../../core/widgets/swap_notice.dart';
 import '../auth/auth_provider.dart';
 import '../meta/listing_meta_model.dart';
 import '../meta/listing_meta_repository.dart';
+import '../reports/report_options_model.dart';
+import '../reports/report_sheet.dart';
 import '../saved/saved_repository.dart';
+import '../suggestions/dismissed_suggestions_repository.dart';
+import '../suggestions/suggestion_card.dart';
 import 'need_model.dart';
 import 'need_repository.dart';
 
@@ -58,6 +62,19 @@ class NeedDetailScreen extends ConsumerWidget {
                 color: isSaved ? c.primary : c.text,
               ),
             ),
+          if (authUser != null &&
+              needAsync.valueOrNull != null &&
+              needAsync.valueOrNull!.ownerId != authUser.uid)
+            IconButton(
+              tooltip: 'Report need',
+              onPressed: () => showReportSheet(
+                context,
+                targetType: ReportTargetType.need,
+                targetId: needAsync.valueOrNull!.id,
+                targetLabel: needAsync.valueOrNull!.title,
+              ),
+              icon: Icon(LucideIcons.flag, size: 19, color: c.textMuted),
+            ),
         ],
       ),
       body: needAsync.when(
@@ -87,6 +104,9 @@ class NeedDetailScreen extends ConsumerWidget {
 
           final isOwn = authUser?.uid == need.ownerId;
           final availabilityLines = meta.describeAvailability(need.availability);
+          final suggestions = isOwn && need.isOpen
+              ? ref.watch(suggestionsForNeedProvider(need.id))
+              : const [];
 
           return Center(
             child: ConstrainedBox(
@@ -307,6 +327,33 @@ class NeedDetailScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  if (isOwn && need.isOpen) ...[
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        Icon(LucideIcons.sparkles, size: 18, color: c.primary),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Suggested offers',
+                            style: textTheme.headlineMedium,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    if (suggestions.isEmpty)
+                      const SwapNotice(
+                        tone: SwapNoticeTone.info,
+                        message:
+                            'No active campus offers match this need’s category and exchange modes yet. Matches appear here automatically.',
+                      )
+                    else
+                      for (final suggestion in suggestions) ...[
+                        SuggestionCard(suggestion: suggestion),
+                        const SizedBox(height: 12),
+                      ],
+                  ],
                   const SizedBox(height: 16),
                   const SwapNotice(
                     tone: SwapNoticeTone.info,

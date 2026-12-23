@@ -7,7 +7,10 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../features/auth/auth_provider.dart';
+import '../../features/exchanges/exchange_model.dart';
+import '../../features/exchanges/exchange_repository.dart';
 import '../../features/profile/profile_repository.dart';
+import '../../features/suggestions/dismissed_suggestions_repository.dart';
 import '../config/app_config.dart';
 import '../router/app_routes.dart';
 import '../theme/swap_colors.dart';
@@ -38,6 +41,13 @@ class SwapShellScaffold extends ConsumerWidget {
     final brightness = Theme.of(context).brightness;
     final authUser = ref.watch(currentAuthUserProvider);
     final profile = ref.watch(myProfileProvider).valueOrNull;
+    final myExchanges =
+        ref.watch(myExchangesProvider).valueOrNull ?? const <ExchangeModel>[];
+    final liveBadgeCount = authUser != null
+        ? myExchanges.where((e) => e.needsViewerAction(authUser.uid)).length
+        : 0;
+    final effectiveBadgeCount =
+        exchangesBadgeCount > 0 ? exchangesBadgeCount : liveBadgeCount;
     final avatarName = profile?.effectiveName ??
         authUser?.displayName ??
         (authUser != null ? emailName(authUser.email) : 'Student');
@@ -119,7 +129,7 @@ class SwapShellScaffold extends ConsumerWidget {
                   label: 'Exchanges',
                   icon: LucideIcons.arrowLeftRight,
                   selected: navigationShell.currentIndex == 3,
-                  badgeCount: exchangesBadgeCount,
+                  badgeCount: effectiveBadgeCount,
                   onTap: () => _goToBranch(3),
                 ),
                 _NavTabItem(
@@ -155,6 +165,7 @@ class _SwapNavigationDrawer extends ConsumerWidget {
     final config = ref.watch(appConfigProvider);
     final authUser = ref.watch(currentAuthUserProvider);
     final profile = ref.watch(myProfileProvider).valueOrNull;
+    final suggestionCount = ref.watch(mySuggestionsProvider).length;
 
     final displayName = profile?.effectiveName ??
         authUser?.displayName ??
@@ -224,6 +235,20 @@ class _SwapNavigationDrawer extends ConsumerWidget {
                           )
                         : null,
                     onTap: () => goNamed(AppRoutes.profile),
+                  ),
+                  ListTile(
+                    leading: Icon(
+                      LucideIcons.sparkles,
+                      size: 20,
+                      color: c.text,
+                    ),
+                    title: const Text('Suggestions'),
+                    subtitle: Text(
+                      suggestionCount > 0
+                          ? '$suggestionCount matching ${suggestionCount == 1 ? 'offer' : 'offers'} for your needs'
+                          : 'Matches for your open needs',
+                    ),
+                    onTap: () => goNamed(AppRoutes.suggestions),
                   ),
                   ListTile(
                     leading: Icon(

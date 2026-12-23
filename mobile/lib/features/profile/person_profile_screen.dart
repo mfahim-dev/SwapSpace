@@ -7,6 +7,9 @@ import '../../core/theme/swap_typography.dart';
 import '../../core/widgets/swap_avatar.dart';
 import '../../core/widgets/swap_badge.dart';
 import '../../core/widgets/swap_empty_state.dart';
+import '../auth/auth_provider.dart';
+import '../reports/report_options_model.dart';
+import '../reports/report_sheet.dart';
 import 'campus_model.dart';
 import 'campus_repository.dart';
 import 'profile_repository.dart';
@@ -25,12 +28,31 @@ class PersonProfileScreen extends ConsumerWidget {
     final c = context.colors;
     final textTheme = Theme.of(context).textTheme;
     final profileAsync = ref.watch(personProfileProvider(uid));
+    final authUser = ref.watch(currentAuthUserProvider);
     final meta =
         ref.watch(profileMetaProvider).valueOrNull ?? ProfileMetaBundle.fallback;
+    final loadedProfile = profileAsync.valueOrNull;
 
     return Scaffold(
       backgroundColor: c.bgAlt,
-      appBar: AppBar(title: const Text('Student profile')),
+      appBar: AppBar(
+        title: const Text('Student profile'),
+        actions: [
+          if (authUser != null &&
+              loadedProfile != null &&
+              authUser.uid != loadedProfile.uid)
+            IconButton(
+              tooltip: 'Report student',
+              onPressed: () => showReportSheet(
+                context,
+                targetType: ReportTargetType.user,
+                targetId: loadedProfile.uid,
+                targetLabel: loadedProfile.effectiveName,
+              ),
+              icon: Icon(LucideIcons.flag, size: 19, color: c.textMuted),
+            ),
+        ],
+      ),
       body: profileAsync.when(
         loading: () => Center(
           child: CircularProgressIndicator(color: c.primary),

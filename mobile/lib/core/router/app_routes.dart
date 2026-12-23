@@ -22,6 +22,7 @@ abstract final class AppRoutes {
   static const String editNeed = 'editNeed';
 
   static const String saved = 'saved';
+  static const String suggestions = 'suggestions';
   static const String profile = 'profile';
   static const String personProfile = 'personProfile';
   static const String help = 'help';

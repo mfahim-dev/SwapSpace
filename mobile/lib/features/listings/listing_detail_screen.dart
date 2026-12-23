@@ -18,6 +18,8 @@ import '../exchanges/exchange_repository.dart';
 import '../exchanges/request_exchange_sheet.dart';
 import '../meta/listing_meta_model.dart';
 import '../meta/listing_meta_repository.dart';
+import '../reports/report_options_model.dart';
+import '../reports/report_sheet.dart';
 import '../saved/saved_repository.dart';
 import 'listing_model.dart';
 import 'listing_repository.dart';
@@ -71,6 +73,19 @@ class ListingDetailScreen extends ConsumerWidget {
                 size: 20,
                 color: isSaved ? c.primary : c.text,
               ),
+            ),
+          if (authUser != null &&
+              listingAsync.valueOrNull != null &&
+              listingAsync.valueOrNull!.ownerId != authUser.uid)
+            IconButton(
+              tooltip: 'Report listing',
+              onPressed: () => showReportSheet(
+                context,
+                targetType: ReportTargetType.listing,
+                targetId: listingAsync.valueOrNull!.id,
+                targetLabel: listingAsync.valueOrNull!.title,
+              ),
+              icon: Icon(LucideIcons.flag, size: 19, color: c.textMuted),
             ),
         ],
       ),

@@ -25,6 +25,8 @@ import '../meta/listing_meta_repository.dart';
 import '../needs/need_repository.dart';
 import '../profile/profile_repository.dart';
 import '../saved/saved_repository.dart';
+import '../suggestions/dismissed_suggestions_repository.dart';
+import '../suggestions/suggestion_card.dart';
 
 /// HOME-01: Live campus dashboard powered by Cloud Firestore streams +
 /// SwapSpace Express API metadata.
@@ -54,6 +56,7 @@ class HomeScreen extends ConsumerWidget {
     final actionNeededExchanges = myExchanges
         .where((e) => e.needsViewerAction(uid))
         .toList(growable: false);
+    final suggestions = ref.watch(mySuggestionsProvider);
 
     final myActiveCount = myListings.where((l) => l.isActive).length +
         myNeeds.where((n) => n.isOpen).length;
@@ -209,6 +212,30 @@ class HomeScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
+              ],
+            ],
+            if (suggestions.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  Text('Suggested for you', style: textTheme.headlineMedium),
+                  TextButton(
+                    onPressed: () => context.pushNamed(AppRoutes.suggestions),
+                    child: const Text('All suggestions →'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              for (final suggestion in suggestions.take(2)) ...[
+                SuggestionCard(
+                  suggestion: suggestion,
+                  showNeedContext: true,
+                ),
+                const SizedBox(height: 10),
               ],
             ],
             const SizedBox(height: 28),
