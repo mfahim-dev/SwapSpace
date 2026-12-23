@@ -20,3 +20,10 @@ final currentAuthUserProvider = Provider<AuthUser?>((ref) {
   final asyncUser = ref.watch(authStateProvider);
   return asyncUser.valueOrNull ?? ref.watch(authRepositoryProvider).currentUser;
 });
+
+/// UIDs that completed 6-digit OTP verification during this app session.
+/// Prevents a brief router bounce back to `/verify-email` while the Firestore
+/// `myProfileProvider` stream catches up with `emailVerified: true`.
+final sessionVerifiedUidsProvider = StateProvider<Set<String>>(
+  (ref) => const <String>{},
+);

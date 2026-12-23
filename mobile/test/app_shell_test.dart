@@ -7,6 +7,8 @@ import 'package:swapspace_mobile/core/theme/swap_colors.dart';
 import 'package:swapspace_mobile/core/theme/theme_provider.dart';
 import 'package:swapspace_mobile/features/auth/auth_provider.dart';
 import 'package:swapspace_mobile/features/auth/auth_user.dart';
+import 'package:swapspace_mobile/features/exchanges/exchange_options_repository.dart';
+import 'package:swapspace_mobile/features/exchanges/exchange_repository.dart';
 import 'package:swapspace_mobile/features/listings/listing_repository.dart';
 import 'package:swapspace_mobile/features/meta/listing_meta_repository.dart';
 import 'package:swapspace_mobile/features/needs/need_repository.dart';
@@ -46,6 +48,10 @@ List<Override> _signedInOverrides({
     profileRepositoryProvider.overrideWithValue(profile),
     campusRepositoryProvider.overrideWithValue(FakeCampusRepository()),
     listingMetaRepositoryProvider.overrideWithValue(FakeListingMetaRepository()),
+    exchangeOptionsRepositoryProvider.overrideWithValue(
+      FakeExchangeOptionsRepository(),
+    ),
+    exchangeRepositoryProvider.overrideWithValue(FakeExchangeRepository()),
     listingRepositoryProvider.overrideWithValue(listings),
     needRepositoryProvider.overrideWithValue(needs),
     savedRepositoryProvider.overrideWithValue(saved),
@@ -131,9 +137,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Offer something'), findsOneWidget);
 
-    await tester.tap(find.text('Exchanges'));
+    await tester.tap(find.text('Exchanges').last);
     await tester.pumpAndSettle();
-    expect(find.text('Exchanges is next'), findsOneWidget);
+    expect(find.text('TRACKED LIFECYCLE'), findsOneWidget);
 
     await tester.tap(find.text('My posts'));
     await tester.pumpAndSettle();

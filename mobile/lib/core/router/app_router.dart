@@ -1,9 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:flutter/material.dart';
 
 import '../../features/auth/auth_provider.dart';
 import '../../features/auth/forgot_password_screen.dart';
@@ -12,10 +11,11 @@ import '../../features/auth/signup_screen.dart';
 import '../../features/auth/verify_email_screen.dart';
 import '../../features/auth/welcome_screen.dart';
 import '../../features/browse/browse_screen.dart';
+import '../../features/exchanges/exchange_detail_screen.dart';
+import '../../features/exchanges/exchanges_screen.dart';
 import '../../features/help/help_screen.dart';
 import '../../features/help/privacy_screen.dart';
 import '../../features/home/home_screen.dart';
-import '../../features/home/skeleton_tab_screen.dart';
 import '../../features/listings/listing_detail_screen.dart';
 import '../../features/listings/listing_form_screen.dart';
 import '../../features/my_posts/my_posts_screen.dart';
@@ -76,12 +76,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   final authRepo = ref.watch(authRepositoryProvider);
   final refreshListenable = _RouterRefreshNotifier(authRepo.authStateChanges());
   ref.listen(myProfileProvider, (_, _) => refreshListenable.ping());
+  ref.listen(sessionVerifiedUidsProvider, (_, _) => refreshListenable.ping());
   ref.onDispose(refreshListenable.dispose);
 
   bool isUserVerified() {
     final user = authRepo.currentUser;
     if (user == null) return false;
     if (user.emailVerified) return true;
+    if (ref.read(sessionVerifiedUidsProvider).contains(user.uid)) return true;
     final profile = ref.read(myProfileProvider).valueOrNull;
     return profile?.emailVerified == true;
   }
@@ -180,14 +182,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 name: AppRoutes.exchanges,
                 path: '/exchanges',
-                builder: (context, state) => const SkeletonTabScreen(
-                  eyebrow: 'Tracked lifecycle',
-                  title: 'Exchanges',
-                  description:
-                      'Follow requests from pending to completed, agree on a campus spot and time, and share contacts by choice.',
-                  icon: LucideIcons.arrowLeftRight,
-                  plannedSlice: 'Slice F4',
-                ),
+                builder: (context, state) => const ExchangesScreen(),
               ),
             ],
           ),
@@ -244,6 +239,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => NeedFormScreen(
           needId: state.pathParameters['id'],
+        ),
+      ),
+      GoRoute(
+        name: AppRoutes.exchangeDetail,
+        path: '/exchanges/:id',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => ExchangeDetailScreen(
+          exchangeId: state.pathParameters['id'] ?? '',
         ),
       ),
       GoRoute(

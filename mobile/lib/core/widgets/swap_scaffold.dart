@@ -20,7 +20,7 @@ import 'swap_brand_mark.dart';
 /// Shared signed-in app shell matching DESIGN.md v3 §14 phone layout +
 /// MAD Navigation Drawer requirement:
 /// - Top bar: Menu (opens Drawer) · SwapSpace brand · theme toggle · profile avatar.
-/// - Navigation Drawer: student header, Profile, System Status, Help, Privacy, Theme, Log out.
+/// - Navigation Drawer: student header, Profile, Saved posts, System Status, Help, Privacy, Log out.
 /// - Bottom tab bar: Home · Browse · Post (filled blue pill) · Exchanges · My posts.
 class SwapShellScaffold extends ConsumerWidget {
   const SwapShellScaffold({
@@ -152,7 +152,6 @@ class _SwapNavigationDrawer extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final textTheme = Theme.of(context).textTheme;
-    final brightness = Theme.of(context).brightness;
     final config = ref.watch(appConfigProvider);
     final authUser = ref.watch(currentAuthUserProvider);
     final profile = ref.watch(myProfileProvider).valueOrNull;
@@ -263,21 +262,6 @@ class _SwapNavigationDrawer extends ConsumerWidget {
                     ),
                     title: const Text('Privacy'),
                     onTap: () => goNamed(AppRoutes.privacy),
-                  ),
-                  const Divider(height: 24),
-                  SwitchListTile(
-                    secondary: Icon(
-                      brightness == Brightness.dark
-                          ? LucideIcons.moon
-                          : LucideIcons.sun,
-                      size: 20,
-                      color: c.text,
-                    ),
-                    title: const Text('Dark theme'),
-                    value: brightness == Brightness.dark,
-                    onChanged: (_) {
-                      ref.read(themeModeProvider.notifier).toggle(brightness);
-                    },
                   ),
                 ],
               ),

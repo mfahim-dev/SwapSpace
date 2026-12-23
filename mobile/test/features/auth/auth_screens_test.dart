@@ -6,11 +6,15 @@ import 'package:swapspace_mobile/app.dart';
 import 'package:swapspace_mobile/core/theme/theme_provider.dart';
 import 'package:swapspace_mobile/features/auth/auth_error_messages.dart';
 import 'package:swapspace_mobile/features/auth/auth_provider.dart';
+import 'package:swapspace_mobile/features/auth/auth_user.dart';
 import 'package:swapspace_mobile/features/auth/mobile_otp_repository.dart';
+import 'package:swapspace_mobile/features/exchanges/exchange_options_repository.dart';
+import 'package:swapspace_mobile/features/exchanges/exchange_repository.dart';
 import 'package:swapspace_mobile/features/listings/listing_repository.dart';
 import 'package:swapspace_mobile/features/meta/listing_meta_repository.dart';
 import 'package:swapspace_mobile/features/needs/need_repository.dart';
 import 'package:swapspace_mobile/features/profile/campus_repository.dart';
+import 'package:swapspace_mobile/features/profile/profile_model.dart';
 import 'package:swapspace_mobile/features/profile/profile_repository.dart';
 import 'package:swapspace_mobile/features/saved/saved_repository.dart';
 
@@ -177,6 +181,75 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('New on campus'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Already-verified returning student lands on Home without sending a duplicate OTP email',
+    (tester) async {
+      _usePhoneViewport(tester);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final fakeAuth = FakeAuthRepository(
+        initialUser: const AuthUser(
+          uid: 'u-verified',
+          email: 'fa23-bcs-099@cuiatd.edu.pk',
+          emailVerified: false, // Verified via SwapSpace OTP in Firestore, not Firebase link
+          displayName: 'Ali R.',
+        ),
+      );
+      final fakeOtp = FakeMobileOtpRepository();
+      final fakeProfile = FakeProfileRepository(
+        initial: {
+          'u-verified': const StudentProfile(
+            uid: 'u-verified',
+            email: 'fa23-bcs-099@cuiatd.edu.pk',
+            displayName: 'Ali R.',
+            emailVerified: true,
+            campusId: 'main',
+            campusName: 'Main campus',
+          ),
+        },
+      );
+      final fakeListings = FakeListingRepository();
+      final fakeNeeds = FakeNeedRepository();
+      final fakeSaved = FakeSavedRepository();
+      final fakeExchanges = FakeExchangeRepository();
+      addTearDown(() {
+        fakeAuth.dispose();
+        fakeProfile.dispose();
+        fakeListings.dispose();
+        fakeNeeds.dispose();
+        fakeSaved.dispose();
+        fakeExchanges.dispose();
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            authRepositoryProvider.overrideWithValue(fakeAuth),
+            mobileOtpRepositoryProvider.overrideWithValue(fakeOtp),
+            profileRepositoryProvider.overrideWithValue(fakeProfile),
+            campusRepositoryProvider.overrideWithValue(FakeCampusRepository()),
+            listingMetaRepositoryProvider.overrideWithValue(
+              FakeListingMetaRepository(),
+            ),
+            exchangeOptionsRepositoryProvider.overrideWithValue(
+              FakeExchangeOptionsRepository(),
+            ),
+            exchangeRepositoryProvider.overrideWithValue(fakeExchanges),
+            listingRepositoryProvider.overrideWithValue(fakeListings),
+            needRepositoryProvider.overrideWithValue(fakeNeeds),
+            savedRepositoryProvider.overrideWithValue(fakeSaved),
+          ],
+          child: const SwapSpaceApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('New on campus'), findsOneWidget);
+      expect(fakeOtp.sendCount, 0);
     },
   );
 }

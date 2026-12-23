@@ -13,6 +13,9 @@ import '../../core/widgets/swap_badge.dart';
 import '../../core/widgets/swap_empty_state.dart';
 import '../../core/widgets/swap_notice.dart';
 import '../auth/auth_provider.dart';
+import '../exchanges/exchange_model.dart';
+import '../exchanges/exchange_repository.dart';
+import '../exchanges/request_exchange_sheet.dart';
 import '../meta/listing_meta_model.dart';
 import '../meta/listing_meta_repository.dart';
 import '../saved/saved_repository.dart';
@@ -37,6 +40,16 @@ class ListingDetailScreen extends ConsumerWidget {
     final authUser = ref.watch(currentAuthUserProvider);
     final savedList = ref.watch(mySavedPostsProvider).valueOrNull ?? const [];
     final isSaved = savedList.any((s) => s.postId == listingId);
+    final myExchanges =
+        ref.watch(myExchangesProvider).valueOrNull ?? const <ExchangeModel>[];
+    final openExchange = myExchanges.cast<ExchangeModel?>().firstWhere(
+      (e) =>
+          e != null &&
+          e.listingId == listingId &&
+          e.requesterId == authUser?.uid &&
+          e.isOpen,
+      orElse: () => null,
+    );
 
     return Scaffold(
       backgroundColor: c.bgAlt,
@@ -249,26 +262,39 @@ class ListingDetailScreen extends ConsumerWidget {
                             SizedBox(
                               width: double.infinity,
                               child: FilledButton.icon(
-                                onPressed: listing.isActive
-                                    ? () {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                              'Exchange requests arrive in Slice F4 — bookmark this post to find it fast.',
-                                            ),
-                                          ),
-                                        );
-                                      }
-                                    : null,
+                                onPressed: openExchange != null
+                                    ? () => context.pushNamed(
+                                        AppRoutes.exchangeDetail,
+                                        pathParameters: {'id': openExchange.id},
+                                      )
+                                    : (listing.isActive
+                                        ? () async {
+                                            final createdId =
+                                                await showRequestExchangeSheet(
+                                              context,
+                                              listing: listing,
+                                            );
+                                            if (createdId != null &&
+                                                context.mounted) {
+                                              await context.pushNamed(
+                                                AppRoutes.exchangeDetail,
+                                                pathParameters: {
+                                                  'id': createdId,
+                                                },
+                                              );
+                                            }
+                                          }
+                                        : null),
                                 icon: const Icon(
                                   LucideIcons.arrowLeftRight,
                                   size: 18,
                                 ),
                                 label: Text(
-                                  listing.isActive
-                                      ? 'Request exchange'
-                                      : 'Listing archived',
+                                  openExchange != null
+                                      ? 'View open exchange'
+                                      : (listing.isActive
+                                          ? 'Request exchange'
+                                          : 'Listing archived'),
                                 ),
                               ),
                             ),

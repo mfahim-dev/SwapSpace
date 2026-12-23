@@ -10,6 +10,7 @@ abstract final class AppRoutes {
   static const String browse = 'browse';
   static const String post = 'post';
   static const String exchanges = 'exchanges';
+  static const String exchangeDetail = 'exchangeDetail';
   static const String myPosts = 'myPosts';
 
   static const String newListing = 'newListing';
