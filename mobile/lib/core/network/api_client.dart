@@ -6,8 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/app_config.dart';
 import 'api_error.dart';
 
-/// Supplies and refreshes the Supabase Bearer JWT for protected API calls.
-/// Slice F1 uses [NullTokenProvider]; Slice F2 wires this to `supabase_flutter`.
+/// Supplies and refreshes an optional Bearer JWT for authenticated API calls.
+/// Public SwapSpace web service endpoints (`/health`, `/categories`, `/campuses`,
+/// `/listing-options`, `/exchange-options`, `/report-options`, `/mobile-otp/*`)
+/// run with `auth: false`.
 abstract interface class TokenProvider {
   Future<String?> getAccessToken();
   Future<String?> refreshAccessToken();

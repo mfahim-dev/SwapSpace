@@ -7,6 +7,7 @@ import '../../core/theme/swap_colors.dart';
 import '../../core/utils/display_email.dart';
 import '../../core/widgets/swap_badge.dart';
 import '../../core/widgets/swap_notice.dart';
+import '../profile/profile_repository.dart';
 import 'exchange_model.dart';
 import 'exchange_options_model.dart';
 import 'exchange_repository.dart';
@@ -337,11 +338,12 @@ class _ShareContactSheetState extends ConsumerState<_ShareContactSheet> {
   @override
   void initState() {
     super.initState();
+    final savedProfile = ref.read(myProfileProvider).valueOrNull;
     _whatsappCtrl = TextEditingController(
-      text: widget.existing?.whatsappE164 ?? '',
+      text: widget.existing?.whatsappE164 ?? savedProfile?.whatsapp ?? '',
     );
     _instaCtrl = TextEditingController(
-      text: widget.existing?.instagramHandle ?? '',
+      text: widget.existing?.instagramHandle ?? savedProfile?.instagram ?? '',
     );
     _shareUniEmail = widget.existing?.shareUniEmail ?? false;
   }

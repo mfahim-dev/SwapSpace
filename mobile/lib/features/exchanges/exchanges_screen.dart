@@ -67,8 +67,16 @@ class _ExchangesScreenState extends ConsumerState<ExchangesScreen> {
         })
         .toList(growable: false);
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+    return RefreshIndicator(
+      onRefresh: () async {
+        await Future.wait([
+          ref.refresh(exchangeOptionsProvider.future),
+          ref.refresh(listingMetaProvider.future),
+        ]);
+      },
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
       children: [
         Text(
           'TRACKED LIFECYCLE',
@@ -181,6 +189,7 @@ class _ExchangesScreenState extends ConsumerState<ExchangesScreen> {
           },
         ),
       ],
+      ),
     );
   }
 }

@@ -71,8 +71,16 @@ class HomeScreen extends ConsumerWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isWide = constraints.maxWidth >= 680;
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+        return RefreshIndicator(
+          onRefresh: () async {
+            await Future.wait([
+              ref.refresh(listingMetaProvider.future),
+              ref.refresh(exchangeOptionsProvider.future),
+            ]);
+          },
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
           children: [
             Row(
               children: [
@@ -341,6 +349,7 @@ class HomeScreen extends ConsumerWidget {
               ),
             ],
           ],
+          ),
         );
       },
     );

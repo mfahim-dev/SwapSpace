@@ -8,6 +8,7 @@ import '../../core/theme/swap_colors.dart';
 import '../../core/theme/swap_typography.dart';
 import '../../core/widgets/swap_badge.dart';
 import '../../core/widgets/swap_empty_state.dart';
+import '../meta/listing_meta_repository.dart';
 import '../needs/need_model.dart';
 import '../needs/need_repository.dart';
 import 'dismissed_suggestions_repository.dart';
@@ -82,8 +83,11 @@ class SuggestionsScreen extends ConsumerWidget {
                 );
               }
 
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
+              return RefreshIndicator(
+                onRefresh: () => ref.refresh(listingMetaProvider.future),
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
                 children: [
                   Text(
                     'EXPLAINABLE MATCHES',
@@ -133,6 +137,7 @@ class SuggestionsScreen extends ConsumerWidget {
                       const SizedBox(height: 10),
                     ],
                 ],
+                ),
               );
             },
           ),
