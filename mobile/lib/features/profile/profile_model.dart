@@ -23,10 +23,15 @@ final class StudentProfile {
     this.updatedAt,
   });
 
-  factory StudentProfile.fromMap(String uid, Map<String, dynamic> data) {
-    final contacts = data['savedContacts'] is Map<String, dynamic>
+  factory StudentProfile.fromMap(
+    String uid,
+    Map<String, dynamic> data, {
+    Map<String, dynamic>? privateContacts,
+  }) {
+    final legacyContacts = data['savedContacts'] is Map<String, dynamic>
         ? data['savedContacts'] as Map<String, dynamic>
         : const <String, dynamic>{};
+    final contacts = privateContacts ?? legacyContacts;
 
     return StudentProfile(
       uid: uid,
@@ -80,6 +85,7 @@ final class StudentProfile {
 
   String get formattedEmail => displayEmail(email);
 
+  /// Public profile fields stored on `users/{uid}` (never includes private contacts).
   Map<String, dynamic> toUpdateMap() {
     return {
       'email': email.toLowerCase(),
@@ -91,11 +97,35 @@ final class StudentProfile {
       'programme': _cleanOptional(programme),
       'semester': _cleanOptional(semester),
       'languages': languages,
-      'savedContacts': {
-        'whatsapp': _cleanOptional(whatsapp),
-        'instagram': _cleanOptional(instagram),
-      },
     };
+  }
+
+  /// Owner-only prefill contacts stored in `users/{uid}/private/contacts`.
+  Map<String, dynamic> toPrivateContactsMap() {
+    return {
+      'whatsapp': _cleanOptional(whatsapp),
+      'instagram': _cleanOptional(instagram),
+    };
+  }
+
+  /// Returns a copy with private contact fields cleared (for public profile views).
+  StudentProfile withoutPrivateContacts() {
+    return StudentProfile(
+      uid: uid,
+      email: email,
+      displayName: displayName,
+      emailVerified: emailVerified,
+      campusId: campusId,
+      campusName: campusName,
+      headline: headline,
+      bio: bio,
+      programme: programme,
+      semester: semester,
+      languages: languages,
+      photoBase64: photoBase64,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+    );
   }
 
   StudentProfile copyWith({

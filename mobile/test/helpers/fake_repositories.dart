@@ -160,6 +160,12 @@ class FakeProfileRepository implements ProfileRepository {
 
   @override
   Stream<StudentProfile?> watchProfile(String uid) async* {
+    yield _store[uid]?.withoutPrivateContacts();
+    yield* _controllerFor(uid).stream.map((p) => p?.withoutPrivateContacts());
+  }
+
+  @override
+  Stream<StudentProfile?> watchOwnProfile(String uid) async* {
     yield _store[uid];
     yield* _controllerFor(uid).stream;
   }

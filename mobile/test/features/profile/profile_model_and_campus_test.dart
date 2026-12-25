@@ -53,9 +53,51 @@ void main() {
       final complete = incomplete.copyWith(
         campusId: 'main',
         campusName: 'Main campus',
+        whatsapp: '+923001234567',
+        instagram: 'fahim.dev',
       );
       expect(complete.isComplete, isTrue);
-      expect(complete.toUpdateMap()['campusId'], 'main');
+
+      final publicMap = complete.toUpdateMap();
+      expect(publicMap['campusId'], 'main');
+      expect(publicMap.containsKey('savedContacts'), isFalse);
+      expect(publicMap.containsKey('whatsapp'), isFalse);
+      expect(publicMap.containsKey('instagram'), isFalse);
+
+      final privateMap = complete.toPrivateContactsMap();
+      expect(privateMap['whatsapp'], '+923001234567');
+      expect(privateMap['instagram'], 'fahim.dev');
+
+      final stripped = complete.withoutPrivateContacts();
+      expect(stripped.whatsapp, isNull);
+      expect(stripped.instagram, isNull);
+      expect(stripped.displayName, 'Muhammad Fahim');
+      expect(stripped.campusId, 'main');
+    });
+
+    test('prefers privateContacts over legacy savedContacts and falls back cleanly', () {
+      final migrated = StudentProfile.fromMap(
+        'u1',
+        {
+          'email': 'sp24-bcs-084@cuiatd.edu.pk',
+          'displayName': 'Muhammad Fahim',
+          'savedContacts': {'whatsapp': '+923000000000', 'instagram': 'old'},
+        },
+        privateContacts: {
+          'whatsapp': '+923001112223',
+          'instagram': 'new_handle',
+        },
+      );
+      expect(migrated.whatsapp, '+923001112223');
+      expect(migrated.instagram, 'new_handle');
+
+      final legacy = StudentProfile.fromMap('u1', {
+        'email': 'sp24-bcs-084@cuiatd.edu.pk',
+        'displayName': 'Muhammad Fahim',
+        'savedContacts': {'whatsapp': '+923000000000', 'instagram': 'old'},
+      });
+      expect(legacy.whatsapp, '+923000000000');
+      expect(legacy.instagram, 'old');
     });
   });
 

@@ -92,7 +92,6 @@ class FirebaseAuthRepository implements AuthRepository {
         'semester': null,
         'languages': <String>[],
         'photoBase64': null,
-        'savedContacts': {'whatsapp': null, 'instagram': null},
         'createdAt': now,
         'updatedAt': now,
       }, SetOptions(merge: true));
@@ -155,7 +154,6 @@ class FirebaseAuthRepository implements AuthRepository {
           'semester': null,
           'languages': <String>[],
           'photoBase64': null,
-          'savedContacts': {'whatsapp': null, 'instagram': null},
           'createdAt': now,
           'updatedAt': now,
         }, SetOptions(merge: true));
