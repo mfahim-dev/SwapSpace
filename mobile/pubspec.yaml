@@ -33,6 +33,10 @@ dependencies:
   image_picker: ^1.1.2
   # Opens revealed WhatsApp, Instagram, and mailto links in external apps.
   url_launcher: ^6.3.1
+  # Schedules local 30-minute campus meeting reminders (no paid backend needed).
+  flutter_local_notifications: ^19.0.0
+  # Timezone support required by flutter_local_notifications zoned scheduling.
+  timezone: ^0.10.0
 
 dev_dependencies:
   flutter_test:

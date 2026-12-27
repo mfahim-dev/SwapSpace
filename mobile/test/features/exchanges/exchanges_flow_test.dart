@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:swapspace_mobile/core/notifications/meeting_reminder_service.dart';
 import 'package:swapspace_mobile/core/theme/swap_theme.dart';
 import 'package:swapspace_mobile/core/theme/theme_provider.dart';
 import 'package:swapspace_mobile/core/utils/external_link_launcher.dart';
@@ -9,6 +10,7 @@ import 'package:swapspace_mobile/features/auth/auth_provider.dart';
 import 'package:swapspace_mobile/features/auth/auth_user.dart';
 import 'package:swapspace_mobile/features/exchanges/exchange_contact_card.dart';
 import 'package:swapspace_mobile/features/exchanges/exchange_detail_screen.dart';
+import 'package:swapspace_mobile/features/exchanges/exchange_meeting_card.dart';
 import 'package:swapspace_mobile/features/exchanges/exchange_model.dart';
 import 'package:swapspace_mobile/features/exchanges/exchange_options_model.dart';
 import 'package:swapspace_mobile/features/exchanges/exchange_options_repository.dart';
@@ -30,6 +32,33 @@ class _RecordingLinkLauncher implements ExternalLinkLauncher {
   Future<bool> open(Uri uri) async {
     launched.add(uri);
     return result;
+  }
+}
+
+class _FakeReminderService implements MeetingReminderService {
+  _FakeReminderService({this.nextResult = ReminderScheduleResult.scheduled});
+
+  ReminderScheduleResult nextResult;
+  final List<String> scheduledIds = [];
+  final List<String> cancelledIds = [];
+
+  @override
+  Future<ReminderScheduleResult> scheduleMeetingReminder({
+    required String exchangeId,
+    required String listingTitle,
+    required String otherName,
+    required DateTime meetingAtUtc,
+    String? spotName,
+  }) async {
+    if (nextResult == ReminderScheduleResult.scheduled) {
+      scheduledIds.add(exchangeId);
+    }
+    return nextResult;
+  }
+
+  @override
+  Future<void> cancelMeetingReminder(String exchangeId) async {
+    cancelledIds.add(exchangeId);
   }
 }
 
@@ -384,6 +413,122 @@ void main() {
 
       expect(
         find.text('Could not open WhatsApp. You can copy it instead.'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'ExchangeMeetingCard schedules and cancels 30-min reminder on confirmed meetings',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final now = DateTime.now().toUtc();
+      final meetingAt = now.add(const Duration(hours: 3));
+
+      final exchange = ExchangeModel(
+        id: 'ex-rem-1',
+        listingId: 'l-1',
+        listingTitle: 'Digital Logic Lab Kit',
+        listingType: 'physical_resource',
+        listingCategorySlug: 'lab-equipment',
+        listingCategoryName: 'Lab equipment',
+        requesterId: 'u-req',
+        requesterName: 'Ali R.',
+        ownerId: 'u-owner',
+        ownerName: 'Sara K.',
+        participants: const ['u-req', 'u-owner'],
+        mode: 'lend',
+        note: 'Need it for DLD lab.',
+        status: ExchangeStatus.accepted,
+        meeting: MeetingPlan(
+          format: MeetingFormat.inPerson,
+          spotId: 'spot-lib',
+          spotName: 'Central Library Gate (Main)',
+          meetingAt: meetingAt,
+          proposedById: 'u-req',
+          proposedByName: 'Ali R.',
+          proposedAt: now,
+          confirmedById: 'u-owner',
+          confirmedAt: now,
+        ),
+        events: const [],
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final fakeReminders = _FakeReminderService();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            meetingReminderServiceProvider.overrideWithValue(fakeReminders),
+          ],
+          child: MaterialApp(
+            theme: SwapTheme.light(),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: ExchangeMeetingCard(
+                  exchange: exchange,
+                  viewerUid: 'u-owner',
+                  viewerName: 'Sara K.',
+                  options: ExchangeOptionsBundle.fallback,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Enable reminder
+      await tester.tap(find.text('Remind me 30 min before'));
+      await tester.pumpAndSettle();
+
+      expect(fakeReminders.scheduledIds, ['ex-rem-1']);
+      expect(find.text('Reminder set (30 min before)'), findsOneWidget);
+      expect(prefs.getString('swapspace.meeting_reminders'), contains('ex-rem-1'));
+
+      // Tap again to cancel reminder
+      await tester.tap(find.text('Reminder set (30 min before)'));
+      await tester.pumpAndSettle();
+
+      expect(fakeReminders.cancelledIds, ['ex-rem-1']);
+      expect(find.text('Remind me 30 min before'), findsOneWidget);
+
+      // Verify tooSoon feedback snackbar
+      final tooSoonReminders = _FakeReminderService(
+        nextResult: ReminderScheduleResult.tooSoon,
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          key: const ValueKey('too-soon'),
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            meetingReminderServiceProvider.overrideWithValue(tooSoonReminders),
+          ],
+          child: MaterialApp(
+            theme: SwapTheme.light(),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: ExchangeMeetingCard(
+                  exchange: exchange,
+                  viewerUid: 'u-owner',
+                  viewerName: 'Sara K.',
+                  options: ExchangeOptionsBundle.fallback,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Remind me 30 min before'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('This meeting starts in less than 30 minutes.'),
         findsOneWidget,
       );
     },

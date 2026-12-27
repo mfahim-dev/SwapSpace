@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../core/notifications/meeting_reminder_service.dart';
 import '../../core/theme/swap_colors.dart';
 import '../../core/utils/campus_time.dart';
 import '../../core/widgets/swap_badge.dart';
@@ -46,6 +47,47 @@ class ExchangeMeetingCard extends ConsumerWidget {
     }
   }
 
+  Future<void> _toggleReminder(
+    BuildContext context,
+    WidgetRef ref,
+    MeetingPlan meeting,
+    bool isActive,
+  ) async {
+    final meetingAt = meeting.meetingAt;
+    if (meetingAt == null) return;
+    final notifier = ref.read(meetingRemindersProvider.notifier);
+
+    if (isActive) {
+      await notifier.disable(exchange.id);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Meeting reminder cancelled.')),
+      );
+      return;
+    }
+
+    final result = await notifier.enable(
+      exchangeId: exchange.id,
+      listingTitle: exchange.listingTitle,
+      otherName: exchange.otherNameFor(viewerUid),
+      meetingAtUtc: meetingAt,
+      spotName: meeting.spotName,
+    );
+    if (!context.mounted) return;
+
+    final message = switch (result) {
+      ReminderScheduleResult.scheduled =>
+        'Reminder set for 30 minutes before your meeting.',
+      ReminderScheduleResult.tooSoon =>
+        'This meeting starts in less than 30 minutes.',
+      ReminderScheduleResult.permissionDenied =>
+        'Notification permission is off. Enable notifications in phone settings to get reminders.',
+      ReminderScheduleResult.failed =>
+        'Could not schedule reminder on this device.',
+    };
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
@@ -53,6 +95,16 @@ class ExchangeMeetingCard extends ConsumerWidget {
     final meeting = exchange.meeting;
     final canPropose = exchange.canProposeMeeting(viewerUid);
     final canConfirm = exchange.canConfirmMeeting(viewerUid);
+    final remindersMap = ref.watch(meetingRemindersProvider);
+    final canRemind = meeting != null &&
+        meeting.isConfirmed &&
+        meeting.meetingAt != null &&
+        (exchange.status == ExchangeStatus.accepted ||
+            exchange.status == ExchangeStatus.inProgress) &&
+        meeting.meetingAt!.toUtc().isAfter(DateTime.now().toUtc());
+    final reminderActive = canRemind &&
+        remindersMap[exchange.id] ==
+            meeting.meetingAt!.toUtc().toIso8601String();
 
     return Card(
       child: Padding(
@@ -126,7 +178,7 @@ class ExchangeMeetingCard extends ConsumerWidget {
                     : 'Proposed by ${meeting.proposedById == viewerUid ? 'you' : meeting.proposedByName}.',
                 style: textTheme.bodySmall,
               ),
-              if (canConfirm || canPropose) ...[
+              if (canRemind || canConfirm || canPropose) ...[
                 const SizedBox(height: 14),
                 Wrap(
                   spacing: 10,
@@ -137,6 +189,32 @@ class ExchangeMeetingCard extends ConsumerWidget {
                         onPressed: () => _confirmMeeting(context, ref),
                         icon: const Icon(LucideIcons.check, size: 16),
                         label: const Text('Confirm plan'),
+                      ),
+                    if (canRemind)
+                      OutlinedButton.icon(
+                        style: reminderActive
+                            ? OutlinedButton.styleFrom(
+                                foregroundColor: c.successText,
+                                side: BorderSide(color: c.successText),
+                              )
+                            : null,
+                        onPressed: () => _toggleReminder(
+                          context,
+                          ref,
+                          meeting,
+                          reminderActive,
+                        ),
+                        icon: Icon(
+                          reminderActive
+                              ? LucideIcons.bellRing
+                              : LucideIcons.bellPlus,
+                          size: 16,
+                        ),
+                        label: Text(
+                          reminderActive
+                              ? 'Reminder set (30 min before)'
+                              : 'Remind me 30 min before',
+                        ),
                       ),
                     if (canPropose)
                       OutlinedButton.icon(
@@ -278,6 +356,10 @@ class _ProposeMeetingSheetState extends ConsumerState<_ProposeMeetingSheet> {
             spotId: _format == MeetingFormat.inPerson ? spot.id : null,
             spotName: _format == MeetingFormat.inPerson ? spot.name : null,
             meetingAt: moment,
+          );
+      // Clear any previous local reminder since the meeting time changed.
+      await ref.read(meetingRemindersProvider.notifier).disable(
+            widget.exchange.id,
           );
       if (!mounted) return;
       Navigator.of(context).pop();
