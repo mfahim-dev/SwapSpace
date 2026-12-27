@@ -23,6 +23,7 @@ abstract interface class AuthRepository {
   Future<void> resendVerificationEmail();
   Future<AuthUser?> reloadUser();
   Future<void> signOut();
+  Future<void> deleteAccount({required String password});
 }
 
 /// Real Firebase Auth + Firestore profile bootstrap implementation.
@@ -213,6 +214,153 @@ class FirebaseAuthRepository implements AuthRepository {
   Future<void> signOut() async {
     await _auth.signOut();
   }
+
+  @override
+  Future<void> deleteAccount({required String password}) async {
+    final user = _auth.currentUser;
+    if (user == null || user.email == null) {
+      throw const AuthFailure(
+        code: 'unauthenticated',
+        message: 'Please sign in again before deleting your account.',
+      );
+    }
+
+    try {
+      // 1. Re-authenticate with current password so Firebase allows user.delete().
+      final credential = fb.EmailAuthProvider.credential(
+        email: user.email!,
+        password: password,
+      );
+      await user.reauthenticateWithCredential(credential);
+
+      final uid = user.uid;
+      final now = FieldValue.serverTimestamp();
+      final clientNow = Timestamp.fromDate(DateTime.now().toUtc());
+
+      // 2. Verify no active (accepted / in_progress) exchanges exist.
+      final exchangesSnap = await _firestore
+          .collection('exchanges')
+          .where('participants', arrayContains: uid)
+          .get();
+
+      for (final doc in exchangesSnap.docs) {
+        final status = doc.data()['status'] as String?;
+        if (status == 'accepted' || status == 'in_progress') {
+          throw const AuthFailure(
+            code: 'open-exchanges',
+            message:
+                'Finish or cancel your active exchanges before deleting your account.',
+          );
+        }
+      }
+
+      // 3. Withdraw sent pending requests and decline received pending requests.
+      for (final doc in exchangesSnap.docs) {
+        final data = doc.data();
+        if (data['status'] != 'pending') continue;
+        final isRequester = data['requesterId'] == uid;
+        final events = List<dynamic>.from(data['events'] as List<dynamic>? ?? []);
+        events.add({
+          'type': isRequester ? 'withdrawn' : 'rejected',
+          'actorId': uid,
+          'actorName': 'Deleted student',
+          'at': clientNow,
+          'detail': 'Account closed',
+        });
+        await doc.reference.update({
+          'status': isRequester ? 'cancelled' : 'rejected',
+          'endedAt': now,
+          'requesterContact': null,
+          'ownerContact': null,
+          'events': events,
+          'updatedAt': now,
+        });
+      }
+
+      // 4. Archive active listings (stripping photos) and close open needs.
+      final listingsSnap = await _firestore
+          .collection('listings')
+          .where('ownerId', isEqualTo: uid)
+          .get();
+      final needsSnap = await _firestore
+          .collection('needs')
+          .where('ownerId', isEqualTo: uid)
+          .get();
+      final savedSnap = await _firestore
+          .collection('users')
+          .doc(uid)
+          .collection('saved')
+          .get();
+      final dismissedSnap = await _firestore
+          .collection('users')
+          .doc(uid)
+          .collection('dismissedSuggestions')
+          .get();
+
+      final batch = _firestore.batch();
+      for (final doc in listingsSnap.docs) {
+        batch.update(doc.reference, {
+          'status': 'archived',
+          'photosBase64': <String>[],
+          'ownerName': 'Deleted student',
+          'updatedAt': now,
+        });
+      }
+      for (final doc in needsSnap.docs) {
+        batch.update(doc.reference, {
+          'status': 'closed',
+          'ownerName': 'Deleted student',
+          'updatedAt': now,
+        });
+      }
+      for (final doc in savedSnap.docs) {
+        batch.delete(doc.reference);
+      }
+      for (final doc in dismissedSnap.docs) {
+        batch.delete(doc.reference);
+      }
+
+      // 5. Delete private contacts and erase public profile document.
+      final userRef = _firestore.collection('users').doc(uid);
+      batch.delete(userRef.collection('private').doc('contacts'));
+      batch.set(
+        userRef,
+        {
+          'status': 'deleted',
+          'email': 'deleted-$uid@deleted.invalid',
+          'displayName': 'Deleted student',
+          'campusId': null,
+          'campusName': null,
+          'headline': null,
+          'bio': null,
+          'programme': null,
+          'semester': null,
+          'languages': <String>[],
+          'photoBase64': null,
+          'savedContacts': FieldValue.delete(),
+          'deletedAt': now,
+          'updatedAt': now,
+        },
+        SetOptions(merge: true),
+      );
+      await batch.commit();
+
+      // 6. Permanently delete the Firebase Auth account.
+      await user.delete();
+    } on AuthFailure {
+      rethrow;
+    } on fb.FirebaseAuthException catch (e) {
+      throw AuthFailure(
+        code: e.code,
+        message: friendlyFirebaseAuthMessage(e.code, fallback: e.message),
+      );
+    } on FirebaseException catch (e) {
+      throw AuthFailure(
+        code: e.code,
+        message: friendlyFirebaseAuthMessage(e.code, fallback: e.message),
+      );
+    }
+  }
 }
 
 /// Safe no-op repository used when Firebase native config hasn't been added yet.
@@ -247,6 +395,9 @@ class UnconfiguredAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() async {}
+
+  @override
+  Future<void> deleteAccount({required String password}) => _notConfigured();
 
   @override
   Future<AuthUser> signUp({

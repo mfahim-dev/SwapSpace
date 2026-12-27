@@ -2,6 +2,102 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../core/utils/display_email.dart';
 
+/// Per-field visibility levels matching `docs/profile-photo.md`.
+abstract final class ProfileVisibility {
+  static const String everyone = 'everyone';
+  static const String partners = 'partners';
+  static const String onlyMe = 'only_me';
+
+  static const List<String> detailLevels = [everyone, partners, onlyMe];
+  static const List<String> photoLevels = [everyone, partners];
+
+  static String normalize(String? raw, {bool allowOnlyMe = true}) {
+    return switch (raw) {
+      partners => partners,
+      onlyMe when allowOnlyMe => onlyMe,
+      _ => everyone,
+    };
+  }
+
+  static String labelFor(String level) {
+    return switch (level) {
+      partners => 'Exchange partners only',
+      onlyMe => 'Only me',
+      _ => 'Everyone on campus',
+    };
+  }
+
+  static bool canViewerSee(
+    String level, {
+    required bool isOwner,
+    required bool isExchangePartner,
+  }) {
+    if (isOwner) return true;
+    return switch (level) {
+      everyone => true,
+      partners => isExchangePartner,
+      _ => false,
+    };
+  }
+}
+
+/// Visibility settings stored on `users/{uid}.visibility`.
+final class ProfileVisibilitySettings {
+  const ProfileVisibilitySettings({
+    this.photo = ProfileVisibility.everyone,
+    this.bio = ProfileVisibility.everyone,
+    this.programme = ProfileVisibility.everyone,
+    this.semester = ProfileVisibility.everyone,
+    this.languages = ProfileVisibility.everyone,
+  });
+
+  factory ProfileVisibilitySettings.fromMap(Object? raw) {
+    final map = raw is Map<String, dynamic>
+        ? raw
+        : const <String, dynamic>{};
+    return ProfileVisibilitySettings(
+      photo: ProfileVisibility.normalize(
+        map['photo'] as String?,
+        allowOnlyMe: false,
+      ),
+      bio: ProfileVisibility.normalize(map['bio'] as String?),
+      programme: ProfileVisibility.normalize(map['programme'] as String?),
+      semester: ProfileVisibility.normalize(map['semester'] as String?),
+      languages: ProfileVisibility.normalize(map['languages'] as String?),
+    );
+  }
+
+  final String photo;
+  final String bio;
+  final String programme;
+  final String semester;
+  final String languages;
+
+  Map<String, dynamic> toMap() => {
+        'photo': photo,
+        'bio': bio,
+        'programme': programme,
+        'semester': semester,
+        'languages': languages,
+      };
+
+  ProfileVisibilitySettings copyWith({
+    String? photo,
+    String? bio,
+    String? programme,
+    String? semester,
+    String? languages,
+  }) {
+    return ProfileVisibilitySettings(
+      photo: photo ?? this.photo,
+      bio: bio ?? this.bio,
+      programme: programme ?? this.programme,
+      semester: semester ?? this.semester,
+      languages: languages ?? this.languages,
+    );
+  }
+}
+
 /// Student profile stored in Cloud Firestore at `users/{uid}`.
 final class StudentProfile {
   const StudentProfile({
@@ -19,6 +115,8 @@ final class StudentProfile {
     this.photoBase64,
     this.whatsapp,
     this.instagram,
+    this.visibility = const ProfileVisibilitySettings(),
+    this.isDeleted = false,
     this.createdAt,
     this.updatedAt,
   });
@@ -50,6 +148,8 @@ final class StudentProfile {
       photoBase64: _cleanOptional(data['photoBase64'] as String?),
       whatsapp: _cleanOptional(contacts['whatsapp'] as String?),
       instagram: _cleanOptional(contacts['instagram'] as String?),
+      visibility: ProfileVisibilitySettings.fromMap(data['visibility']),
+      isDeleted: data['status'] == 'deleted',
       createdAt: _parseTimestamp(data['createdAt']),
       updatedAt: _parseTimestamp(data['updatedAt']),
     );
@@ -69,6 +169,8 @@ final class StudentProfile {
   final String? photoBase64;
   final String? whatsapp;
   final String? instagram;
+  final ProfileVisibilitySettings visibility;
+  final bool isDeleted;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -97,6 +199,7 @@ final class StudentProfile {
       'programme': _cleanOptional(programme),
       'semester': _cleanOptional(semester),
       'languages': languages,
+      'visibility': visibility.toMap(),
     };
   }
 
@@ -123,6 +226,8 @@ final class StudentProfile {
       semester: semester,
       languages: languages,
       photoBase64: photoBase64,
+      visibility: visibility,
+      isDeleted: isDeleted,
       createdAt: createdAt,
       updatedAt: updatedAt,
     );
@@ -142,6 +247,8 @@ final class StudentProfile {
     bool clearPhoto = false,
     String? whatsapp,
     String? instagram,
+    ProfileVisibilitySettings? visibility,
+    bool? isDeleted,
   }) {
     return StudentProfile(
       uid: uid,
@@ -158,6 +265,8 @@ final class StudentProfile {
       photoBase64: clearPhoto ? null : (photoBase64 ?? this.photoBase64),
       whatsapp: whatsapp ?? this.whatsapp,
       instagram: instagram ?? this.instagram,
+      visibility: visibility ?? this.visibility,
+      isDeleted: isDeleted ?? this.isDeleted,
       createdAt: createdAt,
       updatedAt: updatedAt,
     );

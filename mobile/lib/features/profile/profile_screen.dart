@@ -1,10 +1,12 @@
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/router/app_routes.dart';
 import '../../core/theme/swap_colors.dart';
 import '../../core/theme/swap_typography.dart';
 import '../../core/utils/display_email.dart';
@@ -41,6 +43,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   String? _selectedCampusId;
   String? _selectedSemester;
   Set<String> _selectedLanguages = {};
+  ProfileVisibilitySettings _visibility = const ProfileVisibilitySettings();
   bool _saving = false;
   bool _updatingPhoto = false;
   String? _statusMessage;
@@ -69,6 +72,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     _selectedCampusId = profile.campusId;
     _selectedSemester = profile.semester;
     _selectedLanguages = profile.languages.toSet();
+    _visibility = profile.visibility;
   }
 
   Future<void> _pickPhoto(String uid, {required bool hasExistingPhoto}) async {
@@ -209,6 +213,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         languages: _selectedLanguages.toList(growable: false),
         whatsapp: _whatsappController.text.trim(),
         instagram: _instagramController.text.trim(),
+        visibility: _visibility,
       );
       await ref.read(profileRepositoryProvider).saveProfile(updated);
       if (mounted) {
@@ -609,6 +614,80 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       ),
                     ),
                   ),
+                  const SizedBox(height: 16),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(LucideIcons.eye, size: 18, color: c.primary),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Privacy & visibility',
+                                style: textTheme.titleLarge,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Choose who can see each optional detail on your campus profile.',
+                            style: textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 16),
+                          _VisibilityDropdown(
+                            label: 'Profile photo',
+                            value: _visibility.photo,
+                            levels: ProfileVisibility.photoLevels,
+                            onChanged: (v) => setState(
+                              () => _visibility = _visibility.copyWith(photo: v),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          _VisibilityDropdown(
+                            label: 'Bio',
+                            value: _visibility.bio,
+                            levels: ProfileVisibility.detailLevels,
+                            onChanged: (v) => setState(
+                              () => _visibility = _visibility.copyWith(bio: v),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          _VisibilityDropdown(
+                            label: 'Programme',
+                            value: _visibility.programme,
+                            levels: ProfileVisibility.detailLevels,
+                            onChanged: (v) => setState(
+                              () => _visibility =
+                                  _visibility.copyWith(programme: v),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          _VisibilityDropdown(
+                            label: 'Semester',
+                            value: _visibility.semester,
+                            levels: ProfileVisibility.detailLevels,
+                            onChanged: (v) => setState(
+                              () => _visibility =
+                                  _visibility.copyWith(semester: v),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          _VisibilityDropdown(
+                            label: 'Languages',
+                            value: _visibility.languages,
+                            levels: ProfileVisibility.detailLevels,
+                            onChanged: (v) => setState(
+                              () => _visibility =
+                                  _visibility.copyWith(languages: v),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 24),
                   SizedBox(
                     width: double.infinity,
@@ -626,12 +705,88 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           : const Text('Save profile'),
                     ),
                   ),
+                  const SizedBox(height: 20),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                LucideIcons.shieldAlert,
+                                size: 18,
+                                color: c.dangerText,
+                              ),
+                              const SizedBox(width: 8),
+                              Text('Account', style: textTheme.titleLarge),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Leaving campus or no longer using SwapSpace? You can permanently erase your profile and account.',
+                            style: textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 14),
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: c.dangerText,
+                              side: BorderSide(color: c.dangerText),
+                            ),
+                            onPressed: () =>
+                                context.pushNamed(AppRoutes.deleteAccount),
+                            icon: const Icon(LucideIcons.trash2, size: 16),
+                            label: const Text('Delete account…'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class _VisibilityDropdown extends StatelessWidget {
+  const _VisibilityDropdown({
+    required this.label,
+    required this.value,
+    required this.levels,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String value;
+  final List<String> levels;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 6),
+        DropdownButtonFormField<String>(
+          initialValue: levels.contains(value) ? value : levels.first,
+          items: [
+            for (final level in levels)
+              DropdownMenuItem<String>(
+                value: level,
+                child: Text(ProfileVisibility.labelFor(level)),
+              ),
+          ],
+          onChanged: (next) {
+            if (next != null) onChanged(next);
+          },
+        ),
+      ],
     );
   }
 }

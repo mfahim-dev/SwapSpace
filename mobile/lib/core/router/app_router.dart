@@ -22,6 +22,7 @@ import '../../features/my_posts/my_posts_screen.dart';
 import '../../features/my_posts/post_chooser_screen.dart';
 import '../../features/needs/need_detail_screen.dart';
 import '../../features/needs/need_form_screen.dart';
+import '../../features/profile/delete_account_screen.dart';
 import '../../features/profile/person_profile_screen.dart';
 import '../../features/profile/profile_repository.dart';
 import '../../features/profile/profile_screen.dart';
@@ -267,6 +268,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/profile',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => const ProfileScreen(),
+      ),
+      GoRoute(
+        name: AppRoutes.deleteAccount,
+        path: '/profile/delete',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const DeleteAccountScreen(),
       ),
       GoRoute(
         name: AppRoutes.personProfile,

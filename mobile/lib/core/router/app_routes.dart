@@ -24,6 +24,7 @@ abstract final class AppRoutes {
   static const String saved = 'saved';
   static const String suggestions = 'suggestions';
   static const String profile = 'profile';
+  static const String deleteAccount = 'deleteAccount';
   static const String personProfile = 'personProfile';
   static const String help = 'help';
   static const String privacy = 'privacy';

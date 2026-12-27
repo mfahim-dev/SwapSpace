@@ -38,7 +38,10 @@ class FakeAuthRepository implements AuthRepository {
   AuthUser? _current;
   AuthFailure? loginError;
   AuthFailure? signUpError;
+  AuthFailure? deleteError;
   int signOutCalls = 0;
+  int deleteCalls = 0;
+  String? lastDeletePassword;
 
   @override
   AuthUser? get currentUser => _current;
@@ -99,6 +102,14 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Future<void> signOut() async {
     signOutCalls += 1;
+    emitUser(null);
+  }
+
+  @override
+  Future<void> deleteAccount({required String password}) async {
+    if (deleteError != null) throw deleteError!;
+    deleteCalls += 1;
+    lastDeletePassword = password;
     emitUser(null);
   }
 
