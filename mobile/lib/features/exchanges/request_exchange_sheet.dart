@@ -7,6 +7,7 @@ import '../../core/router/app_routes.dart';
 import '../../core/theme/swap_colors.dart';
 import '../../core/utils/campus_time.dart';
 import '../../core/utils/display_email.dart';
+import '../../core/widgets/first_time_hint.dart';
 import '../../core/widgets/swap_notice.dart';
 import '../auth/auth_provider.dart';
 import '../listings/listing_model.dart';
@@ -226,6 +227,13 @@ class _RequestExchangeSheetState extends ConsumerState<_RequestExchangeSheet> {
               Text(
                 '${widget.listing.title} · by ${widget.listing.ownerName}',
                 style: textTheme.bodySmall,
+              ),
+              FirstTimeHint(
+                id: 'request',
+                title: 'Your first request?',
+                message:
+                    'Sending it doesn’t commit you to anything. If ${widget.listing.ownerName} accepts, you’ll agree on a campus spot and time together, and you can still cancel before handover.',
+                margin: const EdgeInsets.only(top: 14),
               ),
               const SizedBox(height: 18),
               if (widget.listing.exchangeModes.length > 1) ...[

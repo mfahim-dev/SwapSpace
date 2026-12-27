@@ -31,6 +31,8 @@ dependencies:
   cloud_firestore: ^5.6.6
   # Picks a profile photo from camera or gallery (compressed thumbnail saved to Firestore).
   image_picker: ^1.1.2
+  # Opens revealed WhatsApp, Instagram, and mailto links in external apps.
+  url_launcher: ^6.3.1
 
 dev_dependencies:
   flutter_test:

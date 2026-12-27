@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/swap_colors.dart';
 import '../../core/utils/display_email.dart';
+import '../../core/utils/external_link_launcher.dart';
 import '../../core/widgets/swap_badge.dart';
 import '../../core/widgets/swap_notice.dart';
 import '../profile/profile_repository.dart';
@@ -40,6 +41,19 @@ class ExchangeContactCard extends ConsumerWidget {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('$label copied to clipboard.')),
+    );
+  }
+
+  Future<void> _openLink(
+    BuildContext context,
+    WidgetRef ref,
+    String label,
+    Uri uri,
+  ) async {
+    final launched = await ref.read(externalLinkLauncherProvider).open(uri);
+    if (!context.mounted || launched) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Could not open $label. You can copy it instead.')),
     );
   }
 
@@ -118,6 +132,7 @@ class ExchangeContactCard extends ConsumerWidget {
                 _ContactChannelList(
                   share: otherShare,
                   onCopy: (label, val) => _copy(context, label, val),
+                  onOpen: (label, uri) => _openLink(context, ref, label, uri),
                 ),
                 const SizedBox(height: 14),
               ] else if (myShare != null && otherShare == null) ...[
@@ -207,10 +222,12 @@ class _ContactChannelList extends StatelessWidget {
   const _ContactChannelList({
     required this.share,
     required this.onCopy,
+    this.onOpen,
   });
 
   final ContactShare share;
   final void Function(String label, String value) onCopy;
+  final void Function(String label, Uri uri)? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -224,6 +241,13 @@ class _ContactChannelList extends StatelessWidget {
             value: formatWhatsAppDisplay(share.whatsappE164!),
             subtitle: whatsAppUrl(share.whatsappE164!),
             onCopy: () => onCopy('WhatsApp number', share.whatsappE164!),
+            onOpen: onOpen == null
+                ? null
+                : () => onOpen!(
+                    'WhatsApp',
+                    Uri.parse(whatsAppUrl(share.whatsappE164!)),
+                  ),
+            openTooltip: 'Open WhatsApp',
             color: c.successText,
           ),
         if (share.instagramHandle != null &&
@@ -236,6 +260,13 @@ class _ContactChannelList extends StatelessWidget {
             subtitle: instagramUrl(share.instagramHandle!),
             onCopy: () =>
                 onCopy('Instagram handle', '@${share.instagramHandle!}'),
+            onOpen: onOpen == null
+                ? null
+                : () => onOpen!(
+                    'Instagram',
+                    Uri.parse(instagramUrl(share.instagramHandle!)),
+                  ),
+            openTooltip: 'Open Instagram',
             color: c.primary,
           ),
         ],
@@ -248,6 +279,13 @@ class _ContactChannelList extends StatelessWidget {
             label: 'University email',
             value: displayEmail(share.uniEmail!),
             onCopy: () => onCopy('University email', share.uniEmail!),
+            onOpen: onOpen == null
+                ? null
+                : () => onOpen!(
+                    'University email',
+                    Uri(scheme: 'mailto', path: share.uniEmail!),
+                  ),
+            openTooltip: 'Send email',
             color: c.infoText,
           ),
         ],
@@ -264,6 +302,8 @@ class _ChannelRow extends StatelessWidget {
     required this.onCopy,
     required this.color,
     this.subtitle,
+    this.onOpen,
+    this.openTooltip,
   });
 
   final IconData icon;
@@ -271,6 +311,8 @@ class _ChannelRow extends StatelessWidget {
   final String value;
   final String? subtitle;
   final VoidCallback onCopy;
+  final VoidCallback? onOpen;
+  final String? openTooltip;
   final Color color;
 
   @override
@@ -298,6 +340,12 @@ class _ChannelRow extends StatelessWidget {
               ],
             ),
           ),
+          if (onOpen != null)
+            IconButton(
+              tooltip: openTooltip ?? 'Open $label',
+              onPressed: onOpen,
+              icon: Icon(LucideIcons.externalLink, size: 18, color: color),
+            ),
           IconButton(
             tooltip: 'Copy $label',
             onPressed: onCopy,

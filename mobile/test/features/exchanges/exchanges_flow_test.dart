@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:swapspace_mobile/core/theme/swap_theme.dart';
+import 'package:swapspace_mobile/core/theme/theme_provider.dart';
+import 'package:swapspace_mobile/core/utils/external_link_launcher.dart';
 import 'package:swapspace_mobile/features/auth/auth_provider.dart';
 import 'package:swapspace_mobile/features/auth/auth_user.dart';
+import 'package:swapspace_mobile/features/exchanges/exchange_contact_card.dart';
 import 'package:swapspace_mobile/features/exchanges/exchange_detail_screen.dart';
 import 'package:swapspace_mobile/features/exchanges/exchange_model.dart';
+import 'package:swapspace_mobile/features/exchanges/exchange_options_model.dart';
 import 'package:swapspace_mobile/features/exchanges/exchange_options_repository.dart';
 import 'package:swapspace_mobile/features/exchanges/exchange_repository.dart';
 import 'package:swapspace_mobile/features/exchanges/exchanges_screen.dart';
@@ -14,6 +19,19 @@ import 'package:swapspace_mobile/features/profile/profile_model.dart';
 import 'package:swapspace_mobile/features/profile/profile_repository.dart';
 
 import '../../helpers/fake_repositories.dart';
+
+class _RecordingLinkLauncher implements ExternalLinkLauncher {
+  _RecordingLinkLauncher({this.result = true});
+
+  final bool result;
+  final List<Uri> launched = [];
+
+  @override
+  Future<bool> open(Uri uri) async {
+    launched.add(uri);
+    return result;
+  }
+}
 
 const _ownerUser = AuthUser(
   uid: 'u-owner',
@@ -143,6 +161,11 @@ void main() {
       expect(find.text('Meeting plan'), findsNothing);
 
       final acceptButton = find.text('Accept request');
+      await tester.scrollUntilVisible(
+        acceptButton,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.ensureVisible(acceptButton);
       await tester.pumpAndSettle();
       await tester.tap(acceptButton);
@@ -161,6 +184,208 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text('Contact sharing'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'ExchangeDetailScreen shows first-time hint and persists dismissal',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final fakeAuth = FakeAuthRepository(initialUser: _ownerUser);
+      final fakeProfile = FakeProfileRepository(
+        initial: {'u-owner': _ownerProfile},
+      );
+      final fakeExchanges = FakeExchangeRepository(
+        initial: [_pendingExchange()],
+      );
+      addTearDown(() {
+        fakeAuth.dispose();
+        fakeProfile.dispose();
+        fakeExchanges.dispose();
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            authRepositoryProvider.overrideWithValue(fakeAuth),
+            profileRepositoryProvider.overrideWithValue(fakeProfile),
+            exchangeRepositoryProvider.overrideWithValue(fakeExchanges),
+            exchangeOptionsRepositoryProvider.overrideWithValue(
+              FakeExchangeOptionsRepository(),
+            ),
+            listingMetaRepositoryProvider.overrideWithValue(
+              FakeListingMetaRepository(),
+            ),
+          ],
+          child: MaterialApp(
+            theme: SwapTheme.light(),
+            home: const ExchangeDetailScreen(exchangeId: 'ex-10'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      const hintTitle = 'This page follows your exchange to the end';
+      final gotItButton = find.widgetWithText(TextButton, 'Got it');
+      await tester.scrollUntilVisible(
+        gotItButton,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(gotItButton);
+      await tester.pumpAndSettle();
+      expect(find.text(hintTitle), findsOneWidget);
+
+      await tester.tap(gotItButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text(hintTitle), findsNothing);
+      expect(prefs.getStringList('swapspace.dismissed_hints'), contains('exchange'));
+    },
+  );
+
+  testWidgets(
+    'ExchangeContactCard launches WhatsApp, Instagram, and email links on tap',
+    (tester) async {
+      final now = DateTime.utc(2026, 12, 22, 12, 0);
+      final exchange = ExchangeModel(
+        id: 'ex-20',
+        listingId: 'l-1',
+        listingTitle: 'Digital Logic Lab Kit',
+        listingType: 'item',
+        listingCategorySlug: 'lab-equipment',
+        listingCategoryName: 'Lab equipment',
+        requesterId: 'u-req',
+        requesterName: 'Ali R.',
+        ownerId: 'u-owner',
+        ownerName: 'Sara K.',
+        participants: const ['u-req', 'u-owner'],
+        mode: 'lend',
+        note: 'Need it for DLD lab.',
+        status: ExchangeStatus.accepted,
+        requesterContact: ContactShare(
+          whatsappE164: '+923001234567',
+          instagramHandle: 'ali.cs',
+          shareUniEmail: true,
+          uniEmail: 'sp24-bcs-010@cuiatd.edu.pk',
+          sharedAt: now,
+        ),
+        ownerContact: ContactShare(
+          whatsappE164: '+923009998887',
+          sharedAt: now,
+        ),
+        events: const [],
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final launcher = _RecordingLinkLauncher();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            externalLinkLauncherProvider.overrideWithValue(launcher),
+          ],
+          child: MaterialApp(
+            theme: SwapTheme.light(),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: ExchangeContactCard(
+                  exchange: exchange,
+                  viewerUid: 'u-owner',
+                  viewerName: 'Sara K.',
+                  viewerEmail: 'sp24-bcs-001@cuiatd.edu.pk',
+                  options: ExchangeOptionsBundle.fallback,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Open WhatsApp'));
+      await tester.tap(find.byTooltip('Open Instagram'));
+      await tester.tap(find.byTooltip('Send email'));
+      await tester.pumpAndSettle();
+
+      expect(
+        launcher.launched.map((u) => u.toString()).toList(),
+        [
+          'https://wa.me/923001234567',
+          'https://instagram.com/ali.cs',
+          'mailto:sp24-bcs-010@cuiatd.edu.pk',
+        ],
+      );
+    },
+  );
+
+  testWidgets(
+    'ExchangeContactCard shows copy fallback snackbar when launch fails',
+    (tester) async {
+      final now = DateTime.utc(2026, 12, 22, 12, 0);
+      final exchange = ExchangeModel(
+        id: 'ex-21',
+        listingId: 'l-1',
+        listingTitle: 'Digital Logic Lab Kit',
+        listingType: 'item',
+        listingCategorySlug: 'lab-equipment',
+        listingCategoryName: 'Lab equipment',
+        requesterId: 'u-req',
+        requesterName: 'Ali R.',
+        ownerId: 'u-owner',
+        ownerName: 'Sara K.',
+        participants: const ['u-req', 'u-owner'],
+        mode: 'lend',
+        note: 'Need it for DLD lab.',
+        status: ExchangeStatus.accepted,
+        requesterContact: ContactShare(
+          whatsappE164: '+923001234567',
+          sharedAt: now,
+        ),
+        ownerContact: ContactShare(
+          whatsappE164: '+923009998887',
+          sharedAt: now,
+        ),
+        events: const [],
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final launcher = _RecordingLinkLauncher(result: false);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            externalLinkLauncherProvider.overrideWithValue(launcher),
+          ],
+          child: MaterialApp(
+            theme: SwapTheme.light(),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: ExchangeContactCard(
+                  exchange: exchange,
+                  viewerUid: 'u-owner',
+                  viewerName: 'Sara K.',
+                  viewerEmail: 'sp24-bcs-001@cuiatd.edu.pk',
+                  options: ExchangeOptionsBundle.fallback,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Open WhatsApp'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Could not open WhatsApp. You can copy it instead.'),
+        findsOneWidget,
+      );
     },
   );
 }

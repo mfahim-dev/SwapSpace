@@ -9,6 +9,7 @@ import '../../core/theme/swap_typography.dart';
 import '../../core/utils/campus_time.dart';
 import '../../core/utils/display_email.dart';
 import '../../core/widgets/category_art_tile.dart';
+import '../../core/widgets/first_time_hint.dart';
 import '../../core/widgets/swap_empty_state.dart';
 import '../../core/widgets/swap_notice.dart';
 import '../auth/auth_provider.dart';
@@ -293,6 +294,14 @@ class _ExchangeDetailScreenState extends ConsumerState<ExchangeDetailScreen> {
                   // Status stepper
                   _StatusStepperCard(exchange: ex, options: options),
                   const SizedBox(height: 14),
+
+                  const FirstTimeHint(
+                    id: 'exchange',
+                    title: 'This page follows your exchange to the end',
+                    message:
+                        'The steps above show where it is. The card below always says whose move it is and shows only the buttons that make sense right now.',
+                    margin: EdgeInsets.only(bottom: 14),
+                  ),
 
                   // What's next action card
                   _WhatsNextCard(
