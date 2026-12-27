@@ -1,13 +1,23 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:swapspace_mobile/app.dart';
+import 'package:swapspace_mobile/core/theme/swap_theme.dart';
 import 'package:swapspace_mobile/core/theme/theme_provider.dart';
+import 'package:swapspace_mobile/core/widgets/listing_photo_gallery.dart';
+import 'package:swapspace_mobile/core/widgets/post_card.dart';
 import 'package:swapspace_mobile/features/auth/auth_provider.dart';
 import 'package:swapspace_mobile/features/auth/auth_user.dart';
+import 'package:swapspace_mobile/features/listings/listing_form_screen.dart';
 import 'package:swapspace_mobile/features/listings/listing_model.dart';
+import 'package:swapspace_mobile/features/listings/listing_photo_picker.dart';
 import 'package:swapspace_mobile/features/listings/listing_repository.dart';
+import 'package:swapspace_mobile/features/meta/listing_meta_model.dart';
 import 'package:swapspace_mobile/features/meta/listing_meta_repository.dart';
 import 'package:swapspace_mobile/features/needs/need_repository.dart';
 import 'package:swapspace_mobile/features/profile/campus_repository.dart';
@@ -16,6 +26,23 @@ import 'package:swapspace_mobile/features/profile/profile_repository.dart';
 import 'package:swapspace_mobile/features/saved/saved_repository.dart';
 
 import '../../helpers/fake_repositories.dart';
+
+// Valid 1x1 transparent PNG bytes for testing Image.memory rendering.
+const String _tinyPngBase64 =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+class _FakeItemPhotoPicker implements ItemPhotoPicker {
+  _FakeItemPhotoPicker(this._responses);
+
+  final List<Uint8List?> _responses;
+  int _index = 0;
+
+  @override
+  Future<Uint8List?> pick(ImageSource source) async {
+    if (_index >= _responses.length) return null;
+    return _responses[_index++];
+  }
+}
 
 void main() {
   testWidgets('Full Listing CRUD: Create, Read (Hero + SelectableText), Update, Archive, Delete', (
@@ -275,4 +302,156 @@ void main() {
     await tester.pumpAndSettle();
     expect(fakeSaved.items, isEmpty);
   });
+
+  testWidgets(
+    'ListingFormScreen attaches, removes, and enforces size cap on item photos',
+    (tester) async {
+      const user = AuthUser(
+        uid: 'u1',
+        email: 'sp24-bcs-084@cuiatd.edu.pk',
+        emailVerified: true,
+        displayName: 'Muhammad Fahim',
+      );
+      const profile = StudentProfile(
+        uid: 'u1',
+        email: 'sp24-bcs-084@cuiatd.edu.pk',
+        displayName: 'Muhammad Fahim',
+        campusId: 'main',
+        campusName: 'Main campus',
+      );
+      final fakeAuth = FakeAuthRepository(initialUser: user);
+      final fakeProfile = FakeProfileRepository(initial: {'u1': profile});
+      final fakeListings = FakeListingRepository();
+      final picker = _FakeItemPhotoPicker([
+        base64Decode(_tinyPngBase64),
+        Uint8List(Listing.maxPhotoBytes + 10), // oversized image
+      ]);
+      addTearDown(() {
+        fakeAuth.dispose();
+        fakeProfile.dispose();
+        fakeListings.dispose();
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(fakeAuth),
+            profileRepositoryProvider.overrideWithValue(fakeProfile),
+            listingMetaRepositoryProvider.overrideWithValue(
+              FakeListingMetaRepository(),
+            ),
+            listingRepositoryProvider.overrideWithValue(fakeListings),
+            itemPhotoPickerProvider.overrideWithValue(picker),
+          ],
+          child: MaterialApp(
+            theme: SwapTheme.light(),
+            home: const ListingFormScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final listScrollable = find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+
+      final addPhotoButton = find.text('Add photo');
+      await tester.scrollUntilVisible(
+        addPhotoButton,
+        250,
+        scrollable: listScrollable,
+      );
+      await tester.ensureVisible(addPhotoButton);
+      await tester.pumpAndSettle();
+
+      // Add a valid photo from gallery
+      await tester.tap(addPhotoButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Choose from gallery'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('1 / 3'), findsOneWidget);
+      expect(find.text('Cover'), findsOneWidget);
+
+      // Oversized photo is rejected cleanly
+      await tester.ensureVisible(addPhotoButton);
+      await tester.tap(addPhotoButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Choose from gallery'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('1 / 3'), findsOneWidget);
+
+      // Removing photo resets count to 0 / 3
+      await tester.tap(find.byTooltip('Remove photo'));
+      await tester.pumpAndSettle();
+      expect(find.text('0 / 3'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'ListingPhotoGallery & PostCard render attached item photos and open zoom lightbox',
+    (tester) async {
+      final now = DateTime.utc(2026, 12, 22);
+      final listing = Listing(
+        id: 'l-photo',
+        ownerId: 'u2',
+        ownerName: 'Sara K.',
+        type: 'physical_resource',
+        categorySlug: 'electronics',
+        categoryName: 'Electrical & Electronics',
+        title: 'Casio fx-991EX Calculator',
+        description: 'Barely used, works smoothly.',
+        exchangeModes: const ['lend'],
+        condition: 'good',
+        photosBase64: const [_tinyPngBase64, _tinyPngBase64],
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      expect(listing.hasPhotos, isTrue);
+      expect(listing.coverPhotoBase64, _tinyPngBase64);
+      expect(listing.toCreateMap()['photosBase64'], hasLength(2));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: SwapTheme.light(),
+          home: Scaffold(
+            body: ListView(
+              children: [
+                ListingPhotoGallery(
+                  postId: listing.id,
+                  categorySlug: listing.categorySlug,
+                  listingType: listing.type,
+                  photosBase64: listing.photosBase64,
+                ),
+                PostCard.listing(
+                  listing: listing,
+                  meta: ListingMetaBundle.fallback,
+                  isOwn: false,
+                  onTap: () {},
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('1 / 2'), findsOneWidget);
+      expect(find.byType(Image), findsAtLeastNWidgets(2));
+
+      // Tapping gallery opens full-screen InteractiveViewer lightbox
+      await tester.tap(find.byType(ListingPhotoGallery));
+      await tester.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Close photo'));
+      await tester.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsNothing);
+    },
+  );
 }

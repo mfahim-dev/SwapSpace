@@ -72,6 +72,7 @@ class FirestoreListingRepository implements ListingRepository {
       exchangeModes: draft.exchangeModes,
       condition: draft.condition,
       availability: draft.availability,
+      photosBase64: draft.photosBase64,
       rightsDeclared: draft.rightsDeclared,
       status: 'active',
       createdAt: createdNow,

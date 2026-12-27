@@ -32,6 +32,7 @@ class PostCard extends StatelessWidget {
         _status = listing.status,
         _isNeed = false,
         _listingType = listing.type,
+        _photoBase64 = listing.coverPhotoBase64,
         _modes = listing.exchangeModes;
 
   PostCard.need({
@@ -52,6 +53,7 @@ class PostCard extends StatelessWidget {
         _status = need.status,
         _isNeed = true,
         _listingType = null,
+        _photoBase64 = null,
         _modes = need.acceptableModes;
 
   final String _id;
@@ -63,6 +65,7 @@ class PostCard extends StatelessWidget {
   final String _status;
   final bool _isNeed;
   final String? _listingType;
+  final String? _photoBase64;
   final List<String> _modes;
   final String heroPrefix;
 
@@ -99,6 +102,7 @@ class PostCard extends StatelessWidget {
                 categorySlug: _categorySlug,
                 isNeed: _isNeed,
                 listingType: _listingType,
+                photoBase64: _photoBase64,
                 size: 64,
                 borderRadius: 14,
                 heroTag: '$heroPrefix-art-$_id',

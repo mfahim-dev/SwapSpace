@@ -7,7 +7,7 @@ import '../../core/router/app_routes.dart';
 import '../../core/theme/swap_colors.dart';
 import '../../core/theme/swap_typography.dart';
 import '../../core/utils/campus_time.dart';
-import '../../core/widgets/category_art_tile.dart';
+import '../../core/widgets/listing_photo_gallery.dart';
 import '../../core/widgets/swap_avatar.dart';
 import '../../core/widgets/swap_badge.dart';
 import '../../core/widgets/swap_empty_state.dart';
@@ -125,14 +125,11 @@ class ListingDetailScreen extends ConsumerWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
                 children: [
-                  CategoryArtTile(
+                  ListingPhotoGallery(
                     postId: listing.id,
                     categorySlug: listing.categorySlug,
-                    isNeed: false,
                     listingType: listing.type,
-                    width: double.infinity,
-                    height: 152,
-                    borderRadius: 20,
+                    photosBase64: listing.photosBase64,
                     heroTag: 'listing-art-${listing.id}',
                   ),
                   const SizedBox(height: 18),

@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 
@@ -7,6 +10,7 @@ import '../../core/router/app_routes.dart';
 import '../../core/theme/swap_colors.dart';
 import '../../core/theme/swap_theme.dart';
 import '../../core/widgets/availability_picker.dart';
+import '../../core/widgets/category_art_tile.dart';
 import '../../core/widgets/swap_empty_state.dart';
 import '../../core/widgets/swap_notice.dart';
 import '../auth/auth_provider.dart';
@@ -14,6 +18,7 @@ import '../meta/listing_meta_model.dart';
 import '../meta/listing_meta_repository.dart';
 import '../profile/profile_repository.dart';
 import 'listing_model.dart';
+import 'listing_photo_picker.dart';
 import 'listing_repository.dart';
 
 /// Create or Edit a Listing (offer) in Cloud Firestore, dynamically driven by
@@ -41,6 +46,8 @@ class _ListingFormScreenState extends ConsumerState<ListingFormScreen> {
   String? _selectedCondition;
   bool _rightsDeclared = false;
   List<String> _availability = const [];
+  List<String> _photosBase64 = const [];
+  bool _pickingPhoto = false;
   bool _submitting = false;
   String? _errorMessage;
 
@@ -60,6 +67,7 @@ class _ListingFormScreenState extends ConsumerState<ListingFormScreen> {
     _selectedCondition = listing.condition;
     _rightsDeclared = listing.rightsDeclared;
     _availability = List<String>.from(listing.availability);
+    _photosBase64 = List<String>.from(listing.photosBase64);
     _titleController.text = listing.title;
     _descriptionController.text = listing.description;
   }
@@ -72,10 +80,92 @@ class _ListingFormScreenState extends ConsumerState<ListingFormScreen> {
       _selectedModes = _selectedModes.where(allowed.contains).toSet();
       if (!(option?.requiresCondition ?? false)) {
         _selectedCondition = null;
+        _photosBase64 = const [];
       }
       if (!(option?.requiresRightsDeclaration ?? false)) {
         _rightsDeclared = false;
       }
+    });
+  }
+
+  Future<void> _addPhoto() async {
+    if (_pickingPhoto || _photosBase64.length >= Listing.maxPhotos) return;
+
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetCtx) {
+        final c = sheetCtx.colors;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  child: Text(
+                    'Add item photo',
+                    style: Theme.of(sheetCtx).textTheme.headlineSmall,
+                  ),
+                ),
+                ListTile(
+                  leading: Icon(LucideIcons.camera, color: c.text),
+                  title: const Text('Take a photo'),
+                  onTap: () => Navigator.of(sheetCtx).pop(ImageSource.camera),
+                ),
+                ListTile(
+                  leading: Icon(LucideIcons.image, color: c.text),
+                  title: const Text('Choose from gallery'),
+                  onTap: () => Navigator.of(sheetCtx).pop(ImageSource.gallery),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (source == null || !mounted) return;
+    setState(() {
+      _pickingPhoto = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final bytes = await ref.read(itemPhotoPickerProvider).pick(source);
+      if (bytes == null || !mounted) return;
+      if (bytes.length > Listing.maxPhotoBytes) {
+        setState(
+          () => _errorMessage =
+              'That photo is too large (max 180 KB after compression). Please pick a smaller image.',
+        );
+        return;
+      }
+      setState(() {
+        _photosBase64 = [..._photosBase64, base64Encode(bytes)];
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _errorMessage =
+              'Could not load that photo. Please try another image.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _pickingPhoto = false);
+    }
+  }
+
+  void _removePhotoAt(int index) {
+    if (index < 0 || index >= _photosBase64.length) return;
+    setState(() {
+      final next = List<String>.from(_photosBase64)..removeAt(index);
+      _photosBase64 = next;
     });
   }
 
@@ -134,6 +224,9 @@ class _ListingFormScreenState extends ConsumerState<ListingFormScreen> {
           condition: _selectedCondition,
           clearCondition: !(typeOption?.requiresCondition ?? false),
           availability: _availability,
+          photosBase64: (typeOption?.requiresCondition ?? false)
+              ? _photosBase64
+              : const [],
         );
         await repo.updateListing(updated);
         if (mounted) {
@@ -158,6 +251,9 @@ class _ListingFormScreenState extends ConsumerState<ListingFormScreen> {
               ? _selectedCondition
               : null,
           availability: _availability,
+          photosBase64: (typeOption?.requiresCondition ?? false)
+              ? _photosBase64
+              : const [],
           rightsDeclared: _rightsDeclared,
           createdAt: now,
           updatedAt: now,
@@ -469,6 +565,101 @@ class _ListingFormScreenState extends ConsumerState<ListingFormScreen> {
                       ),
                     ),
                   ),
+                  if (typeOption?.requiresCondition ?? false) ...[
+                    const SizedBox(height: 16),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Item photos (optional)',
+                                    style: textTheme.titleLarge,
+                                  ),
+                                ),
+                                Text(
+                                  '${_photosBase64.length} / ${Listing.maxPhotos}',
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: c.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Add up to ${Listing.maxPhotos} real photos so classmates can check the item’s condition.',
+                              style: textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: 14),
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 10,
+                              children: [
+                                for (var i = 0; i < _photosBase64.length; i++)
+                                  _PhotoThumbnail(
+                                    base64: _photosBase64[i],
+                                    isCover: i == 0,
+                                    onRemove: () => _removePhotoAt(i),
+                                  ),
+                                if (_photosBase64.length < Listing.maxPhotos)
+                                  InkWell(
+                                    onTap: _pickingPhoto ? null : _addPhoto,
+                                    borderRadius: BorderRadius.circular(14),
+                                    child: Container(
+                                      width: 88,
+                                      height: 88,
+                                      decoration: BoxDecoration(
+                                        color: c.surfaceMuted,
+                                        borderRadius: BorderRadius.circular(14),
+                                        border: Border.all(
+                                          color: c.borderStrong,
+                                        ),
+                                      ),
+                                      child: _pickingPhoto
+                                          ? Center(
+                                              child: SizedBox(
+                                                width: 20,
+                                                height: 20,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                  strokeWidth: 2,
+                                                  color: c.primary,
+                                                ),
+                                              ),
+                                            )
+                                          : Column(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              children: [
+                                                Icon(
+                                                  LucideIcons.imagePlus,
+                                                  size: 22,
+                                                  color: c.primary,
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  'Add photo',
+                                                  style: textTheme.labelSmall
+                                                      ?.copyWith(
+                                                    color: c.primary,
+                                                    fontSize: 12,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   Card(
                     child: Padding(
@@ -583,6 +774,85 @@ class _RadioChoiceCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _PhotoThumbnail extends StatelessWidget {
+  const _PhotoThumbnail({
+    required this.base64,
+    required this.isCover,
+    required this.onRemove,
+  });
+
+  final String base64;
+  final bool isCover;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final bytes = decodeBase64Image(base64);
+
+    return SizedBox(
+      width: 88,
+      height: 88,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: 88,
+            height: 88,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: c.surfaceMuted,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: c.border),
+            ),
+            child: bytes != null
+                ? Image.memory(bytes, fit: BoxFit.cover)
+                : Icon(LucideIcons.imageOff, size: 22, color: c.textMuted),
+          ),
+          if (isCover)
+            Positioned(
+              left: 6,
+              bottom: 6,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.65),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  'Cover',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: Colors.white,
+                        fontSize: 10,
+                      ),
+                ),
+              ),
+            ),
+          Positioned(
+            top: -6,
+            right: -6,
+            child: Material(
+              color: c.surface,
+              shape: CircleBorder(side: BorderSide(color: c.borderStrong)),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: onRemove,
+                child: Tooltip(
+                  message: 'Remove photo',
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(LucideIcons.x, size: 14, color: c.text),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

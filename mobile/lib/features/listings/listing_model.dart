@@ -15,11 +15,15 @@ final class Listing {
     required this.exchangeModes,
     this.condition,
     this.availability = const [],
+    this.photosBase64 = const [],
     this.rightsDeclared = false,
     this.status = 'active',
     required this.createdAt,
     required this.updatedAt,
   });
+
+  static const int maxPhotos = 3;
+  static const int maxPhotoBytes = 180 * 1024;
 
   factory Listing.fromMap(String id, Map<String, dynamic> data) {
     final now = DateTime.now().toUtc();
@@ -40,6 +44,12 @@ final class Listing {
       availability: (data['availability'] as List<dynamic>? ?? const [])
           .whereType<String>()
           .toList(growable: false),
+      photosBase64: (data['photosBase64'] as List<dynamic>? ?? const [])
+          .whereType<String>()
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .take(maxPhotos)
+          .toList(growable: false),
       rightsDeclared: data['rightsDeclared'] == true,
       status: data['status'] as String? ?? 'active',
       createdAt: _parseTimestamp(data['createdAt']) ?? now,
@@ -59,6 +69,7 @@ final class Listing {
   final List<String> exchangeModes;
   final String? condition;
   final List<String> availability;
+  final List<String> photosBase64;
   final bool rightsDeclared;
   final String status;
   final DateTime createdAt;
@@ -66,6 +77,9 @@ final class Listing {
 
   bool get isActive => status == 'active';
   bool get isArchived => status == 'archived';
+  bool get hasPhotos => photosBase64.isNotEmpty;
+  String? get coverPhotoBase64 =>
+      photosBase64.isEmpty ? null : photosBase64.first;
 
   Map<String, dynamic> toCreateMap() {
     return {
@@ -80,6 +94,7 @@ final class Listing {
       'exchangeModes': exchangeModes,
       'condition': _cleanOptional(condition),
       'availability': availability,
+      'photosBase64': photosBase64.take(maxPhotos).toList(growable: false),
       'rightsDeclared': rightsDeclared,
       'status': status,
     };
@@ -94,6 +109,7 @@ final class Listing {
       'exchangeModes': exchangeModes,
       'condition': _cleanOptional(condition),
       'availability': availability,
+      'photosBase64': photosBase64.take(maxPhotos).toList(growable: false),
     };
   }
 
@@ -106,6 +122,7 @@ final class Listing {
     String? condition,
     bool clearCondition = false,
     List<String>? availability,
+    List<String>? photosBase64,
     String? status,
     DateTime? updatedAt,
   }) {
@@ -122,6 +139,7 @@ final class Listing {
       exchangeModes: exchangeModes ?? this.exchangeModes,
       condition: clearCondition ? null : (condition ?? this.condition),
       availability: availability ?? this.availability,
+      photosBase64: photosBase64 ?? this.photosBase64,
       rightsDeclared: rightsDeclared,
       status: status ?? this.status,
       createdAt: createdAt,

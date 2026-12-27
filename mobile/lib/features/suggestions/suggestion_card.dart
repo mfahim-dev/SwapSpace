@@ -123,6 +123,7 @@ class _SuggestionCardState extends ConsumerState<SuggestionCard> {
                     categorySlug: listing.categorySlug,
                     isNeed: false,
                     listingType: listing.type,
+                    photoBase64: listing.coverPhotoBase64,
                     width: 60,
                     height: 60,
                     borderRadius: 14,

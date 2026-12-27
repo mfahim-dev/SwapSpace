@@ -1,7 +1,21 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/swap_colors.dart';
+
+/// Safely decodes a base64 image string, returning `null` if empty or invalid.
+Uint8List? decodeBase64Image(String? raw) {
+  if (raw == null || raw.isEmpty) return null;
+  try {
+    final bytes = base64Decode(raw);
+    return bytes.isEmpty ? null : bytes;
+  } catch (_) {
+    return null;
+  }
+}
 
 /// Deterministic category art tile (DESIGN.md v3 §14):
 /// blue tint for offers, coral tint for needs, category-matched Lucide icon,
@@ -14,6 +28,7 @@ class CategoryArtTile extends StatelessWidget {
     required this.categorySlug,
     required this.isNeed,
     this.listingType,
+    this.photoBase64,
     this.size = 64,
     this.width,
     this.height,
@@ -25,6 +40,7 @@ class CategoryArtTile extends StatelessWidget {
   final String categorySlug;
   final bool isNeed;
   final String? listingType;
+  final String? photoBase64;
   final double size;
   final double? width;
   final double? height;
@@ -56,6 +72,28 @@ class CategoryArtTile extends StatelessWidget {
     final w = width ?? size;
     final h = height ?? size;
     final iconSize = (h * 0.42).clamp(24.0, 56.0);
+    final photoBytes = decodeBase64Image(photoBase64);
+
+    final fallbackArt = Stack(
+      alignment: Alignment.center,
+      children: [
+        if (h >= 100)
+          Positioned(
+            right: -12,
+            bottom: -14,
+            child: Icon(
+              _iconForCategory(categorySlug, listingType),
+              size: iconSize * 1.9,
+              color: iconColor.withValues(alpha: dark ? 0.12 : 0.09),
+            ),
+          ),
+        Icon(
+          _iconForCategory(categorySlug, listingType),
+          size: iconSize,
+          color: iconColor,
+        ),
+      ],
+    );
 
     final tile = Container(
       width: w,
@@ -70,26 +108,15 @@ class CategoryArtTile extends StatelessWidget {
         ),
         border: Border.all(color: c.border.withValues(alpha: 0.7)),
       ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          if (h >= 100)
-            Positioned(
-              right: -12,
-              bottom: -14,
-              child: Icon(
-                _iconForCategory(categorySlug, listingType),
-                size: iconSize * 1.9,
-                color: iconColor.withValues(alpha: dark ? 0.12 : 0.09),
-              ),
-            ),
-          Icon(
-            _iconForCategory(categorySlug, listingType),
-            size: iconSize,
-            color: iconColor,
-          ),
-        ],
-      ),
+      child: photoBytes != null
+          ? Image.memory(
+              photoBytes,
+              width: w,
+              height: h,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => fallbackArt,
+            )
+          : fallbackArt,
     );
 
     if (heroTag == null) return tile;
