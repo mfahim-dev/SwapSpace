@@ -5,8 +5,11 @@ import '../../core/firebase/firebase_bootstrap.dart';
 import '../auth/auth_provider.dart';
 import 'need_model.dart';
 
+const int needsPageSize = 50;
+
 abstract interface class NeedRepository {
-  Stream<List<Need>> watchAllNeeds();
+  Stream<List<Need>> watchAllNeeds({int limit = needsPageSize});
+  Stream<List<Need>> watchMyNeeds(String uid);
   Stream<Need?> watchNeed(String id);
   Future<Need> createNeed(Need draft);
   Future<void> updateNeed(Need need);
@@ -24,15 +27,28 @@ class FirestoreNeedRepository implements NeedRepository {
       _firestore.collection('needs');
 
   @override
-  Stream<List<Need>> watchAllNeeds() {
+  Stream<List<Need>> watchAllNeeds({int limit = needsPageSize}) {
     return _col
         .orderBy('createdAt', descending: true)
+        .limit(limit)
         .snapshots()
         .map(
           (snap) => snap.docs
               .map((doc) => Need.fromMap(doc.id, doc.data()))
               .toList(growable: false),
         );
+  }
+
+  @override
+  Stream<List<Need>> watchMyNeeds(String uid) {
+    // Single-field equality filter (no composite index required); sorted in Dart.
+    return _col.where('ownerId', isEqualTo: uid).snapshots().map((snap) {
+      final items = snap.docs
+          .map((doc) => Need.fromMap(doc.id, doc.data()))
+          .toList(growable: false);
+      items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return items;
+    });
   }
 
   @override
@@ -98,7 +114,11 @@ class UnconfiguredNeedRepository implements NeedRepository {
   const UnconfiguredNeedRepository();
 
   @override
-  Stream<List<Need>> watchAllNeeds() => Stream.value(const []);
+  Stream<List<Need>> watchAllNeeds({int limit = needsPageSize}) =>
+      Stream.value(const []);
+
+  @override
+  Stream<List<Need>> watchMyNeeds(String uid) => Stream.value(const []);
 
   @override
   Stream<Need?> watchNeed(String id) => Stream.value(null);
@@ -126,8 +146,22 @@ final needRepositoryProvider = Provider<NeedRepository>((ref) {
   return FirestoreNeedRepository();
 });
 
+class NeedsLimitNotifier extends Notifier<int> {
+  @override
+  int build() => needsPageSize;
+
+  void loadMore() => state = state + needsPageSize;
+
+  void reset() => state = needsPageSize;
+}
+
+final needsLimitProvider = NotifierProvider<NeedsLimitNotifier, int>(
+  NeedsLimitNotifier.new,
+);
+
 final allNeedsProvider = StreamProvider<List<Need>>((ref) {
-  return ref.watch(needRepositoryProvider).watchAllNeeds();
+  final limit = ref.watch(needsLimitProvider);
+  return ref.watch(needRepositoryProvider).watchAllNeeds(limit: limit);
 });
 
 final openNeedsProvider = Provider<AsyncValue<List<Need>>>((ref) {
@@ -136,12 +170,10 @@ final openNeedsProvider = Provider<AsyncValue<List<Need>>>((ref) {
       );
 });
 
-final myNeedsProvider = Provider<AsyncValue<List<Need>>>((ref) {
+final myNeedsProvider = StreamProvider<List<Need>>((ref) {
   final uid = ref.watch(currentAuthUserProvider)?.uid;
-  return ref.watch(allNeedsProvider).whenData((items) {
-    if (uid == null) return const [];
-    return items.where((n) => n.ownerId == uid).toList(growable: false);
-  });
+  if (uid == null) return Stream.value(const []);
+  return ref.watch(needRepositoryProvider).watchMyNeeds(uid);
 });
 
 final needDetailProvider = StreamProvider.family<Need?, String>((ref, id) {

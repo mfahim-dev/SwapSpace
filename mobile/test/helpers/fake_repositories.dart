@@ -253,10 +253,21 @@ class FakeListingRepository implements ListingRepository {
 
   void _emit() => _controller.add(List.unmodifiable(_items));
 
+  int lastRequestedLimit = listingsPageSize;
+
   @override
-  Stream<List<Listing>> watchAllListings() async* {
-    yield List.unmodifiable(_items);
-    yield* _controller.stream;
+  Stream<List<Listing>> watchAllListings({int limit = listingsPageSize}) async* {
+    lastRequestedLimit = limit;
+    yield List.unmodifiable(_items.take(limit));
+    yield* _controller.stream.map((list) => List.unmodifiable(list.take(limit)));
+  }
+
+  @override
+  Stream<List<Listing>> watchMyListings(String uid) async* {
+    yield _items.where((l) => l.ownerId == uid).toList(growable: false);
+    yield* _controller.stream.map(
+      (list) => list.where((l) => l.ownerId == uid).toList(growable: false),
+    );
   }
 
   @override
@@ -341,10 +352,21 @@ class FakeNeedRepository implements NeedRepository {
 
   void _emit() => _controller.add(List.unmodifiable(_items));
 
+  int lastRequestedLimit = needsPageSize;
+
   @override
-  Stream<List<Need>> watchAllNeeds() async* {
-    yield List.unmodifiable(_items);
-    yield* _controller.stream;
+  Stream<List<Need>> watchAllNeeds({int limit = needsPageSize}) async* {
+    lastRequestedLimit = limit;
+    yield List.unmodifiable(_items.take(limit));
+    yield* _controller.stream.map((list) => List.unmodifiable(list.take(limit)));
+  }
+
+  @override
+  Stream<List<Need>> watchMyNeeds(String uid) async* {
+    yield _items.where((n) => n.ownerId == uid).toList(growable: false);
+    yield* _controller.stream.map(
+      (list) => list.where((n) => n.ownerId == uid).toList(growable: false),
+    );
   }
 
   @override

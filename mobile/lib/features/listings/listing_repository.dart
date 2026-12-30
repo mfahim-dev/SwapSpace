@@ -5,8 +5,11 @@ import '../../core/firebase/firebase_bootstrap.dart';
 import '../auth/auth_provider.dart';
 import 'listing_model.dart';
 
+const int listingsPageSize = 50;
+
 abstract interface class ListingRepository {
-  Stream<List<Listing>> watchAllListings();
+  Stream<List<Listing>> watchAllListings({int limit = listingsPageSize});
+  Stream<List<Listing>> watchMyListings(String uid);
   Stream<Listing?> watchListing(String id);
   Future<Listing> createListing(Listing draft);
   Future<void> updateListing(Listing listing);
@@ -29,15 +32,28 @@ class FirestoreListingRepository implements ListingRepository {
       _firestore.collection('listings');
 
   @override
-  Stream<List<Listing>> watchAllListings() {
+  Stream<List<Listing>> watchAllListings({int limit = listingsPageSize}) {
     return _col
         .orderBy('createdAt', descending: true)
+        .limit(limit)
         .snapshots()
         .map(
           (snap) => snap.docs
               .map((doc) => Listing.fromMap(doc.id, doc.data()))
               .toList(growable: false),
         );
+  }
+
+  @override
+  Stream<List<Listing>> watchMyListings(String uid) {
+    // Single-field equality filter (no composite index required); sorted in Dart.
+    return _col.where('ownerId', isEqualTo: uid).snapshots().map((snap) {
+      final items = snap.docs
+          .map((doc) => Listing.fromMap(doc.id, doc.data()))
+          .toList(growable: false);
+      items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return items;
+    });
   }
 
   @override
@@ -106,7 +122,11 @@ class UnconfiguredListingRepository implements ListingRepository {
   const UnconfiguredListingRepository();
 
   @override
-  Stream<List<Listing>> watchAllListings() => Stream.value(const []);
+  Stream<List<Listing>> watchAllListings({int limit = listingsPageSize}) =>
+      Stream.value(const []);
+
+  @override
+  Stream<List<Listing>> watchMyListings(String uid) => Stream.value(const []);
 
   @override
   Stream<Listing?> watchListing(String id) => Stream.value(null);
@@ -134,8 +154,22 @@ final listingRepositoryProvider = Provider<ListingRepository>((ref) {
   return FirestoreListingRepository();
 });
 
+class ListingsLimitNotifier extends Notifier<int> {
+  @override
+  int build() => listingsPageSize;
+
+  void loadMore() => state = state + listingsPageSize;
+
+  void reset() => state = listingsPageSize;
+}
+
+final listingsLimitProvider = NotifierProvider<ListingsLimitNotifier, int>(
+  ListingsLimitNotifier.new,
+);
+
 final allListingsProvider = StreamProvider<List<Listing>>((ref) {
-  return ref.watch(listingRepositoryProvider).watchAllListings();
+  final limit = ref.watch(listingsLimitProvider);
+  return ref.watch(listingRepositoryProvider).watchAllListings(limit: limit);
 });
 
 final activeListingsProvider = Provider<AsyncValue<List<Listing>>>((ref) {
@@ -144,12 +178,10 @@ final activeListingsProvider = Provider<AsyncValue<List<Listing>>>((ref) {
       );
 });
 
-final myListingsProvider = Provider<AsyncValue<List<Listing>>>((ref) {
+final myListingsProvider = StreamProvider<List<Listing>>((ref) {
   final uid = ref.watch(currentAuthUserProvider)?.uid;
-  return ref.watch(allListingsProvider).whenData((items) {
-    if (uid == null) return const [];
-    return items.where((l) => l.ownerId == uid).toList(growable: false);
-  });
+  if (uid == null) return Stream.value(const []);
+  return ref.watch(listingRepositoryProvider).watchMyListings(uid);
 });
 
 final listingDetailProvider = StreamProvider.family<Listing?, String>((

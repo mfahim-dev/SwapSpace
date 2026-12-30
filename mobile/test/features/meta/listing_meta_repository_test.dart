@@ -3,7 +3,9 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:swapspace_mobile/core/network/api_client.dart';
+import 'package:swapspace_mobile/core/network/api_response_cache.dart';
 import 'package:swapspace_mobile/features/meta/listing_meta_model.dart';
 import 'package:swapspace_mobile/features/meta/listing_meta_repository.dart';
 
@@ -124,5 +126,54 @@ void main() {
     expect(meta.fromLiveApi, isFalse);
     expect(meta.categories.length, ListingMetaBundle.fallback.categories.length);
     expect(meta.describeAvailability(const []), ['Flexible, any time']);
+  });
+
+  test('caches live API metadata and restores it when later offline', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final cache = ApiResponseCache(prefs);
+
+    final onlineDio = Dio(BaseOptions(baseUrl: 'https://api.swapspace.page'))
+      ..httpClientAdapter = _StubAdapter({
+        '/api/v1/categories': {
+          'items': [
+            {
+              'id': 'cat-99',
+              'slug': 'robotics-club',
+              'name': 'Robotics & Embedded Lab',
+            },
+          ],
+        },
+        '/api/v1/listing-options': {
+          'types': const [],
+          'exchangeModes': const [],
+          'conditions': const [],
+          'availability': const [],
+          'availabilityDays': const [],
+          'availabilityParts': const [],
+          'limits': const {},
+          'sorts': const [],
+        },
+      });
+
+    final onlineRepo = ListingMetaRepository(
+      ApiClient(dio: onlineDio, tokenProvider: const NullTokenProvider()),
+      cache: cache,
+    );
+    final liveMeta = await onlineRepo.fetchListingMeta();
+    expect(liveMeta.fromLiveApi, isTrue);
+    expect(liveMeta.categories.single.name, 'Robotics & Embedded Lab');
+
+    // Now simulate an offline / cold-start device with the same SharedPreferences cache
+    final offlineDio = Dio(BaseOptions(baseUrl: 'https://api.swapspace.page'))
+      ..httpClientAdapter = _StubAdapter(const {});
+    final offlineRepo = ListingMetaRepository(
+      ApiClient(dio: offlineDio, tokenProvider: const NullTokenProvider()),
+      cache: cache,
+    );
+    final restoredMeta = await offlineRepo.fetchListingMeta();
+
+    expect(restoredMeta.fromLiveApi, isFalse);
+    expect(restoredMeta.categories.single.name, 'Robotics & Embedded Lab');
   });
 }

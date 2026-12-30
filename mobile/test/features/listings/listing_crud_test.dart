@@ -13,6 +13,7 @@ import 'package:swapspace_mobile/core/widgets/listing_photo_gallery.dart';
 import 'package:swapspace_mobile/core/widgets/post_card.dart';
 import 'package:swapspace_mobile/features/auth/auth_provider.dart';
 import 'package:swapspace_mobile/features/auth/auth_user.dart';
+import 'package:swapspace_mobile/features/browse/browse_screen.dart';
 import 'package:swapspace_mobile/features/listings/listing_form_screen.dart';
 import 'package:swapspace_mobile/features/listings/listing_model.dart';
 import 'package:swapspace_mobile/features/listings/listing_photo_picker.dart';
@@ -452,6 +453,94 @@ void main() {
       await tester.tap(find.byTooltip('Close photo'));
       await tester.pumpAndSettle();
       expect(find.byType(InteractiveViewer), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'BrowseScreen paginates listings with Load more and keeps myListingsProvider complete',
+    (tester) async {
+      final now = DateTime.utc(2026, 12, 22);
+      final seeded = [
+        for (var i = 0; i < 55; i++)
+          Listing(
+            id: 'l-$i',
+            ownerId: i == 54 ? 'u-me' : 'u-other',
+            ownerName: i == 54 ? 'Muhammad Fahim' : 'Classmate $i',
+            type: 'physical_resource',
+            categorySlug: 'computer-science',
+            categoryName: 'Computer Science',
+            title: 'Campus Item #$i',
+            description: 'Helpful campus study item number $i.',
+            exchangeModes: const ['lend'],
+            condition: 'good',
+            createdAt: now.subtract(Duration(minutes: i)),
+            updatedAt: now.subtract(Duration(minutes: i)),
+          ),
+      ];
+
+      const me = AuthUser(
+        uid: 'u-me',
+        email: 'sp24-bcs-084@cuiatd.edu.pk',
+        emailVerified: true,
+        displayName: 'Muhammad Fahim',
+      );
+      final fakeAuth = FakeAuthRepository(initialUser: me);
+      final fakeListings = FakeListingRepository(initial: seeded);
+      final fakeNeeds = FakeNeedRepository();
+      final fakeSaved = FakeSavedRepository();
+      addTearDown(() {
+        fakeAuth.dispose();
+        fakeListings.dispose();
+        fakeNeeds.dispose();
+        fakeSaved.dispose();
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(fakeAuth),
+          listingRepositoryProvider.overrideWithValue(fakeListings),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      // Owner-scoped myListingsProvider returns item #54 even though Browse page 1 only loads 50
+      final myItems = await container.read(myListingsProvider.future);
+      expect(myItems.map((l) => l.id), ['l-54']);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(fakeAuth),
+            listingMetaRepositoryProvider.overrideWithValue(
+              FakeListingMetaRepository(),
+            ),
+            listingRepositoryProvider.overrideWithValue(fakeListings),
+            needRepositoryProvider.overrideWithValue(fakeNeeds),
+            savedRepositoryProvider.overrideWithValue(fakeSaved),
+          ],
+          child: MaterialApp(
+            theme: SwapTheme.light(),
+            home: const Scaffold(body: BrowseScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(fakeListings.lastRequestedLimit, listingsPageSize);
+      expect(find.text('50 listings'), findsOneWidget);
+
+      final loadMoreButton = find.text('Load more');
+      await tester.scrollUntilVisible(
+        loadMoreButton,
+        600,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(loadMoreButton);
+      await tester.tap(loadMoreButton);
+      await tester.pumpAndSettle();
+
+      expect(fakeListings.lastRequestedLimit, listingsPageSize * 2);
+      expect(find.text('Load more'), findsNothing);
     },
   );
 }

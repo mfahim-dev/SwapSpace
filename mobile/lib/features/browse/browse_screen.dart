@@ -9,6 +9,7 @@ import '../../core/theme/swap_typography.dart';
 import '../../core/widgets/availability_picker.dart';
 import '../../core/widgets/post_card.dart';
 import '../../core/widgets/swap_empty_state.dart';
+import '../../core/widgets/swap_notice.dart';
 import '../auth/auth_provider.dart';
 import '../listings/listing_model.dart';
 import '../listings/listing_repository.dart';
@@ -105,11 +106,17 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     final c = context.colors;
     final textTheme = Theme.of(context).textTheme;
     final authUser = ref.watch(currentAuthUserProvider);
-    final meta =
-        ref.watch(listingMetaProvider).valueOrNull ?? ListingMetaBundle.fallback;
+    final metaAsync = ref.watch(listingMetaProvider);
+    final meta = metaAsync.valueOrNull ?? ListingMetaBundle.fallback;
     final savedIds = (ref.watch(mySavedPostsProvider).valueOrNull ?? const [])
         .map((s) => s.postId)
         .toSet();
+
+    final listingsLimit = ref.watch(listingsLimitProvider);
+    final needsLimit = ref.watch(needsLimitProvider);
+    final rawListingsCount =
+        ref.watch(allListingsProvider).valueOrNull?.length ?? 0;
+    final rawNeedsCount = ref.watch(allNeedsProvider).valueOrNull?.length ?? 0;
 
     final listingsAsync = ref.watch(activeListingsProvider);
     final needsAsync = ref.watch(openNeedsProvider);
@@ -132,6 +139,10 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     final resultCount = _kind == _BrowseKind.listings
         ? filteredListings.length
         : filteredNeeds.length;
+    final canLoadMore = _kind == _BrowseKind.listings
+        ? rawListingsCount >= listingsLimit
+        : rawNeedsCount >= needsLimit;
+    final showOfflineMetaBanner = !metaAsync.isLoading && !meta.fromLiveApi;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -148,6 +159,27 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
             ),
             const SizedBox(height: 4),
             Text('Browse', style: textTheme.headlineLarge),
+            if (showOfflineMetaBanner) ...[
+              const SizedBox(height: 12),
+              SwapNotice(
+                tone: SwapNoticeTone.info,
+                icon: LucideIcons.wifiOff,
+                message:
+                    'Using cached campus categories while the server wakes up.',
+                action: TextButton(
+                  onPressed: () => ref.invalidate(listingMetaProvider),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    minimumSize: const Size(0, 36),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text('Retry'),
+                ),
+              ),
+            ],
             const SizedBox(height: 14),
             // Pill search bar (DESIGN.md v3 §6.5)
             TextField(
@@ -355,6 +387,22 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                   );
                 },
               ),
+            if (!isLoading && !hasError && canLoadMore) ...[
+              const SizedBox(height: 16),
+              Center(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    if (_kind == _BrowseKind.listings) {
+                      ref.read(listingsLimitProvider.notifier).loadMore();
+                    } else {
+                      ref.read(needsLimitProvider.notifier).loadMore();
+                    }
+                  },
+                  icon: const Icon(LucideIcons.chevronDown, size: 18),
+                  label: const Text('Load more'),
+                ),
+              ),
+            ],
           ],
           ),
         );
