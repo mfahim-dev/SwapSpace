@@ -50,6 +50,9 @@
   "private": true,
   "overrides": {
     "effect": "3.22.5",
-    "mysql2": ">=3.24.7"
+    "mysql2": ">=3.24.7",
+    "glob": ">=15.0.14",
+    "minimatch": ">=11.0.25",
+    "@isaacs/nonrecursive-glob-match": ">=1.1.11"
   }
 }
