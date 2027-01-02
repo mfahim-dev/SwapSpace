@@ -58,3 +58,18 @@ flutter test
 flutter build apk --debug --dart-define-from-file=env.local.json
 flutter build apk --release --dart-define-from-file=env.local.json
 ```
+
+### Android release signing (optional, for Play Store / signed APK distribution)
+
+1. Generate a private upload keystore (keep it outside git; `*.jks` and `android/key.properties` are gitignored):
+   ```bash
+   keytool -genkey -v -keystore ~/swapspace-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias swapspace
+   ```
+2. Create `mobile/android/key.properties`:
+   ```properties
+   storePassword=<your-store-password>
+   keyPassword=<your-key-password>
+   keyAlias=swapspace
+   storeFile=/Users/<you>/swapspace-release.jks
+   ```
+3. Run `flutter build apk --release --dart-define-from-file=env.local.json` (or `flutter build appbundle --release`). When `android/key.properties` is absent, Gradle falls back to debug signing so local release builds still succeed.
